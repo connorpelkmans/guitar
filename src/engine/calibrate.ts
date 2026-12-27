@@ -1,0 +1,64 @@
+/** Turns calibration recordings into a guitar profile. */
+import { OnsetDetector, type Onset } from './onset';
+import { RingBuffer } from './ring';
+import { STRINGS, centsBetween, midiToHz } from './music';
+import { estimatePitch } from './pitch';
+import { PROFILE_VERSION, buildStringProfile, measurePluck, type GuitarProfile, type PluckMeasurement, type StringProfile } from './profile';
+import { median, toDb } from './fft';
+
+export function findOnsets(samples: Float32Array, sampleRate: number, noiseFloorDb: number): Onset[] {
+  const ring = new RingBuffer(sampleRate * 2);
+  const det = new OnsetDetector(sampleRate, { noiseFloorDb });
+  const out: Onset[] = [];
+  for (let i = 0; i < samples.length; i += 1024) {
+    ring.write(samples.subarray(i, i + 1024));
+    out.push(...det.process(ring));
+  }
+  return out;
+}
+
+/** RMS of a recording of silence. Uses the median of short blocks so one bump doesn't spoil it. */
+export function measureNoiseFloor(samples: Float32Array, sampleRate: number): number {
+  const block = Math.round(sampleRate * 0.1);
+  const values: number[] = [];
+  for (let i = 0; i + block <= samples.length; i += block) {
+    let e = 0;
+    for (let j = 0; j < block; j++) e += samples[i + j] ** 2;
+    values.push(toDb(e / block));
+  }
+  return values.length ? Math.max(-100, median(values)) : -70;
+}
+
+export type PluckProblem = 'wrong-pitch' | 'too-short' | 'too-quiet' | 'clipped';
+
+export interface PluckCheck {
+  measurement: PluckMeasurement | null;
+  problem: PluckProblem | null;
+  hz: number | null;
+}
+
+/** Check and measure one open-string pluck. `samples` should start a little before the attack. */
+export function checkPluck(samples: Float32Array, onset: number, sampleRate: number, string: number, noiseFloorDb: number): PluckCheck {
+  let peak = 0;
+  for (const v of samples) peak = Math.max(peak, Math.abs(v));
+  if (peak >= 0.995) return { measurement: null, problem: 'clipped', hz: null };
+  const from = onset + Math.round(0.05 * sampleRate);
+  const est = estimatePitch(samples, from, Math.min(Math.round(0.12 * sampleRate), samples.length - from), sampleRate);
+  const target = midiToHz(STRINGS[string].midi);
+  if (!est || est.clarity < 0.7) return { measurement: null, problem: 'too-quiet', hz: est?.hz ?? null };
+  if (Math.abs(centsBetween(est.hz, target)) > 70) return { measurement: null, problem: 'wrong-pitch', hz: est.hz };
+  const m = measurePluck(samples, onset, sampleRate, est.hz);
+  if (!m) return { measurement: null, problem: 'too-short', hz: est.hz };
+  if (m.rmsDb < noiseFloorDb + 14) return { measurement: null, problem: 'too-quiet', hz: est.hz };
+  return { measurement: m, problem: null, hz: est.hz };
+}
+
+export function assembleProfile(
+  sampleRate: number,
+  noiseFloorDb: number,
+  plucks: readonly (readonly PluckMeasurement[])[],
+  createdAt: string,
+): GuitarProfile {
+  const strings: StringProfile[] = plucks.map((p) => buildStringProfile(p));
+  return { version: PROFILE_VERSION, source: 'calibrated', createdAt, sampleRate, noiseFloorDb, strings };
+}
