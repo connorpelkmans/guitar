@@ -11,11 +11,11 @@ Newest at the bottom of each section. Each entry: what was chosen, and why.
 ## Detection
 
 - **Pitch: McLeod method (MPM)**, written from the paper. Windows grow from 41 ms to 123 ms after the attack until there are enough periods, so high notes are fast and low E is still right.
-- **Onsets: two detectors in parallel.** One hears the click of a pick, one hears new partials (soft finger plucks over ringing strings). The second one cut misses on ringing strings by about two thirds.
+- **Onsets: two detectors in parallel.** One hears the click of a pick, one hears new partials (soft finger plucks over ringing strings). The second one roughly halved misses on ringing strings.
 - **New notes over ringing ones: subtract the spectrum from just before the attack**, then find the pitch of what is left.
 - **Chord check: weigh all combinations of silent strings.** For the expected chord, each string's partials are predicted from the calibration profile; partials that share a frequency are pooled; every subset of "these strings are silent" is fitted and compared (Bayesian, Laplace approximation). The result is a probability per string, which is what makes "uncertain" meaningful.
 - **Fretted notes are predicted from open strings.** A pickup's comb filter depends only on absolute frequency for a given string, so an open string's spectrum read as a curve over frequency describes its frets too. On synthetic audio the prediction is unbiased. Real guitars may differ; that is the first thing to check with Test Lab takes.
-- **Octave doubles are separated by tiny tuning differences.** High E in Em shares every partial with two lower strings. Nearly equal tunings still leave upper partials a few Hz apart, so close partials get separate slices of spectrum where possible. This raised muted strings caught from about 88 % to 95 % on development guitars.
+- **Octave doubles are separated by tiny tuning differences.** High E in Em shares every partial with two lower strings. Nearly equal tunings still leave upper partials a few Hz apart, so close partials get separate slices of spectrum where possible. This raised muted strings caught from about 90 % to 95 % on development guitars.
 - **Chord evidence above 2.6 kHz is ignored**: low strings have partials up there that nobody modelled, and they were being credited to dead strings.
 - **Prior chance that a string is silent: 40 %.** Deliberately high. The app listens because something may be wrong, and a false "uncertain" costs one extra check while a missed dead string teaches a bad habit.
 - **Tried and dropped:** learning each fretted note separately (no gain on synthetic audio), listening longer than 0.8 s (no gain, slower feedback).

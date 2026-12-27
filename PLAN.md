@@ -41,6 +41,10 @@ interface, says what went wrong (above all: which string in a chord isn't ringin
 8. **Finish.** Test Lab with prompts for every technique (pick and fingers), every built-in lesson, song and
    riff played start to finish by the simulated guitar (perfect passes, flawed gets the right feedback),
    screenshots reviewed, README, accuracy report.
+9. **Well-known songs for every style** (added mid-build, done last). Search online for famous pieces that are
+   free to use (traditional, public domain or openly licensed) covering single notes, chords, fingerstyle and
+   riffs, note each source, and add them as playable charts. Tabs of songs still in copyright are not copied
+   into the app; those come in through the file importer from files the player already has.
 
 After each milestone: typecheck, tests, build, commit.
 

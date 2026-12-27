@@ -62,3 +62,15 @@ export function assembleProfile(
   const strings: StringProfile[] = plucks.map((p) => buildStringProfile(p));
   return { version: PROFILE_VERSION, source: 'calibrated', createdAt, sampleRate, noiseFloorDb, strings };
 }
+
+/** How far below an open pluck a deliberately muted one has fallen 0.3 s later, dB. */
+export function measureMute(samples: Float32Array, onset: number, sampleRate: number, openRmsDb: number): number {
+  let e = 0;
+  const from = onset + Math.round(0.3 * sampleRate);
+  const n = Math.round(0.2 * sampleRate);
+  for (let i = 0; i < n; i++) e += (samples[from + i] ?? 0) ** 2;
+  return toDb(e / n) - openRmsDb;
+}
+
+/** A muted pluck should be gone by then; if it isn't, the string wasn't really muted. */
+export const MUTE_OK_DB = -18;

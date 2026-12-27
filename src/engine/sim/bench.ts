@@ -1,5 +1,6 @@
 /** Accuracy measurements on SYNTHETIC audio. Used by the tests and by `npm run bench`. */
 import { analyzeChord } from '../chord';
+import { quantile } from '../fft';
 import { CHORDS, chordStrings, fretMidi } from '../music';
 import { trackNotes, type NoteEvent } from '../notes';
 import { genericProfile } from '../profile';
@@ -27,12 +28,6 @@ export interface Section {
 }
 
 export const pct = (a: number, b: number): number => (b === 0 ? 0 : (100 * a) / b);
-
-export function quantile(values: readonly number[], q: number): number {
-  if (values.length === 0) return NaN;
-  const s = [...values].sort((a, b) => a - b);
-  return s[Math.min(s.length - 1, Math.floor(q * s.length))];
-}
 
 const track = (x: Float32Array, rate: number): NoteEvent[] => trackNotes(x, rate, (c) => new RingBuffer(c), { noiseFloorDb: -66 });
 

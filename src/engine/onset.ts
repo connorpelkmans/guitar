@@ -52,7 +52,7 @@ class FluxStream {
   private readonly flux: number[] = [];
   private readonly re: Float64Array;
   private readonly im: Float64Array;
-  private readonly noiseMag: number;
+  private noiseMag = 0;
   private peakMag = 0;
 
   constructor(
@@ -72,8 +72,12 @@ class FluxStream {
       this.edges.push(bin);
       last = bin;
     }
+    this.setNoiseFloor(noiseFloorDb);
+  }
+
+  setNoiseFloor(db: number): void {
     // Noise of RMS r spreads evenly: typical bin magnitude is r * sqrt(sum w^2).
-    this.noiseMag = Math.pow(10, noiseFloorDb / 20) * Math.sqrt(this.frame * 0.375);
+    this.noiseMag = Math.pow(10, db / 20) * Math.sqrt(this.frame * 0.375);
   }
 
   /** Returns the flux if the PREVIOUS hop was a peak worth calling an onset, else 0. */
@@ -128,7 +132,7 @@ export class OnsetDetector {
   private readonly hop: number;
   private readonly attack: FluxStream;
   private readonly tonal: FluxStream;
-  private readonly noiseFloorDb: number;
+  private noiseFloorDb: number;
   private nextFrameEnd: number;
   private lastOnset = -Infinity;
 
@@ -141,6 +145,12 @@ export class OnsetDetector {
     this.attack = new FluxStream(sampleRate, this.noiseFloorDb, ATTACK);
     this.tonal = new FluxStream(sampleRate, this.noiseFloorDb, TONAL);
     this.nextFrameEnd = this.hop;
+  }
+
+  setNoiseFloor(db: number): void {
+    this.noiseFloorDb = db;
+    this.attack.setNoiseFloor(db);
+    this.tonal.setNoiseFloor(db);
   }
 
   /** Analyse everything newly available in the ring. */

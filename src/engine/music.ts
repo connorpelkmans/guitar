@@ -71,7 +71,7 @@ export const CHORDS: Record<string, Chord> = {
 /** Order the Chord Doctor teaches them in. */
 export const CHORD_ORDER = ['Em', 'Am', 'C', 'G', 'D'] as const;
 
-export function chordStrings(chord: Pick<Chord, 'frets'>): StringIndex[] {
+export function chordStrings(chord: Pick<Chord, 'frets'>): number[] {
   return ALL_STRINGS.filter((s) => chord.frets[s] !== null);
 }
 

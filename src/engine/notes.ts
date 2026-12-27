@@ -36,7 +36,7 @@ const REPEAT_LIMIT = 0.9;
 export class NoteTracker {
   private readonly onsets: OnsetDetector;
   private pending: { onset: Onset; look: number; best: PitchEstimate | null }[] = [];
-  private readonly noiseFloorDb: number;
+  private noiseFloorDb: number;
 
   constructor(
     private readonly sampleRate: number,
@@ -46,9 +46,15 @@ export class NoteTracker {
     this.onsets = new OnsetDetector(sampleRate, { noiseFloorDb: opts.noiseFloorDb, thresholdScale: opts.onsetThresholdScale });
   }
 
-  process(ring: RingBuffer): NoteEvent[] {
+  setNoiseFloor(db: number): void {
+    this.noiseFloorDb = db;
+    this.onsets.setNoiseFloor(db);
+  }
+
+  /** Onsets can come from outside when several analyses share one detector. */
+  process(ring: RingBuffer, onsets: readonly Onset[] = this.onsets.process(ring)): NoteEvent[] {
     const events: NoteEvent[] = [];
-    for (const o of this.onsets.process(ring)) {
+    for (const o of onsets) {
       // A new attack closes the previous note: decide with what we have.
       for (const p of this.pending) events.push(this.finish(ring, p, Math.min(o.sample, ring.end)));
       this.pending = [{ onset: o, look: 0, best: null }];
