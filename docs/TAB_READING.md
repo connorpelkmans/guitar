@@ -34,7 +34,8 @@ After fixing what this showed, the same sheets again:
 
 | Sheets | Notes right | Extra notes | Bars with all notes | Bars with all notes and the rhythm |
 | --- | --- | --- | --- | --- |
-<!-- second -->
+| 17 pop songs, all 229 sheets | 100.0 | 0.0 | 99.9 | 97.3 |
+| Every fourth of them as a photo, 58 sheets | 99.9 | 0.0 | 99.3 | 96.9 |
 
 Some answer sheets for MuseScore had mistakes of their own (muted notes that aren't printed). The numbers for clean pop songs use corrected
 ones, the others don't.
