@@ -12,11 +12,11 @@ import { audio } from './state';
 
 export type SimPrompt =
   | { kind: 'pluck'; string: number; fret: number; muted?: boolean; palmMute?: boolean }
-  | { kind: 'strum'; frets: readonly (number | null)[]; name: string }
+  | { kind: 'strum'; frets: readonly (number | null)[]; name: string; /** Strings to mute on purpose. */ dead?: readonly number[] }
   /** Timed notes on the audio clock, for clicks and charts. */
   | { kind: 'notes'; notes: SimNote[]; at: number }
   /** A piece or part of one, to be played with whatever mistakes are switched on. */
-  | { kind: 'piece'; notes: TimedNote[]; at: number; attack: 'pick' | 'finger' };
+  | { kind: 'piece'; notes: TimedNote[]; at: number; attack: 'pick' | 'finger'; /** Techniques left out on purpose. */ plain?: boolean };
 
 /** Ways the simulated player can get a piece wrong. */
 export const FLAWS = {
@@ -82,14 +82,14 @@ export const sim = {
     if (p.kind === 'notes') {
       audio.sim.play(p.notes, p.at);
     } else if (p.kind === 'piece') {
-      const flaws: Flaws = { ...FLAWS[state.flaw].flaws, muted: state.mute === null ? [] : [state.mute] };
+      const flaws: Flaws = { ...FLAWS[state.flaw].flaws, ...(p.plain ? { plain: true } : {}), muted: state.mute === null ? [] : [state.mute] };
       audio.sim.play(perform(p.notes, ++takes, p.attack, flaws).notes, p.at);
     } else if (p.kind === 'pluck') {
       const dead = p.muted || state.mute === p.string;
       audio.sim.play([{ time: 0, string: p.string, fret: p.fret, condition: dead ? 'dead' : 'ringing', velocityDb: rng.range(-3, 1), palmMute: p.palmMute, duration: 2.2 }]);
     } else {
       const notes = chordNotes({ frets: p.frets }, 0, { gap: rng.range(0.008, 0.016), duration: 2.2 });
-      audio.sim.play(notes.map((n) => ({ ...n, velocityDb: rng.gauss(-2, 1.2), condition: state.mute === n.string ? 'dead' : 'ringing' })));
+      audio.sim.play(notes.map((n) => ({ ...n, velocityDb: rng.gauss(-2, 1.2), condition: state.mute === n.string || p.dead?.includes(n.string) ? 'dead' : 'ringing' })));
     }
   },
   pluck(string: number, fret: number): void {

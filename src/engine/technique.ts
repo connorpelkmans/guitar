@@ -71,7 +71,7 @@ export interface LegatoResult {
   /** What it sounded like instead, when verdict is 'off'. */
   instead?: 'picked' | 'jumped' | 'slid';
   /** For tuning and the debug view. */
-  measures: { clickDb: number; jumpDb: number; glideSeconds: number };
+  measures: { clickDb: number; jumpDb: number; strengthDb: number; glideSeconds: number };
 }
 
 /**
@@ -93,7 +93,7 @@ export function measureLegato(
   const start = Math.max(pluckAt + 0.012 * sampleRate, from);
   const frames = pitchContour(x, sampleRate, start, to, lo, hi, 0.006);
   const good = frames.filter((f) => f.clarity > 0.6 && Number.isFinite(f.midi));
-  const none: LegatoResult = { arrived: false, at: null, midi: null, verdict: 'uncertain', measures: { clickDb: 0, jumpDb: 0, glideSeconds: 0 } };
+  const none: LegatoResult = { arrived: false, at: null, midi: null, verdict: 'uncertain', measures: { clickDb: 0, jumpDb: 0, strengthDb: 0, glideSeconds: 0 } };
   if (good.length < 4) return none;
   const near = (f: PitchFrame, m: number): boolean => Math.abs(f.midi - m) < 0.45;
   // First moment from which the pitch stays on the target for a few frames.
@@ -116,19 +116,19 @@ export function measureLegato(
   const reach = Math.max(18 * ms, ((good[k].at - (j >= 0 ? good[j].at : good[k].at)) / 2) * 1.1);
   const click = clickDb(x, sampleRate, at - reach, at + reach) - clickDb(x, sampleRate, pluckAt - 6 * ms, pluckAt + 10 * ms);
   const jump = rmsDb(x, at + reach, at + reach + 35 * ms) - rmsDb(x, at - reach - 35 * ms, at - reach);
-  const measures = { clickDb: click, jumpDb: jump, glideSeconds: glide };
+  // The first note may have faded for a second or more, so the level just before the change says little.
+  // Compared with the pluck it grew out of, a slurred note is softer; a picked one is about as loud.
+  const strength = rmsDb(x, at + 18 * ms, at + 53 * ms) - rmsDb(x, pluckAt + 18 * ms, pluckAt + 53 * ms);
+  const measures = { clickDb: click, jumpDb: jump, strengthDb: strength, glideSeconds: glide };
   const result: LegatoResult = { arrived: true, at, midi: median(after.map((f) => f.midi)), verdict: 'uncertain', measures };
   if (j < 0 && k > 0) return result;
   const between = good.slice(Math.max(0, j + 1), k).filter((f) => {
     const p = (f.midi - fromMidi) / (toMidi - fromMidi);
     return p > 0.12 && p < 0.88 && f.clarity > 0.75;
   }).length;
-  // Picking again brings the level back up; the click only helps, because a soft finger pluck has none.
-  const again = jump + Math.max(-2.5, Math.min(1, 0.25 * (click + 6)));
-  // Pull-offs flick the string and can get louder by themselves, so they get more benefit of the doubt.
-  const picked = again > (kind === 'pull' ? 2.7 : 1.6);
-  const soft = again < 0.6;
   if (kind === 'slide') {
+    // Picking again brings the level back up; the click only helps, because a soft finger pluck has none.
+    const picked = jump + Math.max(-2.5, Math.min(1, 0.25 * (click + 6))) > 1.6;
     // One-fret slides are over too quickly to see the way there.
     const far = Math.abs(toMidi - fromMidi) >= 2;
     if (picked && glide < 0.05) return { ...result, verdict: 'off', instead: 'picked' };
@@ -136,9 +136,12 @@ export function measureLegato(
     if (far && glide < 0.04 && between === 0) return { ...result, verdict: 'off', instead: 'jumped' };
     return result;
   }
-  if (picked) return { ...result, verdict: 'off', instead: 'picked' };
+  const clip = (v: number, limit: number): number => Math.max(-limit, Math.min(limit, v));
+  // Pull-offs flick the string, so they come out a little louder than hammer-ons.
+  const [again, soft, loud] = kind === 'hammer' ? [strength + 0.5 * clip(jump, 3), -3.5, -2.9] : [strength + 0.3 * clip(jump, 6), -2.6, -2];
+  if (again > loud) return { ...result, verdict: 'off', instead: 'picked' };
   if (glide > 0.075 && between >= 4) return { ...result, verdict: 'off', instead: 'slid' };
-  if (soft) return { ...result, verdict: 'ok' };
+  if (again < soft) return { ...result, verdict: 'ok' };
   return result;
 }
 

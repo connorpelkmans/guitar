@@ -14,7 +14,7 @@ import type { JudgedNote, NoteDetail } from '../engine/judge';
 import type { SessionEvent } from '../engine/session';
 import { perform } from '../engine/sim/performer';
 import { sim } from './sim';
-import { audio, getState } from './state';
+import { audio, timingOffset } from './state';
 
 export type PlayerPhase = 'ready' | 'count' | 'play' | 'grading' | 'done' | 'paused';
 export type PlayMode = 'perform' | 'wait' | 'demo';
@@ -128,13 +128,6 @@ export class Player {
     return Math.min(this.to + 0.5, this.begin + (audio.heardTime - this.anchor) * this.rate);
   }
 
-  private get offset(): number {
-    const t = getState().timing;
-    if (t) return t.offsetMs / 1000;
-    // Not calibrated: what the browser says about both directions, plus the detector's own few milliseconds.
-    return audio.status.outputLatency + (audio.status.inputLatency ?? 0.01) + 0.01;
-  }
-
   private inSection(): TimedNote[] {
     return this.line.notes.filter((n) => n.time >= this.from - 1e-3 && n.time < this.to - 1e-3);
   }
@@ -205,7 +198,7 @@ export class Player {
     for (const [i, t] of this.countIn.entries()) this.clickAt(t, i === 0);
     this.nextEvent = this.events.findIndex((e) => e.time >= this.begin - 1e-3);
     if (this.nextEvent < 0) this.nextEvent = this.events.length;
-    this.gradeAt = this.anchor + (this.to - this.begin) / this.rate + this.offset + TAIL;
+    this.gradeAt = this.anchor + (this.to - this.begin) / this.rate + timingOffset() + TAIL;
     const notes = this.inSection().filter((x) => x.time >= this.begin - 1e-3).map((x) => ({ ...x, time: (x.time - this.begin) / this.rate, duration: x.duration / this.rate }));
     const attack = chart.path === 'fingerstyle' ? 'finger' : 'pick';
     if (this.state.mode === 'demo') {
@@ -216,7 +209,7 @@ export class Player {
       audio.command({
         type: 'judge-add',
         notes: notes.map((x) => ({
-          id: this.pass * PASS_IDS + x.id, time: this.anchor + x.time + this.offset, duration: x.duration, string: x.string, fret: x.fret, how: x.how,
+          id: this.pass * PASS_IDS + x.id, time: this.anchor + x.time + timingOffset(), duration: x.duration, string: x.string, fret: x.fret, how: x.how,
           fromFret: x.fromFret, palmMute: x.palmMute, dead: x.dead, bend: x.bend, vibrato: x.vibrato,
         })),
       });

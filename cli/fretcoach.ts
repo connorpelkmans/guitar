@@ -2,28 +2,33 @@
  * FretCoach command line. Runs exactly the same detection code as the app.
  *
  *   npm run cli -- analyze take.wav [--chord G] [--channel 1]
- *   npm run cli -- score <folder or label.json ...>      score Test Lab exports
- *   npm run cli -- synth <folder>                        write labelled synthetic takes
+ *   npm run cli -- score <export.zip, folder or label.json ...> [--all]
+ *                                                        score Test Lab recordings; --all also lists what was right
+ *   npm run cli -- synth <folder> [--seed 1] [--only chord-C]
+ *                                                        the same prompts, played by the simulated guitar
  *   npm run bench [-- --quick]                           accuracy report on synthetic audio
  */
 import { spawn } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { cpus } from 'node:os';
-import { basename, dirname, join } from 'node:path';
+import { basename, dirname, extname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { inflateRawSync } from 'node:zlib';
+import { LAB_PROMPTS } from '../src/coach/testlab';
 import { analyzeChord } from '../src/engine/chord';
 import { findOnsets, measureNoiseFloor } from '../src/engine/calibrate';
-import { LABEL_FORMAT, LABEL_VERSION, parseLabel, type TakeLabel } from '../src/engine/labels';
-import { CHORDS, STRINGS, chordShape, chordStrings, noteName } from '../src/engine/music';
+import { parseLabel, type TakeLabel } from '../src/engine/labels';
+import { CHORDS, STRINGS, chordShape, noteName } from '../src/engine/music';
 import { trackNotes } from '../src/engine/notes';
 import { genericProfile } from '../src/engine/profile';
 import { RingBuffer } from '../src/engine/ring';
-import { Rng } from '../src/engine/rng';
-import { scoreTake, type TakeScore } from '../src/engine/score';
+import { scoreTake, summarise, type TakeScore } from '../src/engine/score';
 import { meets, type Section } from '../src/engine/sim/bench';
-import { calibrateSim, render, strum } from '../src/engine/sim/corpus';
+import { calibrateSim } from '../src/engine/sim/corpus';
 import { makeGuitar } from '../src/engine/sim/guitar';
+import { simulateTake } from '../src/engine/sim/labtake';
 import { decodeWav, encodeWav } from '../src/engine/wav';
+import { readZip } from '../src/engine/zip';
 import { SECTION_IDS, runSection } from './sections';
 
 const args = process.argv.slice(2);
@@ -69,72 +74,82 @@ function analyze(): void {
   }
 }
 
-function collectLabels(paths: string[]): string[] {
-  return paths.flatMap((p) => {
-    if (statSync(p).isDirectory()) return readdirSync(p).filter((f) => f.endsWith('.json')).map((f) => join(p, f));
-    return [p];
+interface Take {
+  name: string;
+  json: string;
+  wav: (name: string) => Uint8Array;
+}
+
+/** Labels from folders, single files and the ZIP the Test Lab exports. */
+function collectTakes(paths: string[]): Take[] {
+  return paths.flatMap((p): Take[] => {
+    if (statSync(p).isDirectory()) return collectTakes(readdirSync(p).filter((f) => f.endsWith('.json')).sort().map((f) => join(p, f)));
+    if (extname(p).toLowerCase() === '.zip') {
+      const files = new Map(readZip(readFileSync(p)).filter((e) => !e.name.startsWith('__MACOSX')).map((e) => [basename(e.name), e.method === 0 ? e.data : new Uint8Array(inflateRawSync(e.data))]));
+      return [...files].filter(([n]) => n.endsWith('.json')).map(([name, data]) => ({
+        name, json: Buffer.from(data).toString('utf8'),
+        wav: (n) => {
+          const f = files.get(basename(n));
+          if (!f) throw new Error(`${basename(p)} has no ${n}`);
+          return f;
+        },
+      }));
+    }
+    return [{ name: basename(p), json: readFileSync(p, 'utf8'), wav: (n) => readFileSync(join(dirname(p), basename(n))) }];
   });
 }
 
 function score(): void {
   const paths = args.slice(1).filter((a) => !a.startsWith('--'));
-  if (paths.length === 0) throw new Error('Usage: score <folder or label.json ...>');
+  if (paths.length === 0) throw new Error('Usage: score <export.zip, folder or label.json ...> [--all]');
+  const everything = args.includes('--all');
   const results: TakeScore[] = [];
-  for (const file of collectLabels(paths)) {
-    const json: unknown = JSON.parse(readFileSync(file, 'utf8'));
-    const labels = Array.isArray(json) ? json : [json];
-    for (const raw of labels) {
-      let label: TakeLabel;
-      try {
-        label = parseLabel(raw);
-      } catch (e) {
-        console.log(`Skipped ${basename(file)}: ${(e as Error).message}`);
-        continue;
-      }
-      const { samples, sampleRate } = readWav(join(dirname(file), label.wav));
-      const r = scoreTake(label, samples, sampleRate);
-      results.push(r);
-      console.log(`${label.id} [${label.source}] ${label.prompt}`);
-      for (const c of r.checks) console.log(`   ${c.verdict.toUpperCase().padEnd(9)} ${c.what}: expected ${c.expected}, heard ${c.heard}`);
+  for (const take of collectTakes(paths)) {
+    let label: TakeLabel;
+    let r: TakeScore;
+    try {
+      label = parseLabel(JSON.parse(take.json));
+      const wav = decodeWav(take.wav(label.wav));
+      r = scoreTake(label, wav.channels[0], wav.sampleRate);
+    } catch (e) {
+      console.log(`Skipped ${take.name}: ${(e as Error).message}`);
+      continue;
     }
+    results.push(r);
+    const shown = everything ? r.checks : r.checks.filter((c) => c.verdict !== 'correct');
+    console.log(`${label.id} [${label.source}] ${label.prompt}: ${r.checks.length - r.checks.filter((c) => c.verdict !== 'correct').length} of ${r.checks.length} right`);
+    for (const c of shown) console.log(`   ${c.verdict.toUpperCase().padEnd(9)} ${c.what}: expected ${c.expected}, heard ${c.heard}`);
   }
   for (const source of ['real', 'simulated', 'unknown'] as const) {
-    const checks = results.filter((r) => r.source === source).flatMap((r) => r.checks);
-    if (checks.length === 0) continue;
-    const n = (v: string): number => checks.filter((c) => c.verdict === v).length;
-    console.log(
-      `\n${source.toUpperCase()} takes: ${checks.length} checks, ${n('correct')} correct (${((100 * n('correct')) / checks.length).toFixed(1)}%), ` +
-        `${n('wrong')} wrong, ${n('missed')} missed, ${n('uncertain')} uncertain`,
-    );
+    const own = results.filter((r) => r.source === source);
+    if (own.length === 0) continue;
+    console.log(`\n${source.toUpperCase()} takes: ${own.length}, ${own.reduce((n, r) => n + r.checks.length, 0)} checks`);
+    console.log(`  ${'question'.padEnd(38)}${['right', 'wrong', 'missed', 'unsure'].map((h) => h.padStart(8)).join('')}${'share right'.padStart(14)}`);
+    for (const k of summarise(own)) {
+      console.log(`  ${k.kind.padEnd(38)}${[k.correct, k.wrong, k.missed, k.uncertain].map((n) => String(n).padStart(8)).join('')}${`${((100 * k.correct) / k.total).toFixed(1)}%`.padStart(14)}`);
+    }
+    if (source === 'simulated') console.log('  Simulated takes say nothing about a real guitar.');
   }
 }
 
+/** Records Test Lab prompts with the simulated guitar: example files, and a check of the whole chain. */
 function synth(): void {
   const dir = args[1];
-  if (!dir) throw new Error('Usage: synth <folder>');
+  if (!dir) throw new Error('Usage: synth <folder> [--seed 1] [--only chord-C]');
   mkdirSync(dir, { recursive: true });
   const sampleRate = 48000;
   const guitar = makeGuitar(Number(flag('seed') ?? 1));
   const profile = calibrateSim('modal', guitar, sampleRate);
-  const rng = new Rng(guitar.seed);
-  let count = 0;
-  for (const chord of Object.values(CHORDS)) {
-    for (const dead of [null, ...chordStrings(chord)]) {
-      const id = `synthetic-${chord.id}-${dead === null ? 'clean' : `string${6 - dead}-muted`}`;
-      const notes = strum({ chord, dead: dead === null ? [] : [dead] }, 0.6, rng);
-      writeFileSync(join(dir, `${id}.wav`), encodeWav(render('modal', guitar, notes, sampleRate, 2.4, count + 1), sampleRate));
-      const label: TakeLabel = {
-        format: LABEL_FORMAT, version: LABEL_VERSION, id,
-        prompt: dead === null ? `${chord.id} chord, clean` : `${chord.id} chord, ${STRINGS[dead].name} string muted`,
-        attack: 'pick', expect: { kind: 'chord', chord: chord.id, frets: [...chord.frets], dead: dead === null ? [] : [dead] },
-        wav: `${id}.wav`, sampleRate, recordedAt: new Date().toISOString(), source: 'simulated', profile,
-        notes: 'SYNTHETIC audio from the FretCoach simulator',
-      };
-      writeFileSync(join(dir, `${id}.json`), JSON.stringify(label));
-      count++;
-    }
-  }
-  console.log(`Wrote ${count} SYNTHETIC takes to ${dir}`);
+  const only = flag('only');
+  const prompts = LAB_PROMPTS.filter((p) => !only || p.id.startsWith(only));
+  prompts.forEach((p, i) => {
+    const { label, samples } = simulateTake(p, guitar, profile, sampleRate, guitar.seed * 200 + i);
+    label.id = `synthetic-${p.id}`;
+    label.wav = `${label.id}.wav`;
+    writeFileSync(join(dir, label.wav), encodeWav(samples, sampleRate));
+    writeFileSync(join(dir, `${label.id}.json`), JSON.stringify(label));
+  });
+  console.log(`Wrote ${prompts.length} SYNTHETIC takes to ${dir}`);
 }
 
 async function bench(): Promise<void> {

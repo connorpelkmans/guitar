@@ -33,6 +33,9 @@ const SHOTS: Shot[] = [
   { name: 'setup-amp', path: '/setup', prepare: async (p) => { await p.getByRole('button', { name: 'Crunch' }).click(); } },
   { name: 'calibrate-palm', path: '/calibrate/palm', prepare: async (p) => { await autoPlay(p); await p.waitForTimeout(3500); } },
   { name: 'echo', path: '/echo', prepare: async (p) => { await p.keyboard.press('Space'); await autoPlay(p); await p.waitForTimeout(9000); } },
+  { name: 'lab', path: '/lab', prepare: async (p) => { await autoPlay(p); await p.getByRole('button', { name: /C chord, G string muted/ }).click(); await p.keyboard.press('Space'); await say(p, /Did you play/); } },
+  { name: 'lab-timed', path: '/lab', prepare: async (p) => { await autoPlay(p); await p.getByRole('button', { name: 'Everything' }).click(); await p.getByRole('button', { name: /Palm mutes on the low strings/ }).first().click(); await p.keyboard.press('Space'); await p.waitForTimeout(5200); } },
+  { name: 'lab-kept', path: '/lab', prepare: async (p) => { await autoPlay(p); await p.getByRole('button', { name: /A string: open/ }).click(); await p.keyboard.press('Space'); await say(p, /Did you play/); await p.keyboard.press('k'); await say(p, /I heard/); } },
   { name: 'play-done', path: '/play/r7-bends', prepare: async (p) => { await autoPlay(p); await p.keyboard.press('Space'); await p.getByTestId('score').waitFor({ timeout: 60_000 }); await p.waitForTimeout(1800); } },
 ];
 

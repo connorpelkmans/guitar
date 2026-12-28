@@ -67,6 +67,7 @@ export function Home(): ReactNode {
         <Button onClick={() => go('/calibrate')}>{app.profile ? 'Calibration' : 'Calibrate my guitar'}</Button>
         <Button onClick={() => go('/setup')}>Input setup</Button>
         <Button onClick={() => go('/echo')}>Echo mode</Button>
+        <Button onClick={() => go('/lab')}>Test Lab</Button>
         <Button onClick={() => go('/debug')}>Debug view</Button>
       </nav>
     </main>

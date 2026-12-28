@@ -2,8 +2,7 @@
  * Scrolling tab staff: six lines, high e on top, the music moves past a fixed playhead. Draws whatever
  * the player object says; keeps no time of its own.
  */
-import type { Player } from '../../app/player';
-import type { TimedNote } from '../../engine/chart';
+import type { Chart, TimedNote, Timeline } from '../../engine/chart';
 import type { JudgedNote } from '../../engine/judge';
 import { noteName } from '../../engine/music';
 
@@ -25,6 +24,18 @@ export interface Look {
   body: string;
 }
 
+/** What the tab needs to know; the player has it all, the Test Lab brings its own. */
+export interface TabSource {
+  line: Timeline;
+  chart: Chart;
+  marks: ReadonlyMap<number, JudgedNote>;
+  /** Seconds into the piece at written tempo. */
+  position: number;
+  /** Leave out the title strip at the top. */
+  bare?: boolean;
+  state: { section: { from: number; to: number } | null; count: number | null; last: { verdict: JudgedNote['verdict']; at: number } | null; mode: string };
+}
+
 export function readLook(el: HTMLElement): Look {
   const c = getComputedStyle(el);
   const v = (n: string): string => c.getPropertyValue(n).trim();
@@ -37,7 +48,7 @@ export function readLook(el: HTMLElement): Look {
 const PLAYHEAD = 0.3;
 
 /** Pixels per second of written music, so that neighbouring numbers never touch. */
-export function scaleFor(player: Player, digit: number, width: number): number {
+export function scaleFor(player: TabSource, digit: number, width: number): number {
   const starts = [...new Set(player.line.notes.map((n) => Math.round(n.time * 1000)))].sort((a, b) => a - b);
   const gaps = starts.slice(1).map((t, i) => (t - starts[i]) / 1000).filter((g) => g > 0.02).sort((a, b) => a - b);
   const tight = gaps.length ? gaps[Math.floor(gaps.length * 0.06)] : 0.5;
@@ -46,13 +57,14 @@ export function scaleFor(player: Player, digit: number, width: number): number {
   return Math.max((width * 0.36) / bar, (digit * 2.3) / tight);
 }
 
-export function drawTab(g: CanvasRenderingContext2D, w: number, h: number, dpr: number, player: Player, look: Look, now: number): void {
+export function drawTab(g: CanvasRenderingContext2D, w: number, h: number, dpr: number, player: TabSource, look: Look, now: number): void {
   const { line, chart, marks } = player;
   const pos = player.position;
-  const u = Math.min(h / 21, w / 46);
+  const strip = player.bare ? 0 : 2.6;
+  const u = Math.min(h / (18.4 + strip), w / 46);
   const gap = u * 2.05;
   const digit = u * 1.72;
-  const top = u * 5.6;
+  const top = u * (3 + strip);
   const bottom = top + gap * 5;
   const y = (s: number): number => top + (5 - s) * gap;
   const pps = scaleFor(player, digit * 0.62, w);
@@ -71,7 +83,7 @@ export function drawTab(g: CanvasRenderingContext2D, w: number, h: number, dpr: 
   g.fillStyle = look.bg;
   g.fillRect(0, 0, w, h);
   g.fillStyle = look.staff;
-  g.fillRect(0, u * 2.6, w, h - u * 2.6);
+  g.fillRect(0, u * strip, w, h - u * strip);
 
   const barAt = Math.max(0, line.bars.findIndex((_, i) => pos < (line.bars[i + 1] ?? Infinity) - 1e-3));
   const bar = Math.min(chart.bars.length - 1, barAt);
@@ -82,7 +94,7 @@ export function drawTab(g: CanvasRenderingContext2D, w: number, h: number, dpr: 
   const bx0 = barX(bar);
   const bx1 = barX(bar + 1);
   g.fillStyle = look.now;
-  g.fillRect(bx0, u * 2.6, bx1 - bx0, bottom + gap * 0.6 - u * 2.6);
+  g.fillRect(bx0, u * strip, bx1 - bx0, bottom + gap * 0.6 - u * strip);
 
   // What is outside the practised part stays readable but steps back.
   const section = player.state.section;
@@ -205,12 +217,14 @@ export function drawTab(g: CanvasRenderingContext2D, w: number, h: number, dpr: 
   }
 
   // Title strip.
-  g.fillStyle = look.bg;
-  g.fillRect(0, 0, w, u * 2.6);
-  const name = [...chart.bars.slice(0, bar + 1)].reverse().find((b) => b.section)?.section ?? '';
-  text(name, u * 1.1, u * 1.35, u * 1.75, look.cream);
-  const lyric = chart.bars[bar].lyric;
-  if (lyric) text(lyric, w - u * 1.1, u * 1.35, u * 1.65, look.cream, { align: 'right', font: look.body, weight: 600 });
+  if (strip) {
+    g.fillStyle = look.bg;
+    g.fillRect(0, 0, w, u * 2.6);
+    const name = [...chart.bars.slice(0, bar + 1)].reverse().find((b) => b.section)?.section ?? '';
+    text(name, u * 1.1, u * 1.35, u * 1.75, look.cream);
+    const lyric = chart.bars[bar].lyric;
+    if (lyric) text(lyric, w - u * 1.1, u * 1.35, u * 1.65, look.cream, { align: 'right', font: look.body, weight: 600 });
+  }
 
   const { count, last } = player.state;
   if (count !== null) {

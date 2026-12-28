@@ -13,6 +13,7 @@ import { Lesson } from './screens/Lesson';
 import { Path } from './screens/Path';
 import { Play } from './screens/Play';
 import { Setup } from './screens/Setup';
+import { TestLab } from './screens/TestLab';
 import { Tuner } from './screens/Tuner';
 import { Shell, useAutoStart } from './Shell';
 
@@ -46,6 +47,7 @@ function Screen(): ReactNode {
     case 'train': return <Play id={arg ?? ''} trainer />;
     case 'import': return <Import path={(PATHS.find((p) => p.id === arg) ?? PATHS[0]).id} />;
     case 'echo': return <Echo />;
+    case 'lab': return <TestLab />;
     case 'debug': return <Debug />;
     default: return <Home />;
   }

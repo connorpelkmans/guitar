@@ -70,10 +70,12 @@ export function pattern(kind: PatternKind, seed: number): TimedNote[] {
       for (let i = 0; i < 2; i++) {
         const s = rng.int(kind === 'bend' ? 2 : 0, 5);
         const f = rng.int(kind === 'bend' ? 5 : 2, 9);
-        if (kind === 'hammer') notes.push({ at: i * 2, len: 0.5, string: tab(s), fret: f }, { at: i * 2 + 0.5, len: 1, string: tab(s), fret: f + rng.int(1, 3), hammerOn: true });
+        // The first note of a slur is sometimes held: by then it has faded.
+        const hold = kind === 'hammer' || kind === 'pull' ? rng.pick([0.25, 0.5, 1]) : 0.5;
+        if (kind === 'hammer') notes.push({ at: i * 2, len: hold, string: tab(s), fret: f }, { at: i * 2 + hold, len: 1, string: tab(s), fret: f + rng.int(1, 3), hammerOn: true });
         if (kind === 'pull') {
           const d = rng.int(1, 3);
-          notes.push({ at: i * 2, len: 0.5, string: tab(s), fret: f + d }, { at: i * 2 + 0.5, len: 1, string: tab(s), fret: f, pullOff: true });
+          notes.push({ at: i * 2, len: hold, string: tab(s), fret: f + d }, { at: i * 2 + hold, len: 1, string: tab(s), fret: f, pullOff: true });
         }
         if (kind === 'slide') notes.push({ at: i * 2, len: 0.5, string: tab(s), fret: f }, { at: i * 2 + 0.5, len: 1, string: tab(s), fret: f + rng.pick([2, 3, 4, -1, -2]), slide: true });
         if (kind === 'bend') notes.push({ at: i * 2, len: 1.5, string: tab(s), fret: f, bend: rng.pick([1, 2, 2]) });

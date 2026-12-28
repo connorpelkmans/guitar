@@ -239,3 +239,24 @@ dialog::backdrop { background: rgb(0 0 0 / 0.7); }
 /* Echo */
 .echo { display: flex; align-items: baseline; gap: 1.6rem; min-height: 9rem; }
 .echo b { font: 700 9rem/1 var(--display); min-width: 3ch; }
+
+/* Test Lab */
+.labgrid { display: grid; grid-template-columns: minmax(0, 1fr) 22rem; gap: 1.8rem; align-items: start; }
+.lab { gap: 0.9rem; }
+.lab h1 { font-size: 2.1rem; }
+.lab .simnote { margin: 0.2rem 0 0; max-width: none; color: var(--warn); font-weight: 600; }
+.lab .asked h2 { font-size: 2.8rem; margin: 0.2rem 0 0.4rem; }
+.lab .say { font: 700 2rem/1.1 var(--display); }
+.labtab { height: 15rem; min-height: 0; flex: none; }
+.withchord { display: grid; grid-template-columns: minmax(0, 1fr) 14.5rem; gap: 1.4rem; align-items: start; }
+.prompts { max-height: 58vh; overflow: auto; display: grid; gap: 0.7rem; padding-right: 0.4rem; }
+.prompts h3 { font-size: 1.1rem; color: var(--soft); margin-bottom: 0.2rem; }
+.prompts button { display: block; width: 100%; text-align: left; font: inherit; color: var(--cream); background: none; border: 2px solid transparent; border-radius: 8px; padding: 0.3rem 0.5rem; cursor: pointer; }
+.prompts button:hover { background: var(--panel); }
+.prompts button.on { border-color: var(--pilot); background: var(--panel); }
+.prompts .num { display: inline-block; min-width: 2.2rem; color: var(--soft); }
+.checks { list-style: none; margin: 0; padding: 0; columns: 2; column-gap: 1.5rem; }
+.checks li { break-inside: avoid; padding: 0.15rem 0; }
+.checks .correct b { color: var(--good); }
+.checks .wrong b, .checks .missed b { color: var(--bad); }
+.checks .uncertain b { color: var(--unsure); }

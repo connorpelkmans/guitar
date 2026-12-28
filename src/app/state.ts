@@ -155,6 +155,13 @@ export function applySound(s: Settings): void {
 
 export const getState = (): AppState => state;
 
+/** Seconds between a sound leaving the app and the note played to it being heard back. */
+export function timingOffset(): number {
+  if (state.timing) return state.timing.offsetMs / 1000;
+  // Not calibrated: what the browser says about both directions, plus the detector's own few milliseconds.
+  return audio.status.outputLatency + (audio.status.inputLatency ?? 0.01) + 0.01;
+}
+
 export function useApp(): AppState {
   return useSyncExternalStore(
     (l) => {
