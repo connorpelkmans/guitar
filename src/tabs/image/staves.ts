@@ -250,7 +250,8 @@ function follow(seed: { s: number; y: number; gap: number }, fills: Float32Array
       sum += v;
       own += here;
     }
-    return good >= cells.size * 0.8 && sum > own * 0.6;
+    // A line crowded with numbers shows little of itself, but it does so all the way.
+    return (good >= cells.size * 0.8 && sum > own * 0.6) || (good >= cells.size * 0.9 && sum > own * 0.42);
   };
   for (let changed = true; changed && last - first < 8;) {
     changed = false;

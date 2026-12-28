@@ -62,6 +62,33 @@ function strokes(strip: Strip, x: number, y0: number, y1: number, least: number)
   return n + (run >= THICK ? 2 : run >= least ? 1 : 0);
 }
 
+/**
+ * Beams and flags in one column, from the tip of a stem inwards. The first starts at the tip and the others follow
+ * closely; what comes after a wider stretch of paper is a note head.
+ */
+function fromTip(strip: Strip, x: number, tip: number, dir: 1 | -1, least: number): number {
+  const { w, h, data } = strip;
+  if (x < 0 || x >= w) return 0;
+  let n = 0;
+  let run = 0;
+  let paper = 0;
+  for (let k = -3; k <= GAP * 2.1; k++) {
+    const y = Math.round(tip + dir * k);
+    if (y < 0 || y >= h) continue;
+    if (data[y * w + x] > DARK) run++;
+    else {
+      if (run >= least) {
+        n += run >= THICK ? 2 : 1;
+        paper = 0;
+      } else if (k >= 0) paper += run;
+      run = 0;
+      if (k >= 0) paper++;
+      if (paper > GAP * (n === 0 ? 0.95 : 0.6)) return n;
+    }
+  }
+  return n + (run >= THICK ? 2 : run >= least ? 1 : 0);
+}
+
 const centres = (numbers: readonly FretNumber[]): number[] => {
   const xs: number[] = [];
   for (const n of [...numbers].sort((a, b) => a.x + a.w / 2 - b.x - b.w / 2)) {
@@ -245,7 +272,8 @@ export function stemsFrom(page: Ink, notes: Staff, tab: Strip, numbers: readonly
     // An up-stem has its head at the bottom, on the left; a down-stem at the top, on the right.
     const up = headFill(strip, best.x - GAP * 0.58, best.to - 2) >= headFill(strip, best.x + GAP * 0.58, best.from + 2);
     const tip = up ? best.from : best.to;
-    const count = up ? beams(strip, best.x, tip - 3, tip + Math.round(GAP * 2.1), 4) : beams(strip, best.x, tip - Math.round(GAP * 2.1), tip + 3, 4);
+    const least = Math.max(4, lineWidth(strip) + 1);
+    const count = Math.min(3, Math.max(...[-1, 1].map((side) => [4, 5, 6].map((d) => fromTip(strip, best!.x + side * d, tip, up ? 1 : -1, least)).sort((a, b) => a - b)[1])));
     const base = up ? best.to : best.from;
     const hollow = count === 0 && hollowHead(strip, best.x, base, up);
     const dot = dotBeside(strip, up ? best.x : best.x + GAP * 1.1, base - 9, base + 7);

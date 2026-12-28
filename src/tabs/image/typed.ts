@@ -234,6 +234,11 @@ export function readTyped(source: Ink, staves: Staff[], net: Net): TypedPage | n
     sure.push(conf);
     // Three letters are only there for the word "full" behind a bend.
     if (row.tab) out = out.replace(/f[u0][l1|][l1|]/g, (m, at: number) => (/[b^]\s?$/.test(out.slice(0, at)) ? 'full' : m)).replace(/full|l/g, (m) => (m === 'l' ? '1' : m));
+    // A slide stands next to a number. An "s" far from any is a 5.
+    if (row.tab) out = out.replace(/(?<=[|\-]{3})s(?=[|\-]{2})/g, (_, at: number) => {
+      conf[at] = Math.min(conf[at], 0.3);
+      return '5';
+    });
     return out.trimEnd();
   });
   return { rows: text, sure, at: (r, c) => { const x = rows[r].at(c); return { x, y: rows[r].y(x) }; }, cell: { w: middle.cell, h: rows[0]?.h ?? middle.cell * 2 } };
@@ -269,6 +274,18 @@ export function dashes(page: Ink, staff: Staff): number {
     }
   }
   return all ? gaps / all : 0;
+}
+
+/** Which of the tabs on a page are typed. Rows full of numbers show few dashes, but their characters are as wide as in the others. */
+export function typedOnes(page: Ink, staves: Staff[]): Staff[] {
+  const sure = staves.filter((s) => isTyped(page, s));
+  if (sure.length === 0 || sure.length === staves.length) return sure;
+  const cells = sure.map((s) => gridOf(page, s)!.cell);
+  return staves.filter((s) => {
+    if (sure.includes(s)) return true;
+    const grid = gridOf(page, s);
+    return !!grid && grid.strength > 0.13 && cells.some((c) => Math.abs(grid.cell / c - 1) < 0.02);
+  });
 }
 
 /** Dashes in a steady rhythm, or a printed line? */

@@ -7,7 +7,7 @@ import type { Net } from './net';
 import { holds, readPrinted, type PrintedStaff } from './printed';
 import { dropLedgers, findStaves, leanOf, type Staff } from './staves';
 import { findTempo } from './tempo';
-import { isTyped, readTyped, type TypedPage } from './typed';
+import { readTyped, typedOnes, type TypedPage } from './typed';
 
 export interface Nets {
   print: Net;
@@ -92,8 +92,8 @@ function readUpright(ink: Ink, nets: Nets, page: number): { sheet: Sheet; kind: 
 
 function readTabs(ink: Ink, tabs: Staff[], all: readonly Staff[], nets: Nets, page: number): { sheet: Sheet; kind: 'typed' | 'printed'; score: number; top: number } {
   const { lines } = tabs[0];
-  const typedOnes = tabs.filter((s) => isTyped(ink, s));
-  const typed = typedOnes.length > 0 && typedOnes.length >= tabs.length * 0.5 ? readTyped(ink, tabs, nets.mono) : null;
+  const some = typedOnes(ink, tabs);
+  const typed = some.length > 0 && some.length >= tabs.length * 0.5 ? readTyped(ink, tabs, nets.mono) : null;
   if (typed) return readTypedPage(typed, tabs, page);
 
   const read = tabs.map((s): PrintedStaff & { staff: Staff } => ({ ...readPrinted(ink, s, notesAbove(s, all), nets.print, page), staff: s }));

@@ -103,12 +103,19 @@ function fromStems(sheet: Sheet): { meter: [number, number]; pickup?: [number, n
  */
 function pickupFromSpacing(sheet: Sheet, timed: TimedBar[], beats: number): number | null {
   const gapsOf = (t: TimedBar, bar: SheetBar): number[] => t.moments.map((m, i) => (t.moments[i + 1]?.x ?? bar.x1) - m.x);
-  const scales: number[] = [];
-  timed.slice(1).forEach((t, i) => {
-    if (t.misfit < 0.12 && t.moments.length > 2) gapsOf(t, sheet.bars[i + 1]).slice(0, -1).forEach((g, k) => scales.push(g / Math.pow(t.moments[k].len, 0.6)));
-  });
   const first = timed[0];
-  if (scales.length < 8 || first.moments.length === 0 || first.moments.length > 6) return null;
+  // Stems that fill the bar settle it.
+  if ((writtenLength(sheet.bars[0]) ?? 0) >= beats) return null;
+  const scalesOf = (from: number, to: number): number[] => timed.slice(from, to).flatMap((t, i) =>
+    t.misfit < 0.12 && t.moments.length > 2 ? gapsOf(t, sheet.bars[from + i]).slice(0, -1).map((g, k) => g / Math.pow(t.moments[k].len, 0.6)) : []);
+  // Every line of a sheet is stretched to the same width, so the bars next to this one are the ones to go by.
+  const line = sheet.bars.findIndex((b, i) => i > 0 && b.head);
+  const near = scalesOf(1, line < 0 ? timed.length : line);
+  const scales = near.length >= 3 ? near : scalesOf(1, timed.length);
+  // Programs differ in how much room a long note gets. A bar as wide as a full one with as many notes is full.
+  const span = (t: TimedBar, bar: SheetBar): number => gapsOf(t, bar).reduce((a, g) => a + g, 0);
+  if (timed.slice(1, line < 0 ? timed.length : line).some((t, i) => t.moments.length > 1 && t.moments.length === first.moments.length && span(first, sheet.bars[0]) > span(t, sheet.bars[i + 1]) * 0.93)) return null;
+  if (scales.length < (scales === near ? 3 : 8) || first.moments.length === 0 || first.moments.length > 6) return null;
   const scale = median(scales);
   const sum = gapsOf(first, sheet.bars[0]).reduce((a, g) => a + Math.pow(g / scale, 1 / 0.6), 0);
   const part = Math.max(0.5, Math.round(sum * 2) / 2);

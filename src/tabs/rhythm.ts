@@ -200,8 +200,9 @@ export function timeBar(bar: SheetBar, o: RhythmOptions): TimedBar {
       const own = span / o.beats;
       for (const columns of [own, ...[1, 1.5, 2, 3, 4, 5, 6, 8, 10, 12, 16].filter((c) => c !== own && Math.abs(c * o.beats - span) <= Math.max(1, span * 0.15))]) {
         const r = solve(1 / columns, lead);
-        // Starting later than other bars is a rest, unless it's just a dash or two.
-        const cost = r.cost + (Math.abs(columns - own) / own) * 1.5 + (lead > o.lead ? 0.15 + (lead - o.lead) / columns : 0);
+        // Starting later than other bars is a rest, unless it's just a dash or two: too little for any rest.
+        const late = (lead - o.lead) / columns;
+        const cost = r.cost + (Math.abs(columns - own) / own) * 1.5 + (late <= 0 ? 0 : late < 0.2 ? late * 0.5 : 0.15 + late);
         if (cost < win.cost) win = { at: r.at, cost };
       }
     }

@@ -43,6 +43,18 @@ describe('pictures of tabs', () => {
     timed.forEach((bar, i) => expect(bar.moments.map((m) => m.at)).toEqual([...new Set(own.bars[i].notes.map((n) => n.at))].sort((a, b) => a - b)));
   });
 
+  // Each of these was once misread: chords and half notes taken for time signatures, crowded strings not taken for lines, ...
+  test.each(['f7-changes.gp-tab', 'g5-fire-exit.lily-plain', 'k3-silent-night.lily-tab', 'f8-strumming.typed-small', 'f8-strumming.muse-both', 'k1-ode-to-joy.muse-both'])('%s: every note in its bar', (name) => {
+    const { sheet } = read(name);
+    const own = pieces.find((p) => p.id === name.split('.')[0])!;
+    if (name.includes('.muse')) expect(pitches(sheet.bars)).toEqual(pitches(own.bars));
+    else expect(notesOf(sheet.bars)).toEqual(truth(own.id));
+    // ... and note heads for beams, or a full first bar for a pickup.
+    if (!name.includes('.muse')) return;
+    const { timed } = sheetToChart(sheet, { id: 'x', path: 'riffs' });
+    timed.forEach((bar, i) => expect(bar.moments.map((m) => m.at), `bar ${i + 1}`).toEqual([...new Set(own.bars[i].notes.map((n) => n.at))].sort((a, b) => a - b)));
+  });
+
   test('repeat signs with first and second endings', () => {
     const signs = (name: string): string => read(name).sheet.bars.map((b) => (b.repeatStart ? ':' : '') + b.notes.length + (b.endings ? `e${b.endings.toString(2)}` : '') + (b.repeatEnd ? ':' : '')).join(' ');
     expect(signs('repeats.muse')).toBe(':4 4e1: 4e10 4 :4 4:');

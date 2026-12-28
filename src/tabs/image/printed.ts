@@ -122,7 +122,8 @@ export function readPrinted(page: Ink, staff: Staff, notes: Staff | null, net: N
 
   // Left edge, clef and time signature come before the music.
   const startLine = lines[0] && lines[0].x < firstX + GAP * 3 ? lines[0].x : firstX;
-  const { from, meter } = readHead(strip, shift, startLine, net);
+  const { from, meter } = readHead(strip, shift, startLine, net, numbers);
+  const all = numbers;
   numbers = numbers.filter((n) => n.x + n.w / 2 > from && n.x < lastX + GAP * 0.5 && !lines.some((l) => Math.abs(l.x - n.x - n.w / 2) < 3 && n.sure < 0.9));
 
   const bars: SheetBar[] = [];
@@ -156,7 +157,7 @@ export function readPrinted(page: Ink, staff: Staff, notes: Staff | null, net: N
     // A new time signature right behind the bar line.
     let ink = 0;
     for (let x = Math.round(x1 + 5); x < Math.min(strip.w, x1 + GAP * 2.6); x++) if (tall(x) >= 8) ink++;
-    const next = ink >= 5 ? readMeter(strip, shift, x1 + 5, x1 + GAP * 2.6, net) : null;
+    const next = ink >= 5 ? readMeter(strip, shift, x1 + 5, x1 + GAP * 2.6, net, all) : null;
     if (next) {
       changed = next.meter;
       // The first beat stands as far behind the time signature as it otherwise does behind the bar line.
@@ -237,7 +238,7 @@ const tallAt = (strip: Strip, shift: number) => (x: number): number => {
 };
 
 /** Skips the TAB sign and reads a time signature standing on the lines. */
-function readHead(strip: Strip, shift: number, startLine: number, net: Net): { from: number; meter?: [number, number] } {
+function readHead(strip: Strip, shift: number, startLine: number, net: Net, numbers: readonly FretNumber[]): { from: number; meter?: [number, number] } {
   const { w } = strip;
   let from = startLine + GAP * 0.2;
   const tall = tallAt(strip, shift);
@@ -257,12 +258,12 @@ function readHead(strip: Strip, shift: number, startLine: number, net: Net): { f
     } else paper++;
   }
   if (clefEnd > 0 && clefRun >= 7) from = clefEnd + 3;
-  const found = readMeter(strip, shift, Math.max(from + 4, startLine + GAP * 0.7), from + GAP * 4, net);
+  const found = readMeter(strip, shift, Math.max(from + 4, startLine + GAP * 0.7), from + GAP * 4, net, numbers);
   return found ?? { from };
 }
 
 /** Two large digits above each other in the middle of the staff. */
-function readMeter(strip: Strip, shift: number, x0: number, x1: number, net: Net): { from: number; meter: [number, number] } | null {
+function readMeter(strip: Strip, shift: number, x0: number, x1: number, net: Net, numbers: readonly FretNumber[]): { from: number; meter: [number, number] } | null {
   const { w, h, data } = strip;
   const y0 = strip.top + shift;
   const window = new Uint8Array(net.w * net.h);
@@ -292,11 +293,15 @@ function readMeter(strip: Strip, shift: number, x0: number, x1: number, net: Net
     let ink = 0;
     for (let k = -4; k <= 4; k += 2) ink = Math.max(ink, tall(Math.max(0, x + k)));
     if (ink < 9) continue;
+    // A chord is a stack of digits too, but one on every line.
+    if (numbers.filter((n) => n.sure > 0.95 && Math.abs(n.x + n.w / 2 - x) < GAP * 0.6).length >= 2) continue;
     for (const [zoom, up, down] of [[1.9, 1.5, 3.5], [2.3, 1.3, 3.7], [1.5, 1.7, 3.3], [1.25, 1.95, 3.05]] as const) {
       const low = digit(x, y0 + (down + middle) * GAP, zoom);
       if (low.p < 0.8 || ![2, 4, 8].includes(low.c)) continue;
       const high = digit(x, y0 + (up + middle) * GAP, zoom);
       if (high.p < (high.c < 2 ? 0.93 : 0.8) || high.c < 1) continue;
+      // Nobody writes 1/2, but a stem over a "2" looks just like it.
+      if (high.c === 1 && low.c === 2) continue;
       const p = low.p * high.p;
       if (!found || p > found.p) found = { x, n: high.c, d: low.c, p };
     }
