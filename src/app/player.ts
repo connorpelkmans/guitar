@@ -203,7 +203,7 @@ export class Player {
     const attack = chart.path === 'fingerstyle' ? 'finger' : 'pick';
     if (this.state.mode === 'demo') {
       this.demoGuitar ??= new SimInput(audio.ctx!, { guitar: 7, gainDb: -5, latency: 0 });
-      this.demoGuitar.monitor.connect(audio.master!);
+      this.demoGuitar.monitor.connect(audio.demoGuitar);
       this.demoGuitar.play(perform(notes, 1, attack, {}, false).notes, this.anchor);
     } else {
       audio.command({

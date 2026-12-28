@@ -15,7 +15,7 @@ export function Home(): ReactNode {
   const firstOpen = CHORD_ORDER.find((c) => !app.progress.chords[c]?.passes) ?? 'Em';
   const start = due[0]?.chord ?? firstOpen;
   const items = app.progress.items;
-  useKeys({ a: () => go('/add'), d: () => go(`/doctor/${start}`), ...Object.fromEntries(PATHS.map((p, i) => [String(i + 1), () => go(`/path/${p.id}`)])) });
+  useKeys({ a: () => go('/add'), t: () => go('/tone'), d: () => go(`/doctor/${start}`), ...Object.fromEntries(PATHS.map((p, i) => [String(i + 1), () => go(`/path/${p.id}`)])) });
 
   return (
     <main className="screen">
@@ -76,6 +76,7 @@ export function Home(): ReactNode {
         <Button hotkey="A" onClick={() => go('/add')}>Add a Song</Button>
       </section>
       <nav className="tools" aria-label="Tools">
+        <Button small kind="quiet" hotkey="T" onClick={() => go('/tone')}>Tone</Button>
         <Button small kind="quiet" onClick={() => go('/tuner')}>Tuner</Button>
         <Button small kind="quiet" onClick={() => go('/calibrate')}>{app.profile ? 'Calibration' : 'Calibrate My Guitar'}</Button>
         <Button small kind="quiet" onClick={() => go('/setup')}>Input Setup</Button>

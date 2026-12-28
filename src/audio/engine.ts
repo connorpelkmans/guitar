@@ -1,8 +1,10 @@
 /** Owns the AudioContext, the input (real or simulated), the capture worklet and the analysis worker. */
 import type { GuitarProfile } from '../engine/profile';
 import type { Command, SessionEvent } from '../engine/session';
-import { makeAmp, type Amp, type AmpKind } from './amp';
 import AnalysisWorker from './analysis.worker?worker';
+import type { RigReport } from './rig.worklet';
+import rigUrl from './rig.worklet.ts?worker&url';
+import type { Rig } from './rig/state';
 import { SimInput } from './simInput';
 
 export type InputKind = 'device' | 'sim';
@@ -33,14 +35,43 @@ export interface InputStatus {
   processingStuck: string[];
   inputLatency: number | null;
   outputLatency: number;
+  /** The browser refused to load the tone rig. */
+  rigFailed: boolean;
 }
 
 const OFF: InputStatus = {
   kind: null, state: 'off', problem: null, label: '', deviceId: '', channels: 0, channel: 0,
-  contextRate: 0, deviceRate: null, processingStuck: [], inputLatency: null, outputLatency: 0,
+  contextRate: 0, deviceRate: null, processingStuck: [], inputLatency: null, outputLatency: 0, rigFailed: false,
 };
 
 type EventListener = (e: SessionEvent) => void;
+
+/** Sends a sound straight on or through the rig, changing over without a click. */
+class Switch {
+  readonly input: GainNode;
+  private readonly past: GainNode;
+  private readonly into: GainNode;
+  private node: AudioNode | null = null;
+  constructor(private readonly ctx: AudioContext, straight: AudioNode) {
+    this.input = ctx.createGain();
+    this.past = ctx.createGain();
+    this.into = ctx.createGain();
+    this.into.gain.value = 0;
+    this.input.connect(this.past).connect(straight);
+    this.input.connect(this.into);
+  }
+  private turn(past: number): void {
+    this.past.gain.setTargetAtTime(past, this.ctx.currentTime, 0.01);
+    this.into.gain.setTargetAtTime(1 - past, this.ctx.currentTime, 0.01);
+  }
+  direct(): void {
+    this.turn(1);
+  }
+  through(node: AudioNode): void {
+    if (node !== this.node) this.into.connect((this.node = node));
+    this.turn(0);
+  }
+}
 
 export class AudioEngine {
   ctx: AudioContext | null = null;
@@ -55,10 +86,14 @@ export class AudioEngine {
   private source: AudioNode | null = null;
   private monitorGain: GainNode | null = null;
   private simMonitor: GainNode | null = null;
-  /** The guitar as you hear it: the chosen channel only, then the amp if one is on. Detection never listens here. */
-  private listen: GainNode | null = null;
-  private amp: Amp | null = null;
-  private ampKind: AmpKind = 'off';
+  /** The guitar as you hear it: the chosen channel only, then the rig if it is on. Detection never listens here. */
+  private listen: Switch | null = null;
+  /** The app's own guitar, for demos: also through the rig if it is on. */
+  private demo: Switch | null = null;
+  private rigNode: Promise<AudioWorkletNode> | null = null;
+  private rig: Rig | null = null;
+  /** Loudest samples going into and coming out of the rig, 0..1, and the delay it adds, in samples. */
+  rigReport: RigReport = { input: 0, output: 0, delay: 0 };
   private splitter: ChannelSplitterNode | null = null;
   private readonly listeners = new Set<EventListener>();
   private readonly statusListeners = new Set<() => void>();
@@ -129,10 +164,11 @@ export class AudioEngine {
     this.monitorGain = ctx.createGain();
     this.monitorGain.gain.value = 0;
     this.simMonitor = ctx.createGain();
-    this.listen = ctx.createGain();
-    this.monitorGain.connect(this.listen);
-    this.simMonitor.connect(this.listen);
-    this.wireAmp();
+    this.listen = new Switch(ctx, ctx.destination);
+    this.demo = new Switch(ctx, this.master);
+    this.monitorGain.connect(this.listen.input);
+    this.simMonitor.connect(this.listen.input);
+    if (this.rig) this.setRig(this.rig);
     this.setStatus({ contextRate: ctx.sampleRate, outputLatency: ctx.outputLatency || ctx.baseLatency });
     if (this.profile) this.command({ type: 'profile', profile: this.profile });
   }
@@ -251,21 +287,56 @@ export class AudioEngine {
     this.splitter.connect(this.monitorGain, Math.min(channel, this.splitter.numberOfOutputs - 1));
   }
 
-  private wireAmp(): void {
-    if (!this.ctx || !this.listen) return;
-    this.listen.disconnect();
-    this.amp?.output.disconnect();
-    this.amp = this.ampKind === 'off' ? null : makeAmp(this.ctx, this.ampKind);
-    if (this.amp) {
-      this.listen.connect(this.amp.input);
-      this.amp.output.connect(this.ctx.destination);
-    } else this.listen.connect(this.ctx.destination);
+  /** Where guitar sounds made by the app go. */
+  get demoGuitar(): AudioNode {
+    return this.demo!.input;
   }
 
-  setAmp(kind: AmpKind): void {
-    if (kind === this.ampKind) return;
-    this.ampKind = kind;
-    this.wireAmp();
+  /** Turns the rig on or off and passes on how its knobs stand. */
+  setRig(rig: Rig): void {
+    this.rig = rig;
+    if (!this.ctx || !this.listen || !this.demo) return;
+    if (!rig.on) {
+      this.listen.direct();
+      this.demo.direct();
+    } else void this.openRig().catch(() => undefined);
+    // Anyone who has it open, for trying sounds, hears the change too.
+    void this.rigNode?.then((n) => n.port.postMessage(this.rig)).catch(() => undefined);
+  }
+
+  /** The rig's input, for playing something through it whether or not it is on. Loads it the first time. */
+  async openRig(): Promise<AudioNode> {
+    await this.start();
+    const ctx = this.ctx!;
+    this.rigNode ??= ctx.audioWorklet.addModule(rigUrl).then(() => {
+      const node = new AudioWorkletNode(ctx, 'rig-processor', { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [2], channelCount: 1, channelCountMode: 'explicit' });
+      node.port.onmessage = (e: MessageEvent<RigReport>) => (this.rigReport = e.data);
+      node.port.postMessage(this.rig);
+      node.connect(ctx.destination);
+      return node;
+    });
+    try {
+      const node = await this.rigNode;
+      if (this.status.rigFailed) this.setStatus({ rigFailed: false });
+      if (this.rig?.on) {
+        this.listen!.through(node);
+        this.demo!.through(node);
+      }
+      return node;
+    } catch (e) {
+      // The guitar keeps sounding without it.
+      this.rigNode = null;
+      this.setStatus({ rigFailed: true });
+      throw e;
+    }
+  }
+
+  /** From the string to your ears through the browser, milliseconds. `sure`: Chrome told us both halves. */
+  get throughDelay(): { ms: number; sure: boolean } {
+    const into = this.status.inputLatency;
+    const out = this.ctx ? this.ctx.outputLatency || this.ctx.baseLatency : this.status.outputLatency;
+    const rig = this.rig?.on && this.ctx ? this.rigReport.delay / this.ctx.sampleRate : 0;
+    return { ms: ((into ?? 0.01) + out + rig) * 1000, sure: into !== null && out > 0 };
   }
 
   setChannel(channel: number): void {

@@ -36,7 +36,7 @@ export function playNotes(audio: AudioEngine, notes: readonly SimNote[], opts: {
     source.buffer = buffer;
     const gain = ctx.createGain();
     gain.gain.value = opts.gain ?? 1;
-    source.connect(gain).connect(audio.master!);
+    source.connect(gain).connect(audio.demoGuitar);
     const now = ctx.currentTime;
     const at = opts.at ?? now + 0.03;
     if (at >= now) source.start(at);

@@ -17,6 +17,7 @@ import { Setup } from './screens/Setup';
 import { TestLab } from './screens/TestLab';
 import { Tuner } from './screens/Tuner';
 import { Shell, useAutoStart } from './Shell';
+import { Tone } from './tone/Tone';
 
 function Welcome(): ReactNode {
   return (
@@ -50,6 +51,7 @@ function Screen(): ReactNode {
     case 'train': return <Play id={arg ?? ''} trainer />;
     case 'add': return <AddSong path={(PATHS.find((p) => p.id === arg) ?? PATHS[0]).id} />;
     case 'echo': return <Echo />;
+    case 'tone': return <Tone />;
     case 'lab': return <TestLab />;
     case 'debug': return <Debug />;
     default: return <Home />;

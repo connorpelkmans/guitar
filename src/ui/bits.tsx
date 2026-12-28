@@ -16,7 +16,7 @@ export function useKeys(map: KeyMap): void {
     const onKey = (e: KeyboardEvent): void => {
       if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
       const t = e.target as HTMLElement;
-      if (/^(INPUT|SELECT|TEXTAREA)$/.test(t.tagName) && (t as HTMLInputElement).type !== 'checkbox') return;
+      if (/^(INPUT|SELECT|TEXTAREA)$/.test(t.tagName) && !/^(checkbox|range)$/.test((t as HTMLInputElement).type)) return;
       const key = e.key === ' ' ? 'space' : e.key.toLowerCase();
       const fn = ref.current[key];
       if (!fn) return;

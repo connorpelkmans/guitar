@@ -94,7 +94,7 @@ function PlayChart(props: { chart: Chart; trainer: boolean }): ReactNode {
   };
   useKeys({
     space: toggle, p: toggle, r: () => start(s.mode === 'wait' ? 'wait' : 'perform'), n: advance, v: flip, w: () => start('wait'), h: () => (busy && s.mode === 'demo' ? player.stop() : start('demo')),
-    '-': () => setSpeed(s.speed - 5), '+': () => setSpeed(s.speed + 5), '=': () => setSpeed(s.speed + 5), b: () => player.setBand(!s.band),
+    '-': () => setSpeed(s.speed - 5), '+': () => setSpeed(s.speed + 5), '=': () => setSpeed(s.speed + 5), b: () => player.setBand(!s.band), t: busy ? undefined : () => go('/tone'),
     l: () => (s.section ? section(0, 0) : section(currentBar(player), Math.min(4, chart.bars.length - currentBar(player)))),
     m: s.trainer && player.trouble().length > 0 ? () => player.loopTrouble() : undefined,
   });
@@ -166,6 +166,7 @@ function PlayChart(props: { chart: Chart; trainer: boolean }): ReactNode {
           )}
           <Button small hotkey="V" onClick={flip}>{view === 'tab' ? 'Show Highway' : 'Show Tab'}</Button>
           <Button small hotkey="B" on={s.band} onClick={() => player.setBand(!s.band)}>{s.band ? 'Band On' : 'Band Off'}</Button>
+          <Button small hotkey="T" onClick={() => go('/tone')}>Tone</Button>
           {!app.timing && <span className="badge warn">Timing Not Calibrated</span>}
         </div>}
       </div>

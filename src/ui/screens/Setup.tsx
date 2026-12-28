@@ -1,8 +1,11 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import { allPresets, rigActions, useRig } from '../../app/rig';
 import { actions, audio, useApp, useInputStatus } from '../../app/state';
 import type { DeviceInfo } from '../../audio/engine';
+import { ampInfo } from '../../audio/rig/catalog';
 import { Button, Notice, useKeys } from '../bits';
 import { go } from '../route';
+import { RigWarning } from '../tone/Warning';
 
 const NAMES: Record<string, string> = {
   echoCancellation: 'echo cancellation',
@@ -48,11 +51,9 @@ function Channels(): ReactNode {
   );
 }
 
-const AMPS = [{ id: 'off', name: 'Off' }, { id: 'clean', name: 'Clean' }, { id: 'crunch', name: 'Crunch' }, { id: 'distortion', name: 'Distortion' }] as const;
-
 export function Setup(): ReactNode {
   const app = useApp();
-  const amp = app.settings.amp;
+  const { rig, own } = useRig();
   const status = useInputStatus();
   const [devices, setDevices] = useState<DeviceInfo[]>([]);
 
@@ -118,26 +119,25 @@ export function Setup(): ReactNode {
         <Notice>
           <b>Listen Through Your Interface, Not Through Here.</b> Turn on “direct monitor” on the interface: it has no delay. Sound that goes through the browser always lags.
           <label className="check" style={{ marginTop: '0.6rem' }}>
-            <input type="checkbox" checked={app.settings.monitoring || amp !== 'off'} disabled={amp !== 'off'} onChange={(e) => void actions.updateSettings({ monitoring: e.target.checked })} />
+            <input type="checkbox" checked={app.settings.monitoring || rig.on} disabled={rig.on} onChange={(e) => void actions.updateSettings({ monitoring: e.target.checked })} />
             Play My Guitar Through the Browser Anyway (Delayed, and It Can Feed Back Through Speakers)
           </label>
         </Notice>
       )}
       {on && (
-        <div className={`notice ${amp === 'off' ? '' : 'warn'}`}>
-          <span className="mark" aria-hidden>{amp === 'off' ? 'i' : '!'}</span>
+        <div className={`notice ${rig.on ? 'warn' : ''}`}>
+          <span className="mark" aria-hidden>{rig.on ? '!' : 'i'}</span>
           <div className="grow">
             <b>Amp Sound</b> <span className="soft">for your ears only. FretCoach always listens to the dry guitar.</span>
-            <div style={{ margin: '0.7rem 0 0.2rem' }}><div className="seg" role="group" aria-label="Amp Sound">
-              {AMPS.map((a) => <Button key={a.id} small on={amp === a.id} onClick={() => void actions.updateSettings({ amp: a.id })}>{a.name}</Button>)}
-            </div></div>
-            {amp !== 'off' && real && (
-              <span data-testid="amp-warning">
-                You’ll hear yourself about {Math.max(10, Math.round(((status.inputLatency ?? 0.01) + status.outputLatency) * 1000))} ms late, because this sound goes through the browser. Turn direct monitoring on your interface off while you use it.{' '}
-                <b>Wear Headphones:</b> speakers near the guitar can start to howl, above all with crunch and distortion.
-              </span>
-            )}
-            {amp !== 'off' && !real && <span data-testid="amp-warning">With a real guitar this sound lags a little and can howl through speakers. Wear headphones then.</span>}
+            <div className="row tight" style={{ margin: '0.7rem 0 0.2rem' }}>
+              <div className="seg" role="group" aria-label="Amp Sound">
+                <Button small on={!rig.on} onClick={() => rigActions.setOn(false)}>Off</Button>
+                <Button small on={rig.on} onClick={() => rigActions.setOn(true)}>On</Button>
+              </div>
+              <span className="soft">{allPresets(own).find((p) => p.id === rig.preset)?.name ?? 'My Own Sound'} · {ampInfo(rig.amp.id).name}</span>
+              <Button small onClick={() => go('/tone')}>Amps and Pedals</Button>
+            </div>
+            {rig.on && <RigWarning />}
           </div>
         </div>
       )}

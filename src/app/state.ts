@@ -3,6 +3,7 @@ import { useSyncExternalStore } from 'react';
 import { AudioEngine, type InputKind } from '../audio/engine';
 import type { WeakSpot } from '../coach/weakspots';
 import { isProfile, type GuitarProfile } from '../engine/profile';
+import { getRig, onRig, rigActions } from './rig';
 import { storage } from './storage';
 
 export interface Settings {
@@ -12,7 +13,6 @@ export interface Settings {
   monitoring: boolean;
   /** App sounds, 0..1. */
   volume: number;
-  amp: 'off' | 'clean' | 'crunch' | 'distortion';
 }
 
 export interface Timing {
@@ -48,7 +48,7 @@ export interface AppState {
   progress: Progress;
 }
 
-const DEFAULTS: Settings = { input: null, simAudible: true, monitoring: false, volume: 0.8, amp: 'off' };
+const DEFAULTS: Settings = { input: null, simAudible: true, monitoring: false, volume: 0.8 };
 const EMPTY: Progress = { items: {}, chords: {}, weakSpots: [] };
 
 let state: AppState = { loaded: false, settings: DEFAULTS, profile: null, timing: null, progress: EMPTY };
@@ -82,8 +82,13 @@ async function loadForInput(): Promise<void> {
 
 export const actions = {
   async load(): Promise<void> {
-    const settings = { ...DEFAULTS, ...(await storage.get<Partial<Settings>>('settings')) };
+    // `amp` was one of three sounds before there was a whole rig.
+    const { amp, ...saved } = (await storage.get<Partial<Settings> & { amp?: string }>('settings')) ?? {};
+    const settings = { ...DEFAULTS, ...saved };
     set({ settings });
+    await rigActions.load(amp);
+    applySound(settings);
+    onRig(() => applySound(state.settings));
     await loadForInput();
     set({ loaded: true });
   },
@@ -147,9 +152,10 @@ export const actions = {
 
 export function applySound(s: Settings): void {
   audio.setSimAudible(s.simAudible);
-  // An amp can only be heard through the browser, so choosing one turns that on.
-  audio.setMonitoring(s.monitoring || s.amp !== 'off');
-  audio.setAmp(s.amp);
+  // The rig can only be heard through the browser, so turning it on turns that on.
+  const { rig } = getRig();
+  audio.setMonitoring(s.monitoring || rig.on);
+  audio.setRig(rig);
   if (audio.master && audio.ctx) audio.master.gain.setTargetAtTime(s.volume, audio.ctx.currentTime, 0.02);
 }
 

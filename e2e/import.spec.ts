@@ -33,17 +33,22 @@ test('a file that is not music is explained', async ({ page }) => {
   await expect(page.getByRole('alert')).toContainText('can’t read that file', { timeout: 20_000 });
 });
 
-test('the amp changes what you hear, not what is detected', async ({ page }) => {
+test('the amp sound changes what you hear, not what is detected', async ({ page }) => {
   await openWithSim(page, '/setup');
-  await page.getByRole('button', { name: 'Distortion' }).click();
+  await expect(page.getByTestId('amp-warning')).toHaveCount(0);
+  await page.getByRole('group', { name: 'Amp Sound' }).getByRole('button', { name: 'On' }).click();
   await expect(page.getByTestId('amp-warning')).toContainText('howl');
+  // The dirtiest sound there is: detection must not notice.
+  await page.getByRole('button', { name: 'Amps and Pedals' }).click();
+  await page.keyboard.press('s');
+  await page.getByRole('dialog').getByRole('button', { name: 'Modern Metal' }).click();
   await page.evaluate(() => (location.hash = '/play/f3-first-frets'));
   await autoPlay(page);
   await page.keyboard.press('Space');
   await expect(page.getByTestId('score')).toBeVisible({ timeout: 60_000 });
   await page.waitForTimeout(1700);
   expect(Number(await page.getByTestId('score').innerText())).toBeGreaterThan(90);
-  expect((await readKv<{ amp: string }>(page, 'settings')).amp).toBe('distortion');
+  expect(await readKv<{ on: boolean; preset: string }>(page, 'rig')).toMatchObject({ on: true, preset: 'metal' });
 });
 
 test('palm-mute calibration learns open and muted notes', async ({ page }) => {
