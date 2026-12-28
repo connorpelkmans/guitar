@@ -140,6 +140,12 @@ export function Review(props: { opened: Extract<Opened, { kind: 'sheet' }>; path
   }, [heardBar]);
 
   const count = timed.reduce((a, t) => a + t.moments.reduce((b, m) => b + m.notes.length, 0), 0);
+  const guesses = [
+    result.guessed.bpm && !tempo && (opened.source === 'text' ? 'The tab doesn’t say how fast it goes, so I start at 100.' : 'I found no speed on the sheet, so I start at 100. If it shows one, type it in above.'),
+    result.guessed.meter && !meter && `I found no time signature; ${result.meter.join('/')} fits best.`,
+    looseCount > 0 && `In ${looseCount} ${looseCount === 1 ? 'bar' : 'bars'} the rhythm is my best guess from the spacing. Listen, and move notes with the comma and period keys.`,
+    ...opened.skipped,
+  ].filter(Boolean);
   return (
     <main className="screen addsong review">
       <div className="row spread">
@@ -173,24 +179,15 @@ export function Review(props: { opened: Extract<Opened, { kind: 'sheet' }>; path
         <span className="grow" />
         <span className="soft num" data-testid="read-count">{sheet.bars.length} Bars, {count} Notes</span>
       </div>
-      {open.length > 0 ? (
-        <Notice kind="warn">
+      <Notice kind={open.length > 0 ? 'warn' : 'good'}>
+        {open.length > 0 ? (
           <div className="row spread">
             <span data-testid="doubts"><b>{open.length} {open.length === 1 ? 'note needs' : 'notes need'} a look.</b> They have a question mark.</span>
             <Button small hotkey="N" onClick={() => nextDoubt()}>Show {spot ? 'the Next One' : 'the First One'}</Button>
           </div>
-        </Notice>
-      ) : (
-        <Notice kind="good"><span data-testid="doubts">{looseCount > 0 ? 'I’m sure about the notes. ' : 'I’m sure about every note. '}Still, compare a few bars: I can be wrong without noticing.</span></Notice>
-      )}
-      {(looseCount > 0 || result.guessed.meter || result.guessed.bpm || opened.skipped.length > 0) && (
-        <Notice>
-          {result.guessed.bpm && !tempo && 'The sheet doesn’t say how fast it goes, so I start at 100. '}
-          {result.guessed.meter && !meter && `It doesn’t name a time signature either; ${result.meter.join('/')} fits best. `}
-          {looseCount > 0 && `In ${looseCount} ${looseCount === 1 ? 'bar' : 'bars'} the rhythm is my best guess from the spacing. Listen, and move notes with the comma and period keys. `}
-          {opened.skipped.join(' ')}
-        </Notice>
-      )}
+        ) : <span data-testid="doubts">{looseCount > 0 ? 'I’m sure about the notes. ' : 'I’m sure about every note. '}Still, compare a few bars: I can be wrong without noticing.</span>}
+        {guesses.length > 0 && <p className="soft guesses">{guesses.join(' ')}</p>}
+      </Notice>
       <Remarks title="What’s Different From the Sheet" remarks={result.remarks} />
       <div className="barcards">
         {sheet.bars.map((bar, i) => (

@@ -9,8 +9,10 @@ export interface Rgba {
 
 export function photo(src: Rgba, rng: Rng): Rgba {
   const u = (a: number, b: number): number => a + (b - a) * rng.next();
-  const w = Math.round(src.w * 1.12);
-  const h = Math.round(src.h * 1.12);
+  // A phone gives a page far more pixels than a small screenshot of it has.
+  const zoom = Math.max(1, 2200 / src.w);
+  const w = Math.round(src.w * zoom * 1.12);
+  const h = Math.round(src.h * zoom * 1.12);
   const angle = u(-0.07, 0.07);
   const tilt = [u(-0.05, 0.05), u(-0.05, 0.05)];
   const curl = u(-0.006, 0.006) * src.w;
@@ -21,16 +23,23 @@ export function photo(src: Rgba, rng: Rng): Rgba {
   const soft = u(0.3, 1.1);
   const gray = new Float32Array(w * h);
   const at = (x: number, y: number): number => {
-    const xi = Math.floor(x);
-    const yi = Math.floor(y);
+    if (zoom === 1) return dot(Math.floor(x), Math.floor(y));
+    const u0 = Math.floor(x - 0.5);
+    const v0 = Math.floor(y - 0.5);
+    const a = x - 0.5 - u0;
+    const b = y - 0.5 - v0;
+    const c4 = [dot(u0, v0), dot(u0 + 1, v0), dot(u0, v0 + 1), dot(u0 + 1, v0 + 1)];
+    return Math.min(...c4) < 0 ? -1 : (c4[0] * (1 - a) + c4[1] * a) * (1 - b) + (c4[2] * (1 - a) + c4[3] * a) * b;
+  };
+  const dot = (xi: number, yi: number): number => {
     if (xi < 0 || yi < 0 || xi >= src.w || yi >= src.h) return -1;
     const p = (yi * src.w + xi) * 4;
     const a = src.rgba[p + 3] / 255;
     return (0.3 * src.rgba[p] + 0.59 * src.rgba[p + 1] + 0.11 * src.rgba[p + 2]) * a + 255 * (1 - a);
   };
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-    const dx = (x - w / 2) / src.w;
-    const dy = (y - h / 2) / src.h;
+    const dx = (x - w / 2) / (src.w * zoom);
+    const dy = (y - h / 2) / (src.h * zoom);
     const k = 1 + tilt[0] * dx + tilt[1] * dy;
     const px = (dx / k) * src.w;
     const py = (dy / k) * src.h;

@@ -2,10 +2,11 @@
 import { SheetError, USUAL, type Sheet } from '../sheet';
 import { readTextTab } from '../text';
 import { quarter, turn, type Ink } from './bitmap';
-import type { TextPiece } from '../pdftext';
+import { checkNumbers, headOf, type TextPiece } from '../pdftext';
 import type { Net } from './net';
 import { holds, readPrinted, type PrintedStaff } from './printed';
 import { dropLedgers, findStaves, leanOf, type Staff } from './staves';
+import { findTempo } from './tempo';
 import { isTyped, readTyped } from './typed';
 
 export interface Nets {
@@ -18,9 +19,12 @@ export interface PictureResult {
   /** The straightened picture the boxes refer to: how it was turned. */
   turned: { scale: number; quarters: number; angle: number; w: number; h: number };
   kind: 'typed' | 'printed';
+  /** Where the music begins. */
+  top: number;
 }
 
 const LARGEST = 2600;
+const ONLY_NOTES = 'From a picture I read notes, rhythm, slides, hammer-ons and pull-offs. Bends, vibrato and palm mutes are up to you: click a note and choose how it’s played.';
 
 export function readPicture(source: Ink, nets: Nets, page = 0, pieces: readonly TextPiece[] = []): PictureResult {
   let ink = source;
@@ -47,12 +51,16 @@ export function readPicture(source: Ink, nets: Nets, page = 0, pieces: readonly 
       failure ??= e as Error;
     }
   }
-  void pieces;
+  if (best && pieces.length > 0 && best.turned.quarters === 0 && Math.abs(best.turned.angle) < 0.0015) {
+    const placed = pieces.map((p) => ({ str: p.str, x: p.x * scale, y: p.y * scale, w: p.w * scale, h: p.h * scale }));
+    if (best.kind === 'printed') checkNumbers(best.sheet, placed);
+    headOf(placed, best.top, best.sheet);
+  }
   if (!best) throw failure ?? new SheetError('I can’t find a tab in this picture.');
   return best;
 }
 
-function readUpright(ink: Ink, nets: Nets, page: number): { sheet: Sheet; kind: 'typed' | 'printed'; score: number } {
+function readUpright(ink: Ink, nets: Nets, page: number): { sheet: Sheet; kind: 'typed' | 'printed'; score: number; top: number } {
   const all = findStaves(ink).map((s) => dropLedgers(ink, s));
   // Six lines first. Bass and seven-string tabs only when there is nothing with six.
   let failure: Error | null = null;
@@ -70,7 +78,7 @@ function readUpright(ink: Ink, nets: Nets, page: number): { sheet: Sheet; kind: 
   throw failure ?? new SheetError('I can’t find the lines of a tab in this picture. Try a sharper or closer one, taken straight from above.');
 }
 
-function readTabs(ink: Ink, tabs: Staff[], all: readonly Staff[], nets: Nets, page: number): { sheet: Sheet; kind: 'typed' | 'printed'; score: number } {
+function readTabs(ink: Ink, tabs: Staff[], all: readonly Staff[], nets: Nets, page: number): { sheet: Sheet; kind: 'typed' | 'printed'; score: number; top: number } {
   const { lines } = tabs[0];
   const typedOnes = tabs.filter((s) => isTyped(ink, s));
   if (typedOnes.length > 0 && typedOnes.length >= tabs.length * 0.5) return readTypedPage(ink, tabs, nets, page);
@@ -80,10 +88,13 @@ function readTabs(ink: Ink, tabs: Staff[], all: readonly Staff[], nets: Nets, pa
   const good = read.filter((r) => r.numbers === 0 || r.quality > (lines === 5 ? 0.75 : 0.45));
   const numbers = good.reduce((a, r) => a + r.numbers, 0);
   if (numbers < (lines === 6 ? 1 : 4)) throw new SheetError('I found the lines of a tab, but no fret numbers I can read. A sharper picture may help.');
-  const sheet: Sheet = { spacing: 'engraved', bars: good.flatMap((r) => r.bars), remarks: [] };
+  const sheet: Sheet = { spacing: 'engraved', bars: good.flatMap((r) => r.bars), remarks: [ONLY_NOTES] };
   if (lines !== 6) sheet.tuning = [...USUAL[lines]];
   carryMeters(sheet);
-  return { sheet, kind: 'printed', score: good.reduce((a, r) => a + r.numbers * r.quality, 0) };
+  const first = good.map((r) => notesAbove(r.staff, all) ?? r.staff).sort((a, b) => a.top[0] - b.top[0])[0];
+  const top = Math.min(...first.top);
+  sheet.bpm = findTempo(ink, top, first.gap[0], nets.print);
+  return { sheet, kind: 'printed', score: good.reduce((a, r) => a + r.numbers * r.quality, 0), top };
 }
 
 /** A time signature holds until the next one. The most common becomes the sheet's own, the rest stays with the bars. */
@@ -111,9 +122,15 @@ function notesAbove(tab: Staff, all: readonly Staff[]): Staff | null {
   return closest && closest.lines !== tab.lines ? closest : closest && closest.gap[0] < gap * 0.85 ? closest : null;
 }
 
-function readTypedPage(ink: Ink, staves: Staff[], nets: Nets, page: number): { sheet: Sheet; kind: 'typed'; score: number } {
+function readTypedPage(ink: Ink, staves: Staff[], nets: Nets, page: number): { sheet: Sheet; kind: 'typed'; score: number; top: number } {
   const typed = readTyped(ink, staves, nets.mono);
   const sheet = readTextTab(typed.rows.join('\n'));
+  // A title with letters I had to guess is worse than none.
+  const titleRow = sheet.title ? typed.rows.findIndex((r) => r.includes(sheet.title!)) : -1;
+  if (titleRow >= 0) {
+    const from = typed.rows[titleRow].indexOf(sheet.title!);
+    if ([...typed.sure[titleRow].slice(from, from + sheet.title!.length)].filter((v) => v < 0.5).length > 1) delete sheet.title;
+  }
   let sum = 0;
   let n = 0;
   for (const bar of sheet.bars) for (const note of bar.notes) {
@@ -121,7 +138,7 @@ function readTypedPage(ink: Ink, staves: Staff[], nets: Nets, page: number): { s
     const digits = note.dead || note.fret < 10 ? 1 : 2;
     let low = 1;
     for (let c = 0; c < digits; c++) low = Math.min(low, typed.sure[note.row]?.[note.x + c] ?? 1);
-    if (low < 0.8 && !note.doubt) note.doubt = 'I’m not sure about this number.';
+    if (low < 0.65 && !note.doubt) note.doubt = 'I’m not sure about this number.';
     const at = typed.at(note.row, note.x);
     note.box = { page, x: at.x - typed.cell.w / 2, y: at.y - typed.cell.h * 0.5, w: typed.cell.w * digits, h: typed.cell.h };
     sum += low;
@@ -134,5 +151,5 @@ function readTypedPage(ink: Ink, staves: Staff[], nets: Nets, page: number): { s
     const top = typed.at(row - bar.notes[0].line + 1, bar.x0);
     bar.box = { page, x: a.x - typed.cell.w / 2, y: top.y - typed.cell.h * 0.5, w: (bar.x1 - bar.x0) * typed.cell.w, h: typed.cell.h * 6 };
   }
-  return { sheet, kind: 'typed', score: sum };
+  return { sheet, kind: 'typed', score: sum, top: Math.min(...staves.map((s) => Math.min(...s.top))) };
 }

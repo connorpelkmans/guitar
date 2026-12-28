@@ -449,7 +449,7 @@ export function readTextTab(raw: string): Sheet {
 }
 
 /** Title, artist, tuning, capo, tempo and time, wherever they are written. */
-function readHeader(rows: string[], firstTab: number, sheet: Sheet): void {
+export function readHeader(rows: string[], firstTab: number, sheet: Sheet): void {
   const plain: string[] = [];
   rows.forEach((row, r) => {
     const t = row.replace(/^[\s#*=|/>-]+|[\s#*=|/-]+$/g, '');

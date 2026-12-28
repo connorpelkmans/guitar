@@ -47,8 +47,8 @@ test('a screenshot of a printed tab', async ({ page }) => {
   await upload(page, 'iron_stairs.png', 'image/png', sheet('g3-iron-stairs.gp-stems'));
   await expect(page.getByTestId('read-count')).toHaveText(counts('g3-iron-stairs'));
   await expect(page.locator('#bar-0 canvas.crop')).toBeVisible();
-  await expect(page.getByLabel('Title')).toHaveValue('iron stairs');
-  await page.getByLabel('Beats per Minute').fill('126');
+  await expect(page.getByLabel('Title')).toHaveValue('Iron Stairs');
+  await expect(page.getByLabel('Beats per Minute')).toHaveValue('126');
   await page.getByLabel('Title').fill('Stairs From a Picture');
   await saveAndPlay(page, 'Stairs From a Picture');
 });

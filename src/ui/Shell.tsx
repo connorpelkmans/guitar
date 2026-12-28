@@ -126,6 +126,15 @@ function SimDock(): ReactNode {
   );
 }
 
+/** Things that stick to the bottom need to know how high the bar of the simulated guitar is. */
+const useDockHeight = (shown: boolean): void => useEffect(() => {
+  const dock = shown ? document.querySelector('.dock') : null;
+  if (!dock) return;
+  const watch = new ResizeObserver(() => document.documentElement.style.setProperty('--dock', `${dock.getBoundingClientRect().height}px`));
+  watch.observe(dock);
+  return () => watch.disconnect();
+}, [shown]);
+
 export function Shell(props: { children: ReactNode }): ReactNode {
   const status = useInputStatus();
   const app = useApp();
@@ -140,6 +149,7 @@ export function Shell(props: { children: ReactNode }): ReactNode {
     return () => removeEventListener('click', drop);
   }, []);
   const p = status.problem;
+  useDockHeight(status.kind === 'sim' && status.state === 'on');
   return (
     <>
       <header className="top">

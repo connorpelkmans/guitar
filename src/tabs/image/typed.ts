@@ -2,10 +2,18 @@
 import { blur, sample, type Ink } from './bitmap';
 import type { Net } from './net';
 import { lineAt, type Staff } from './staves';
+import { pitchClassName } from '../../engine/music';
+import { USUAL } from '../sheet';
 
 /** Width of a character in the network's window. */
 const CELL = 12;
-const TAB_CHARS = new Set([...'0123456789-|hpbrstvxXoOHPBS~/\\()<>[]{}:*=^.eEAaDdGgCcFf# ,_+tTMmLlinugfw"\'']);
+/** The name of a string in front of its line, and what divides the two. */
+const NAME_CHARS = new Set([...'EADGBCFeadgbcf#1234567|:-[]( )']);
+/** What can stand on a line behind the name of the string. */
+const ON_LINE = new Set([...'0123456789-|hpbrstvxXoOHPBS~/\\()<>[]{}:*=^.+T "\'ful']);
+/** Read in small print, these are the same thing. */
+const DIVIDER: Record<string, string> = { '.': ':', ';': ':', '!': '|', l: '|', I: '|' };
+const SAME: Record<string, string> = { o: '0', O: '0', _: '-', '–': '-', '—': '-' };
 
 export interface TypedPage {
   rows: string[];
@@ -16,8 +24,17 @@ export interface TypedPage {
   cell: { w: number; h: number };
 }
 
+export interface Grid {
+  cell: number;
+  /** Middle of a column on the page, counted from the left edge of it. */
+  at(column: number): number;
+  /** How clear the rhythm is over the whole width, and piece by piece. */
+  strength: number;
+  local: number;
+}
+
 /** Character width and where the grid starts, from the rhythm of the dashes. Null when the lines are solid. */
-export function gridOf(page: Ink, staff: Staff): { cell: number; origin: number; strength: number } | null {
+export function gridOf(page: Ink, staff: Staff): Grid | null {
   const gap = staff.gap[Math.floor(staff.gap.length / 2)];
   const n = Math.max(0, Math.min(page.w, staff.x1) - staff.x0);
   if (n < gap * 3) return null;
@@ -36,7 +53,11 @@ export function gridOf(page: Ink, staff: Staff): { cell: number; origin: number;
     for (let i = 0; i < n; i++) row[i] -= mean;
     rows.push(row);
   }
-  const power = (cell: number): { p: number; phase: number } => {
+  // On photos the paper bends, so the rhythm is followed piece by piece. Clean pictures come out the same everywhere.
+  const size = Math.min(n, Math.round(gap * 9));
+  const steps = Math.max(1, Math.round((n - size) / (size / 2)) + 1);
+  const starts = Array.from({ length: steps }, (_, k) => (steps === 1 ? 0 : Math.round((k * (n - size)) / (steps - 1))));
+  const wave = (cell: number, from: number, to: number): { p: number; re: number; im: number } => {
     let p = 0;
     let re = 0;
     let im = 0;
@@ -44,38 +65,62 @@ export function gridOf(page: Ink, staff: Staff): { cell: number; origin: number;
       let a = 0;
       let b = 0;
       let total = 1;
-      for (let i = 0; i < n; i++) {
+      for (let i = from; i < to; i++) {
         const w = (2 * Math.PI * i) / cell;
         a += row[i] * Math.cos(w);
         b += row[i] * Math.sin(w);
         total += Math.abs(row[i]);
       }
-      p += (a * a + b * b) / (total * total);
+      p += (a * a + b * b) / (total * total) / rows.length;
       re += a / total;
       im += b / total;
     }
-    return { p: p / rows.length, phase: Math.atan2(im, re) };
+    return { p, re, im };
   };
-  let best = { cell: 0, p: 0, phase: 0 };
-  for (let cell = gap / 3.4; cell <= gap / 1.5; cell *= 1 + Math.min(0.01, 0.25 * (gap / 2 / n))) {
-    const { p, phase } = power(cell);
-    if (p > best.p) best = { cell, p, phase };
-  }
-  for (let f = 0.995; f <= 1.005; f += 0.0002) {
-    const { p, phase } = power(best.cell * f);
-    if (p > best.p) best = { cell: best.cell * f, p, phase };
-  }
-  if (best.p < 0.05) return null;
+  const power = (cell: number, whole: boolean): number => (whole ? wave(cell, 0, n).p : starts.reduce((a, x) => a + wave(cell, x, x + size).p / steps, 0));
+  const search = (whole: boolean): { cell: number; p: number } => {
+    let best = { cell: 0, p: 0 };
+    for (let cell = gap / 3.4; cell <= gap / 1.5; cell *= 1 + Math.min(0.01, 0.25 * (gap / 2 / (whole ? n : size)))) {
+      const p = power(cell, whole);
+      if (p > best.p) best = { cell, p };
+    }
+    for (let f = 0.995; f <= 1.005; f += 0.0002) {
+      const p = power(best.cell * f, whole);
+      if (p > best.p) best = { cell: best.cell * f, p };
+    }
+    return best;
+  };
+  const even = search(true);
+  const local = even.p > 0.45 ? even : search(false);
+  if (Math.max(even.p, local.p * 0.6) < 0.05) return null;
   // The signal is strongest in the middle of a dash.
-  const origin = staff.x0 + ((best.phase / (2 * Math.PI)) * best.cell + best.cell) % best.cell;
-  return { cell: best.cell, origin: origin - Math.floor(origin / best.cell) * best.cell, strength: best.p };
+  const cell = local.p > even.p * 1.25 ? local.cell : even.cell;
+  const bent = cell === local.cell && local !== even;
+  const phases = bent ? starts.map((x) => { const { re, im } = wave(cell, x, x + size); return Math.atan2(im, re); }) : [Math.atan2(wave(cell, 0, n).im, wave(cell, 0, n).re)];
+  for (let k = 1; k < phases.length; k++) phases[k] -= 2 * Math.PI * Math.round((phases[k] - phases[k - 1]) / (2 * Math.PI));
+  const middles = bent ? starts.map((x) => staff.x0 + x + size / 2) : [staff.x0];
+  const offsets = phases.map((p) => (p / (2 * Math.PI)) * cell);
+  const drift = (x: number): number => {
+    const last = middles.length - 1;
+    if (last === 0) return offsets[0];
+    let k = 0;
+    while (k < last - 1 && x > middles[k + 1]) k++;
+    // Carries on past the ends with the slope it had there.
+    return offsets[k] + ((x - middles[k]) / (middles[k + 1] - middles[k])) * (offsets[k + 1] - offsets[k]);
+  };
+  const first = Math.floor((staff.x0 + drift(0)) / cell);
+  const at = (column: number): number => {
+    const x = staff.x0 + (column - first) * cell;
+    return x + drift(x + drift(x));
+  };
+  return { cell, at, strength: even.p, local: local.p };
 }
 
 export function readTyped(page: Ink, staves: Staff[], net: Net): TypedPage {
   const grids = staves.map((s) => gridOf(page, s));
   const known = grids.filter((g) => g !== null).sort((a, b) => b.strength - a.strength);
   const middle = [...known].sort((a, b) => a.cell - b.cell)[Math.floor(known.length / 2)];
-  const rows: { y: (x: number) => number; origin: number; cell: number; tab: boolean; h: number }[] = [];
+  const rows: { y: (x: number) => number; at: (c: number) => number; cell: number; tab: boolean; h: number; usual: string }[] = [];
   let end = 0;
   staves.forEach((staff, i) => {
     const own = grids[i];
@@ -84,7 +129,7 @@ export function readTyped(page: Ink, staves: Staff[], net: Net): TypedPage {
     const above = Math.max(0, Math.floor((mid.top - end) / mid.gap - 0.35));
     const after = i === staves.length - 1 ? Math.max(0, Math.floor((page.h - mid.top) / mid.gap - staff.lines + 0.4)) : 0;
     for (let k = -Math.min(above, 60); k < staff.lines + Math.min(after, 60); k++) {
-      rows.push({ y: (x) => { const l = lineAt(staff, x); return l.top + k * l.gap; }, origin: grid.origin, cell: grid.cell, tab: k >= 0 && k < staff.lines, h: mid.gap });
+      rows.push({ y: (x) => { const l = lineAt(staff, x); return l.top + k * l.gap; }, at: grid.at, cell: grid.cell, tab: k >= 0 && k < staff.lines, h: mid.gap, usual: pitchClassName((USUAL[staff.lines] ?? USUAL[6])[k] ?? 0) });
     }
     end = mid.top + (staff.lines - 1) * mid.gap + mid.gap * 0.5;
   });
@@ -96,9 +141,13 @@ export function readTyped(page: Ink, staves: Staff[], net: Net): TypedPage {
   const text = rows.map((row) => {
     const conf = new Float32Array(columns).fill(1);
     let out = '';
+    /** Past the name of the string and into the tab itself? */
+    let inside = false;
     for (let c = 0; c < columns; c++) {
-      const cx = row.origin + c * row.cell;
+      const cx = row.at(c);
       const cy = row.y(cx);
+      // Half a character at the edge of a screenshot is the edge itself.
+      if (cx + row.cell * 0.4 > page.w) break;
       let most = 0;
       for (let j = 0; j < net.h; j++) for (let i = 0; i < net.w; i++) {
         const v = sample(src, cx + (i + 0.5 - net.w / 2) * scale, cy + (j + 0.5 - net.h / 2) * scale);
@@ -110,20 +159,40 @@ export function readTyped(page: Ink, staves: Staff[], net: Net): TypedPage {
         continue;
       }
       const p = net.run(window);
-      let best = 0;
-      let sum = 0;
-      for (let k = 0; k < p.length; k++) {
-        if (row.tab && !TAB_CHARS.has(net.classes[k])) continue;
-        sum += p[k];
-        if (p[k] > p[best]) best = k;
+      if (!row.tab) {
+        let best = 0;
+        for (let k = 0; k < p.length; k++) if (p[k] > p[best]) best = k;
+        conf[c] = p[best];
+        out += net.classes[best];
+        continue;
       }
-      conf[c] = p[best] / Math.max(1e-6, sum);
-      out += net.classes[best];
+      const each = new Map<string, number>();
+      let sum = 1e-6;
+      for (let k = 0; k < p.length; k++) {
+        const raw = net.classes[k];
+        const char = (inside ? SAME : DIVIDER)[raw] ?? raw;
+        if (!(inside ? ON_LINE : NAME_CHARS).has(char)) continue;
+        sum += p[k];
+        each.set(char, (each.get(char) ?? 0) + p[k]);
+      }
+      const [char, top] = [...each].reduce((a, b) => (b[1] > a[1] ? b : a), [' ', 0]);
+      // What was ruled out counts against it: a clear letter isn't a number.
+      conf[c] = (top / sum) * Math.min(1, 0.4 + sum);
+      if (inside || !/[a-g]/i.test(char)) {
+        out += char;
+        if (/[|:\-]/.test(char)) inside = true;
+        continue;
+      }
+      // Another name than usual means another tuning, so it has to be clearly there.
+      const letter = (l: string): number => (each.get(l) ?? 0) + (each.get(l.toLowerCase()) ?? 0);
+      out += letter(char.toUpperCase()) > 0.65 && letter(row.usual) < 0.05 ? char : row.usual;
     }
     sure.push(conf);
+    // Three letters are only there for the word "full" behind a bend.
+    if (row.tab) out = out.replace(/f[u0][l1|][l1|]/g, (m, at: number) => (/[b^]\s?$/.test(out.slice(0, at)) ? 'full' : m)).replace(/full|l/g, (m) => (m === 'l' ? '1' : m));
     return out.trimEnd();
   });
-  return { rows: text, sure, at: (r, c) => { const x = rows[r].origin + c * rows[r].cell; return { x, y: rows[r].y(x) }; }, cell: { w: middle.cell, h: rows[0]?.h ?? middle.cell * 2 } };
+  return { rows: text, sure, at: (r, c) => { const x = rows[r].at(c); return { x, y: rows[r].y(x) }; }, cell: { w: middle.cell, h: rows[0]?.h ?? middle.cell * 2 } };
 }
 
 /** Share of the way along the lines that is paper, away from anything standing on them. Zero for a printed line. */
@@ -161,5 +230,5 @@ export function dashes(page: Ink, staff: Staff): number {
 /** Dashes in a steady rhythm, or a printed line? */
 export function isTyped(page: Ink, staff: Staff): boolean {
   const grid = gridOf(page, staff);
-  return !!grid && (grid.strength > 0.2 || (grid.strength > 0.1 && dashes(page, staff) > 0.12));
+  return !!grid && (grid.strength > 0.2 || (Math.max(grid.strength, grid.local * 0.7) > 0.1 && dashes(page, staff) > 0.12));
 }

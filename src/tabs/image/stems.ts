@@ -106,7 +106,7 @@ export function stemsBelow(strip: Strip, shift: number, numbers: readonly FretNu
   return stems.map((s): RhythmHint => {
     const short = s.to - s.from < usual * 0.72;
     const tip = s.to;
-    const count = beams(strip, s.x, tip - Math.round(GAP * 1.35), tip + 3, 3);
+    const count = beams(strip, s.x, tip - Math.round(GAP * 1.35), tip + 3, 3, false);
     const dot = dotBeside(strip, s.x, s.from - 2, s.to + Math.round(GAP * 0.45));
     return { x: leftOf(numbers, s.c), options: weigh(count, dot, short && count === 0 ? 'half' : null) };
   });
@@ -151,8 +151,27 @@ export function stemsAt(strip: Strip, shift: number, numbers: readonly FretNumbe
   return out;
 }
 
-/** Beams or flags at the far end of a stem: look a few pixels to either side. */
-function beams(strip: Strip, x: number, y0: number, y1: number, least: number): number {
+/** How thick the lines of the staff are. On photos they spread, and must not count as beams. */
+const widths = new WeakMap<Strip, number>();
+function lineWidth(strip: Strip): number {
+  const known = widths.get(strip);
+  if (known !== undefined) return known;
+  const runs: number[] = [];
+  for (let k = 0; k < strip.lines; k++) for (let x = 4; x < strip.w - 4; x += 7) {
+    const y = strip.top + k * GAP;
+    let n = 0;
+    for (let d = -5; d <= 5; d++) if ((strip.data[(y + d) * strip.w + x] ?? 0) > DARK) n++;
+    if (n > 0) runs.push(n);
+  }
+  runs.sort((a, b) => a - b);
+  const width = runs[Math.floor(runs.length * 0.6)] ?? 1;
+  widths.set(strip, width);
+  return width;
+}
+
+/** Beams or flags at the far end of a stem: look a few pixels to either side. `crossed`: the lines of the staff pass there. */
+function beams(strip: Strip, x: number, y0: number, y1: number, thin: number, crossed = true): number {
+  const least = crossed ? Math.max(thin, lineWidth(strip) + 1) : thin;
   let most = 0;
   for (const side of [-1, 1]) {
     const counts = [4, 5, 6].map((d) => strokes(strip, x + side * d, y0, y1, least)).sort((a, b) => a - b);
@@ -198,7 +217,7 @@ export const setTrace = (f: typeof trace): void => void (trace = f);
 
 /** Notes above, tab below: the stems of the notes stand right over the numbers. */
 export function stemsFrom(page: Ink, notes: Staff, tab: Strip, numbers: readonly FretNumber[]): RhythmHint[] {
-  const strip = cutStrip(page, notes, 6.5, 6.5);
+  const strip = cutStrip(page, notes, 6.5, 6.5, tab.lean);
   const { w, h } = strip;
   const out: RhythmHint[] = [];
   const cs = centres(numbers);
