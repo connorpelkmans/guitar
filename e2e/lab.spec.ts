@@ -12,7 +12,7 @@ test('Test Lab: record, keep, export, and score the export on the command line',
   await autoPlay(page);
 
   // A muted string, and a clean chord.
-  for (const [name, count] of [[/C chord, G string muted/, 5], [/G chord, clean/, 6]] as const) {
+  for (const [name, count] of [[/C Chord, G String Muted/, 5], [/G Chord, Clean/, 6]] as const) {
     await page.getByRole('button', { name }).first().click();
     await page.keyboard.press('Space');
     await expect(say).toHaveText('Did You Play It Like That?', { timeout: 15_000 });
@@ -20,7 +20,7 @@ test('Test Lab: record, keep, export, and score the export on the command line',
     await expect(say).toHaveText(`I Heard ${count} of ${count} Right`);
   }
   // Played to clicks.
-  await page.getByRole('button', { name: / A string: open, 3, 5, 7, 12/ }).click();
+  await page.getByRole('button', { name: / A String: Open, 3, 5, 7, 12/ }).click();
   await page.keyboard.press('Space');
   await expect(say).toHaveText('Did You Play It Like That?', { timeout: 20_000 });
   await page.keyboard.press('k');
@@ -47,7 +47,7 @@ test('Test Lab: a technique prompt is labelled and checked', async ({ page }) =>
   await openWithSim(page, '/lab');
   await autoPlay(page);
   await page.getByRole('button', { name: 'Everything' }).click();
-  await page.getByRole('button', { name: /Bends at fret 7/ }).first().click();
+  await page.getByRole('button', { name: /Bends at Fret 7/ }).first().click();
   await page.keyboard.press('Space');
   await expect(page.getByTestId('say')).toHaveText('Did You Play It Like That?', { timeout: 25_000 });
   await page.keyboard.press('k');
@@ -56,7 +56,7 @@ test('Test Lab: a technique prompt is labelled and checked', async ({ page }) =>
 
 test('Test Lab: stopping, and doing a take again', async ({ page }) => {
   await openWithSim(page, '/lab');
-  await page.getByRole('button', { name: /Em chord, clean/ }).first().click();
+  await page.getByRole('button', { name: /Em Chord, Clean/ }).first().click();
   await page.keyboard.press('Space');
   await expect(page.getByTestId('say')).toHaveText('Strum Now');
   await page.keyboard.press('Space');

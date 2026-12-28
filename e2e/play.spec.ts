@@ -99,7 +99,7 @@ test('the chord lesson passes with clean strums and sends a stubborn string to t
   await autoPlay(page);
   await expect(say(page)).toHaveText("Your D String Isn't Ringing", { timeout: 20_000 });
   await expect(page.getByRole('button', { name: /Take Em to the Chord Doctor/ })).toBeVisible({ timeout: 20_000 });
-  await setMute(page, 'none');
+  await setMute(page, 'None');
   await expect(say(page)).toHaveText('Em and Am: All Clean', { timeout: 60_000 });
   const saved = await readKv<Saved>(page, 'progress:sim');
   expect(saved.items['f5-em-am'].passedAt).toBeTruthy();

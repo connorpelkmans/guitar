@@ -18,7 +18,7 @@ test('finds a muted G string in C, drills it, retests, and remembers it', async 
   await autoPlay(page, false);
   await expect(page.getByText('Something to try')).toBeVisible();
   await expect(page.locator('.tip')).toContainText('Check whether your middle finger on the D string is leaning on it');
-  await setMute(page, 'none');
+  await setMute(page, 'None');
   await page.keyboard.press('n');
   await autoPlay(page);
   await expect(page.getByTestId('say')).toHaveText('C Is Clean. Three in a Row', { timeout: 60_000 });
@@ -32,7 +32,7 @@ test('a due weak spot comes back on the home screen', async ({ page }) => {
     'progress:sim': { items: {}, chords: { C: { strums: 9, passes: 1 } }, weakSpots: [{ chord: 'C', string: 3, fails: 2, streak: 0, lastFailed: '2026-01-01T00:00:00Z', due: '2026-01-02T00:00:00Z' }] },
   });
   await expect(page.getByText('Back for another look: the G string in C.')).toBeVisible();
-  await page.getByRole('button', { name: /Check C again/ }).click();
+  await page.getByRole('button', { name: /Check C Again/ }).click();
   await expect(page.getByTestId('say')).toHaveText('Strum C Once and Let It Ring');
 });
 
