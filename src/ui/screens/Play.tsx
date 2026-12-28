@@ -10,6 +10,7 @@ import { placeName } from '../../engine/chart';
 import { noteName } from '../../engine/music';
 import { Button, Notice, PauseIcon, PlayIcon, useKeys } from '../bits';
 import { Stage, type View } from '../play/Stage';
+import { BandStage, tryAgain } from '../stage3d/BandStage';
 import { go } from '../route';
 import { headline, titleCase } from '../title';
 
@@ -87,13 +88,20 @@ function PlayChart(props: { chart: Chart; trainer: boolean }): ReactNode {
     localStorage.setItem(VIEW_KEY, v);
     setView(v);
   };
+  // Lessons and the riff trainer keep the whole screen for the tab.
+  const hasStage = item.kind !== 'lesson' && !trainer;
+  const flipStage = (): void => {
+    if (busy) return;
+    tryAgain();
+    void actions.updateSettings({ stage: { ...app.settings.stage, on: !app.settings.stage.on } });
+  };
   const setSpeed = (v: number): void => player.setSpeed(v);
   const advance = (): void => {
     if (s.mode === 'wait' && s.phase === 'play') player.skip();
     else if (next && !busy) go(routeOf(next));
   };
   useKeys({
-    space: toggle, p: toggle, r: () => start(s.mode === 'wait' ? 'wait' : 'perform'), n: advance, v: flip, w: () => start('wait'), h: () => (busy && s.mode === 'demo' ? player.stop() : start('demo')),
+    space: toggle, p: toggle, r: () => start(s.mode === 'wait' ? 'wait' : 'perform'), n: advance, v: flip, s: hasStage ? flipStage : undefined, w: () => start('wait'), h: () => (busy && s.mode === 'demo' ? player.stop() : start('demo')),
     '-': () => setSpeed(s.speed - 5), '+': () => setSpeed(s.speed + 5), '=': () => setSpeed(s.speed + 5), b: () => player.setBand(!s.band),
     l: () => (s.section ? section(0, 0) : section(currentBar(player), Math.min(4, chart.bars.length - currentBar(player)))),
     m: s.trainer && player.trouble().length > 0 ? () => player.loopTrouble() : undefined,
@@ -134,6 +142,7 @@ function PlayChart(props: { chart: Chart; trainer: boolean }): ReactNode {
         </div>
       </div>
 
+      {hasStage && app.settings.stage.on && <BandStage player={player} />}
       <Stage player={player} view={view} />
 
       <div className="under">
@@ -166,6 +175,8 @@ function PlayChart(props: { chart: Chart; trainer: boolean }): ReactNode {
           )}
           <Button small hotkey="V" onClick={flip}>{view === 'tab' ? 'Show Highway' : 'Show Tab'}</Button>
           <Button small hotkey="B" on={s.band} onClick={() => player.setBand(!s.band)}>{s.band ? 'Band On' : 'Band Off'}</Button>
+          {hasStage && <Button small hotkey="S" on={app.settings.stage.on} onClick={flipStage}>{app.settings.stage.on ? 'Stage On' : 'Stage Off'}</Button>}
+          {hasStage && <Button small onClick={() => go(`/guitars/${chart.id}`)}>Guitars</Button>}
           {!app.timing && <span className="badge warn">Timing Not Calibrated</span>}
         </div>}
       </div>

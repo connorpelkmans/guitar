@@ -1,4 +1,4 @@
-import { useEffect, type ReactNode } from 'react';
+import { lazy, Suspense, useEffect, type ReactNode } from 'react';
 import { actions, useApp } from '../app/state';
 import { PATHS } from '../coach/lessons';
 import { Button } from './bits';
@@ -17,6 +17,8 @@ import { Setup } from './screens/Setup';
 import { TestLab } from './screens/TestLab';
 import { Tuner } from './screens/Tuner';
 import { Shell, useAutoStart } from './Shell';
+
+const Guitars = lazy(() => import('./stage3d/Guitars'));
 
 function Welcome(): ReactNode {
   return (
@@ -49,6 +51,7 @@ function Screen(): ReactNode {
     case 'play': return <Play id={arg ?? ''} trainer={false} />;
     case 'train': return <Play id={arg ?? ''} trainer />;
     case 'add': return <AddSong path={(PATHS.find((p) => p.id === arg) ?? PATHS[0]).id} />;
+    case 'guitars': return <Suspense fallback={<main className="screen" />}><Guitars song={arg} /></Suspense>;
     case 'echo': return <Echo />;
     case 'lab': return <TestLab />;
     case 'debug': return <Debug />;

@@ -23,7 +23,7 @@ export interface GuitarModel {
   name: string;
   inspired: string;
   about: string;
-  family: 'Solid Body' | 'Semi-Hollow' | 'Acoustic' | 'Bass';
+  family: 'Solid Body' | 'Semi-Hollow' | 'Hollow Body' | 'Acoustic' | 'Bass';
   body: BodyShape;
   thick: number;
   /** Radius of the rounded edge. */
@@ -175,7 +175,7 @@ export const MODELS: readonly GuitarModel[] = [
   },
   {
     id: 'magnolia', name: 'Magnolia', inspired: 'Inspired by the big hollow-body guitars of 1950s country and rockabilly.', about: 'Twang with a shiver from the vibrato arm.',
-    family: 'Semi-Hollow', body: 'hollow', thick: 62, edge: 3.5, arch: 13, binding: '#f0e2b8', holes: 'f', scale: 625, frets: 22, nut: 43, board: 'ebony', inlay: 'halves', neck: 'neck', boardBinding: true, head: 'three-wide', headFace: 'paint', height: 27, lean: 3.6,
+    family: 'Hollow Body', body: 'hollow', thick: 62, edge: 3.5, arch: 13, binding: '#f0e2b8', holes: 'f', scale: 625, frets: 22, nut: 43, board: 'ebony', inlay: 'halves', neck: 'neck', boardBinding: true, head: 'three-wide', headFace: 'paint', height: 27, lean: 3.6,
     pickups: [{ x: 146, kind: 'foil' }, { x: 50, kind: 'foil' }], bridge: 'roller',
     guard: { outline: [[202, -31, 'c', 3], [26, -31, 'c', 6], [18, -78, 'c', 16], [90, -86], [158, -76], [200, -54, 'c', 8]], float: true, kinds: ['pearl', 'black', 'cream', 'none'] },
     controls: [{ kind: 'knob', x: -78, y: -118 }, { kind: 'knob', x: -122, y: -132 }, { kind: 'knob', x: 216, y: -108 }, { kind: 'toggle', x: 206, y: 108 }, { kind: 'jack', x: -160, y: -120 }], knob: 'dome', hardware: ['gold', 'nickel', 'black'], strap: [292, 34],
@@ -183,7 +183,7 @@ export const MODELS: readonly GuitarModel[] = [
   },
   {
     id: 'blueroom', name: 'Blue Room', inspired: 'Inspired by the carved archtops of the big-band years.', about: 'Deep and round. Made for jazz chords.',
-    family: 'Semi-Hollow', body: 'archtop', thick: 76, edge: 3, arch: 16, binding: '#f0e6c8', holes: 'f', scale: 648, frets: 22, nut: 44, board: 'ebony', inlay: 'blocks', neck: 'neck', boardBinding: true, head: 'three-wide', headFace: 'black', height: 31, lean: 4,
+    family: 'Hollow Body', body: 'archtop', thick: 76, edge: 3, arch: 16, binding: '#f0e6c8', holes: 'f', scale: 648, frets: 22, nut: 44, board: 'ebony', inlay: 'blocks', neck: 'neck', boardBinding: true, head: 'three-wide', headFace: 'black', height: 31, lean: 4,
     pickups: [{ x: 150, kind: 'covered' }], bridge: 'trapeze',
     guard: { outline: [[204, -32, 'c', 3], [36, -32, 'c', 5], [26, -70, 'c', 14], [96, -80], [160, -72], [202, -52, 'c', 8]], float: true, kinds: ['tortoise', 'black', 'cream', 'none'] },
     controls: [{ kind: 'knob', x: -84, y: -122 }, { kind: 'knob', x: -132, y: -134 }, { kind: 'jack', x: -170, y: -126 }], knob: 'speed', hardware: ['gold', 'nickel', 'black'], strap: [292, 34],
@@ -291,3 +291,9 @@ export function validChoice(c: Partial<GuitarChoice> | null | undefined): Guitar
     guard: c?.guard && (m.guard?.kinds.includes(c.guard) ?? false) ? c.guard : d.guard,
   };
 }
+
+export const GUARDS: Record<GuardKind, { name: string; color: string }> = {
+  white: { name: 'White', color: '#efece2' }, black: { name: 'Black', color: '#0d0d0e' }, mint: { name: 'Mint Green', color: '#d5dfc8' }, cream: { name: 'Cream', color: '#e6d5a6' },
+  tortoise: { name: 'Tortoiseshell', color: '#6e2a16' }, pearl: { name: 'White Pearl', color: '#e9e8e4' }, clear: { name: 'Clear', color: '#ffffff' }, none: { name: 'None', color: '#000000' },
+};
+export const HARDWARE: Record<Hardware, string> = { nickel: 'Nickel', gold: 'Gold', black: 'Black' };

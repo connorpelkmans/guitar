@@ -76,6 +76,7 @@ export function Home(): ReactNode {
         <Button hotkey="A" onClick={() => go('/add')}>Add a Song</Button>
       </section>
       <nav className="tools" aria-label="Tools">
+        <Button small kind="quiet" onClick={() => go('/guitars')}>Guitars</Button>
         <Button small kind="quiet" onClick={() => go('/tuner')}>Tuner</Button>
         <Button small kind="quiet" onClick={() => go('/calibrate')}>{app.profile ? 'Calibration' : 'Calibrate My Guitar'}</Button>
         <Button small kind="quiet" onClick={() => go('/setup')}>Input Setup</Button>

@@ -3,10 +3,11 @@ import { ACESFilmicToneMapping, Group, Mesh, MeshStandardMaterial, PCFShadowMap,
 import { backingFor } from '../../coach/backing';
 import type { Chart, Timeline } from '../../engine/chart';
 import { buildGuitar, type Built } from './guitars/build';
-import { BASSES, defaultChoice, modelOf, type GuitarChoice } from './guitars/models';
+import { BASSES, defaultChoice, modelOf, validChoice, type GuitarChoice } from './guitars/models';
 import { club } from './light';
-import { loadPerson, PLAYERS } from './people/load';
+import { loadPerson } from './people/load';
 import { Bassist, Drummer, Guitarist, Percussionist, Singer, type Moment, type Musician } from './people/players';
+import { PLAYERS } from './people/who';
 import { cutAt, schedule, type Cut, type ShotId } from './perform/camera';
 import { bassPlan, drumPlan, ease, leftHand, lineup, plucks, rhythmPart, singing, strokes, type DrumPlan, type Lineup } from './perform/plan';
 import { LEVELS } from './quality';
@@ -71,7 +72,7 @@ export class StageScene {
   private constructor(canvas: HTMLCanvasElement, private readonly o: StageOptions) {
     this.renderer = new WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
     this.renderer.toneMapping = ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.02;
+    this.renderer.toneMappingExposure = 1.15;
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = PCFShadowMap;
     this.still = o.still;
@@ -90,17 +91,25 @@ export class StageScene {
     this.cuts = schedule(o.line.bars, o.chart.id, Object.keys(this.shots) as ShotId[], o.chart.bars.map((b, i) => i > 0 && !!b.section));
   }
 
-  static async create(canvas: HTMLCanvasElement, o: StageOptions): Promise<StageScene> {
+  /** `calm` is awaited between heavy steps, so that whoever calls can hold them back while music plays. */
+  static async create(canvas: HTMLCanvasElement, o: StageOptions, calm: () => Promise<void> = async () => {}): Promise<StageScene> {
     const s = new StageScene(canvas, o);
     try {
-      await s.cast();
+      await s.cast(calm);
+      await calm();
       // Everything goes to the graphics card before the music starts, not in the middle of it.
       s.update({ position: 0, running: false, counting: false, start: 0, mood: 0.5, cheering: false }, 0, 0);
       await s.renderer.compileAsync(s.scene, s.camera);
+      const pictures = new Set<Texture>();
       s.scene.traverse((q) => {
         if (!(q instanceof Mesh)) return;
-        for (const m of (Array.isArray(q.material) ? q.material : [q.material]) as Material[]) for (const t of Object.values(m)) if (t instanceof Texture && t.image) s.renderer.initTexture(t);
+        for (const m of (Array.isArray(q.material) ? q.material : [q.material]) as Material[]) for (const t of Object.values(m)) if (t instanceof Texture && t.image) pictures.add(t);
       });
+      for (const t of pictures) {
+        await calm();
+        if (s.gone) break;
+        s.renderer.initTexture(t);
+      }
     } catch (e) {
       s.dispose();
       throw e;
@@ -124,7 +133,7 @@ export class StageScene {
       : { you: v(1.2, 0, 1.0), bass: v(-1.95, 0, 0.35), singer: v(-0.4, 0, 1.15), second: v(2.95, 0, 0.2), drums: v(0.15, RISER, -2.35) };
   }
 
-  private async cast(): Promise<void> {
+  private async cast(calm: () => Promise<void>): Promise<void> {
     const { chart, line } = this.o;
     const at = this.spots();
     const { who } = this;
@@ -136,13 +145,15 @@ export class StageScene {
     const [you, drummer, bassist, second, voice] = await Promise.all([
       loadPerson(me), who.drums !== 'none' ? loadPerson(small ? 'dre' : 'finn') : null, who.bass ? loadPerson('dre') : null, who.second ? loadPerson('luca') : null, who.singer ? loadPerson(singer) : null,
     ]);
-    if (this.gone) return;
-    const mine = buildGuitar(this.o.guitar, 1024);
+    await calm();
+    const mine = buildGuitar(validChoice(this.o.guitar), 1024);
     const holds = leftHand(chart, line.notes);
     const part = who.seated ? { holds, strokes: [], plucks: plucks(line.notes) } : { holds, strokes: strokes(line.notes) };
     this.you = new Guitarist(you, at.you, small ? 0.12 : -0.16, mine, part, who.seated ? 0.5 : null, '#2a1c14');
     this.players = [this.you];
+    await calm();
     if (bassist) this.players.push(new Bassist(bassist, at.bass, 0.3, buildGuitar({ ...defaultChoice(BASSES[0].id), paint: chart.backing?.style === 'metal' ? 'black' : chart.backing?.style === 'funk' ? 'ash' : 'burst3' }, 512), bassPlan(events), '#15161a'));
+    await calm();
     if (second) {
       const other = modelOf(this.o.guitar.model).id === 'regent' ? { ...defaultChoice('ranger') } : { ...defaultChoice('regent'), paint: 'black' };
       this.players.push(new Guitarist(second, at.second, -0.38, buildGuitar(other, 512), rhythmPart(chart, events, line.bars), null, '#101012'));
@@ -152,6 +163,7 @@ export class StageScene {
       this.players.push(s);
       this.mic(s, small);
     }
+    await calm();
     if (drummer && who.drums === 'kit') {
       this.drummer = new Drummer(drummer, at.drums, 0, POINTS, this.drums);
       this.players.push(this.drummer);
@@ -160,6 +172,7 @@ export class StageScene {
       this.scene.add(this.kit.group);
     } else if (drummer) this.players.push(new Percussionist(drummer, at.drums, -0.35, this.drums, 0.47));
     for (const p of this.players) this.scene.add(p.root);
+    await calm();
     this.furnish(at, small);
   }
 

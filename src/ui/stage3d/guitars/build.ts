@@ -1,7 +1,7 @@
 /** A guitar you can put in a scene: shapes from shape.ts, paint from paint.ts, physically based materials. */
 import { Color, DataTexture, Group, LinearFilter, LinearMipmapLinearFilter, Mesh, MeshPhysicalMaterial, MeshStandardMaterial, RepeatWrapping, RGBAFormat, SRGBColorSpace, UnsignedByteType, type Material } from 'three';
 import { outlineOf } from './layout';
-import { modelOf, type GuardKind, type GuitarChoice, type GuitarModel, type Hardware } from './models';
+import { GUARDS, modelOf, type GuitarChoice, type GuitarModel, type Hardware } from './models';
 import { depth } from './outline';
 import { noise, paintBody, paintOf, paintPlank, clamp, type Paint } from './paint';
 import { SLOTS, shapeGuitar, type GuitarShape, type Slot } from './shape';
@@ -31,12 +31,6 @@ const METALS: Record<Hardware, { color: string; roughness: number; metalness: nu
   gold: { color: '#d8ab55', roughness: 0.2, metalness: 1 },
   black: { color: '#1b1b1d', roughness: 0.34, metalness: 0.75 },
 };
-export const GUARDS: Record<GuardKind, { name: string; color: string }> = {
-  white: { name: 'White', color: '#efece2' }, black: { name: 'Black', color: '#0d0d0e' }, mint: { name: 'Mint Green', color: '#d5dfc8' }, cream: { name: 'Cream', color: '#e6d5a6' },
-  tortoise: { name: 'Tortoiseshell', color: '#6e2a16' }, pearl: { name: 'White Pearl', color: '#e9e8e4' }, clear: { name: 'Clear', color: '#ffffff' }, none: { name: 'None', color: '#000000' },
-};
-export const HARDWARE: Record<Hardware, string> = { nickel: 'Nickel', gold: 'Gold', black: 'Black' };
-
 function guardTexture(kind: 'tortoise' | 'pearl'): DataTexture {
   const n = 256;
   const d = new Uint8Array(n * n * 4);
