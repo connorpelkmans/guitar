@@ -65,8 +65,9 @@ function steadiness(offs: readonly number[]): { offsetMs: number; spreadMs: numb
 }
 
 /** Notes and chords count as good when the pitch was right, early and late ones a little less. */
+const OFF_BEAT_CREDIT = 0.7;
 const credit = (j: JudgedNote | undefined): number | null =>
-  !j || j.verdict === 'miss' || j.verdict === 'wrong' ? 0 : j.verdict === 'uncertain' ? null : j.verdict === 'hit' ? 1 : 0.7;
+  !j || j.verdict === 'miss' || j.verdict === 'wrong' ? 0 : j.verdict === 'uncertain' ? null : j.verdict === 'hit' ? 1 : OFF_BEAT_CREDIT;
 
 export function grade(
   notes: readonly TimedNote[],
@@ -184,8 +185,8 @@ function pickFeedback(r: Report, notes: readonly TimedNote[], judged: ReadonlyMa
   if (worst.bad >= 3 && worst.bad / worst.all > 0.4) {
     return { focus: 'chord-string', text: join(good, `your ${STRINGS[worst.s].name} string often isn't ringing`), tip: 'Take that chord to the Chord Doctor for a minute.' };
   }
-  // Off-beat notes cost points too. Talk about missing notes only when they, not the timing, are what costs most.
-  if (r.accuracy < 0.8 && failed.length * 2 > r.early + r.late) {
+  // Off-beat notes cost points too. Talk about missing notes only when they, not the timing, are what costs most points.
+  if (r.accuracy < 0.8 && failed.length > (r.early + r.late) * (1 - OFF_BEAT_CREDIT)) {
     const n = wrong[0];
     if (n && wrong.length * 2 >= failed.length) {
       const heard = judged.get(n.id)!.midi;
