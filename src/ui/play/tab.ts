@@ -28,6 +28,8 @@ export interface Look {
 export interface TabSource {
   line: Timeline;
   chart: Chart;
+  /** Left out: the chart's own tempo. */
+  bpm?: number;
   marks: ReadonlyMap<number, JudgedNote>;
   /** Seconds into the piece at written tempo. */
   position: number;
@@ -52,7 +54,7 @@ export function scaleFor(player: TabSource, digit: number, width: number): numbe
   const starts = [...new Set(player.line.notes.map((n) => Math.round(n.time * 1000)))].sort((a, b) => a - b);
   const gaps = starts.slice(1).map((t, i) => (t - starts[i]) / 1000).filter((g) => g > 0.02).sort((a, b) => a - b);
   const tight = gaps.length ? gaps[Math.floor(gaps.length * 0.06)] : 0.5;
-  const bar = 240 / player.chart.bpm;
+  const bar = 240 / (player.bpm ?? player.chart.bpm);
   // About three bars on screen when the music is sparse; more room when it's dense.
   return Math.max((width * 0.36) / bar, (digit * 2.3) / tight);
 }
@@ -192,7 +194,7 @@ export function drawTab(g: CanvasRenderingContext2D, w: number, h: number, dpr: 
       technique(g, n, line.notes, x, y, u, digit, look, text);
       if (n.palmMute) {
         const end = nx + digit * 0.6;
-        if (lastPalm && nx - lastPalm.x1 < pps * (60 / chart.bpm) * 1.1) lastPalm.x1 = Math.max(lastPalm.x1, end);
+        if (lastPalm && nx - lastPalm.x1 < pps * (60 / (player.bpm ?? chart.bpm)) * 1.1) lastPalm.x1 = Math.max(lastPalm.x1, end);
         else palms.push((lastPalm = { x0: nx, x1: end }));
       }
     }

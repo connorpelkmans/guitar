@@ -6,7 +6,7 @@
  * judge never says which string or finger made a sound; it says whether the expected pitch arrived.
  */
 import { analyzeChord } from './chord';
-import { powerSpectrum, toDb } from './fft';
+import { median, powerSpectrum, toDb } from './fft';
 import { fretMidi, hzToMidi, midiToHz } from './music';
 import type { NoteEvent } from './notes';
 import { bandPower, genericProfile, noteTemplate, type GuitarProfile } from './profile';
@@ -87,6 +87,8 @@ interface Group {
   late: number;
   /** Seconds until the next group starts. */
   gap: number;
+  /** Seconds since the previous group started. */
+  before: number;
   state: 'waiting' | 'heard' | 'done';
   onset: number | null;
   heard: NoteEvent | null;
@@ -107,6 +109,11 @@ const PRESENT_BELOW = 0.35;
 const ABSENT_ABOVE = 0.68;
 /** This far below a normal pluck it was only ringing strings stirring, not a new attack. */
 const MURMUR_DB = -18;
+/** An attack this far from every other expected one says for certain how late or early the player is. */
+const ROOM_TO_TELL = 0.2;
+/** A steady lag at least this big moves the place where attacks are looked for, seconds. */
+const LAG_FROM = 0.04;
+const LAG_MAX = 0.13;
 /** Seconds for which a finished note may still be what the tracker hears. */
 const LINGERS = 3;
 
@@ -123,6 +130,13 @@ export class PerformanceJudge {
   private ringing: { midi: number; at: number }[] = [];
   private out: JudgeEvent[] = [];
   private clockBase = 0;
+  /** Offsets of the last attacks that could only have meant one note. */
+  private clear: number[] = [];
+  /**
+   * Someone who steadily drags in a fast groove lands closer to the next note than to their own. Once the lag is
+   * known, attacks are matched as if it weren't there. The verdict still says late.
+   */
+  private lag = 0;
 
   constructor(private readonly sampleRate: number) {
     this.profile = genericProfile(sampleRate);
@@ -145,6 +159,8 @@ export class PerformanceJudge {
     this.details = [];
     this.lastPluckOn.fill(null);
     this.ringing = [];
+    this.clear = [];
+    this.lag = 0;
   }
 
   /** Add notes in time order. In wait mode, adding a group arms it. */
@@ -154,7 +170,7 @@ export class PerformanceJudge {
     for (const n of sorted) {
       const last = this.groups[this.groups.length - 1];
       if (last && last.state === 'waiting' && Math.abs(last.time - n.time) < SIMULTANEOUS) last.notes.push(n);
-      else this.groups.push({ time: n.time, notes: [n], plucked: [], legato: [], early: 0, late: 0, gap: Infinity, state: 'waiting', onset: null, heard: null, decideAt: 0 });
+      else this.groups.push({ time: n.time, notes: [n], plucked: [], legato: [], early: 0, late: 0, gap: Infinity, before: Infinity, state: 'waiting', onset: null, heard: null, decideAt: 0 });
     }
     this.groups.forEach((g, i) => {
       g.plucked = g.notes.filter((n) => n.how === 'pluck');
@@ -162,6 +178,7 @@ export class PerformanceJudge {
       const before = i > 0 ? g.time - this.groups[i - 1].time : Infinity;
       const after = i + 1 < this.groups.length ? this.groups[i + 1].time - g.time : Infinity;
       g.gap = after;
+      g.before = before;
       g.early = this.opts.wait ? Infinity : Math.max(0.06, Math.min(this.opts.reach, before * 0.62));
       g.late = this.opts.wait ? Infinity : Math.max(0.06, Math.min(this.opts.reach, after * 0.62));
     });
@@ -214,7 +231,7 @@ export class PerformanceJudge {
     let bestCost = Infinity;
     for (const g of this.groups) {
       if (g.state !== 'waiting') continue;
-      const d = this.opts.wait ? 0 : e.time - g.time;
+      const d = this.opts.wait ? 0 : e.time - g.time - this.lag;
       if (d < -g.early || d > g.late) continue;
       const fits = g.notes.some((n) => this.fits(n, e));
       const cost = Math.abs(d) / this.opts.reach + (fits ? 0 : 0.7) + (g.plucked.length === 0 ? 0.1 : 0);
@@ -229,6 +246,7 @@ export class PerformanceJudge {
     }
     best.onset = at;
     best.heard = e;
+    if (!this.opts.wait) this.learnLag(best, e.time - best.time);
     if (best.plucked.length === 0) {
       // Slurred notes are judged by their pitch change; the attack is only evidence that they were picked.
       return;
@@ -240,6 +258,16 @@ export class PerformanceJudge {
     const alone = best.plucked.length === 1;
     const need = alone && this.fits(best.plucked[0], e) ? e.analysisDelay : Math.min(roomy, alone ? 0.2 : best.plucked.length > 3 ? 0.55 : 0.3);
     best.decideAt = at + Math.round(need * sr);
+  }
+
+  private learnLag(g: Group, offset: number): void {
+    if (g.plucked.length === 0 || g.gap < ROOM_TO_TELL || g.before < ROOM_TO_TELL) return;
+    this.clear.push(offset);
+    if (this.clear.length > 9) this.clear.shift();
+    if (this.clear.length < 5) return;
+    const middle = median(this.clear);
+    const steady = median(this.clear.map((o) => Math.abs(o - middle))) < 0.02;
+    this.lag = steady && Math.abs(middle) >= LAG_FROM ? Math.max(-LAG_MAX, Math.min(LAG_MAX, middle)) : 0;
   }
 
   private fits(n: ExpectedNote, e: NoteEvent): boolean {
@@ -274,7 +302,7 @@ export class PerformanceJudge {
       const until = Math.min(ring.end, g.decideAt);
       const reading = this.listen(ring, pitched, onset, until);
       const single = pitched.length === 1;
-      const early = offset !== null && offset < -this.opts.hitWindow;
+      const early = offset !== null && offset - this.lag < -this.opts.hitWindow;
       const states = pitched.map((n) => reading?.strings.find((r) => r.string === n.string));
       const heardAny = states.some((r) => r && r.absent < PRESENT_BELOW && r.gainDb > MURMUR_DB);
       if (early && !(single && this.fits(pitched[0], e)) && !heardAny) {
@@ -346,7 +374,7 @@ export class PerformanceJudge {
   private checkOverdue(ring: RingBuffer, g: Group): void {
     if (g.plucked.length > 0) {
       // Leave time for an attack inside the window to come through the note tracker.
-      if (ring.end < this.sample(g.time + g.late + 0.15)) return;
+      if (ring.end < this.sample(g.time + g.late + this.lag + 0.15)) return;
       g.state = 'done';
       this.lastChance(ring, g);
       for (const n of g.legato) this.judgeLegato(ring, g, n);
@@ -360,7 +388,7 @@ export class PerformanceJudge {
 
   /** No attack was noticed. If the expected pitches clearly grew louder at the right moment, they were still played. */
   private lastChance(ring: RingBuffer, g: Group): void {
-    const at = this.sample(g.time);
+    const at = this.sample(g.time + this.lag);
     const pitched = g.plucked.filter((n) => !n.dead);
     const until = Math.min(ring.end, at + Math.round(Math.min(0.3, g.gap) * this.sampleRate));
     const reading = pitched.length > 0 && at - 0.5 * this.sampleRate > ring.start ? this.listen(ring, pitched, at, until) : null;

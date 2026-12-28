@@ -14,6 +14,7 @@ import { Lesson } from './screens/Lesson';
 import { Path } from './screens/Path';
 import { Play } from './screens/Play';
 import { Pop } from './screens/Pop';
+import { RecordingScreen } from './screens/Recording';
 import { Setup } from './screens/Setup';
 import { TestLab } from './screens/TestLab';
 import { Tuner } from './screens/Tuner';
@@ -50,6 +51,7 @@ function Screen(): ReactNode {
     case 'doctor': return <Doctor chord={arg ?? 'Em'} />;
     case 'path': return <Path id={arg ?? 'foundations'} />;
     case 'pop': return <Pop />;
+    case 'recording': return <RecordingScreen key={arg ?? ''} id={arg ?? ''} />;
     case 'lesson': return <Lesson id={arg ?? 'tuning'} />;
     case 'play': return <Play id={arg ?? ''} trainer={false} />;
     case 'train': return <Play id={arg ?? ''} trainer />;

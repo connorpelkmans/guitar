@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { itemFor, useChart } from '../../app/charts';
+import { useTrack, type OpenTrack } from '../../app/tracks';
 import { Player, type PlayerState } from '../../app/player';
 import { actions, useApp, useInputStatus } from '../../app/state';
 import type { Report } from '../../coach/grade';
@@ -21,16 +22,23 @@ export function Play(props: { id: string; trainer: boolean }): ReactNode {
   const chart = useChart(props.id);
   if (chart === undefined) return <main className="screen" />;
   if (chart === null) return <main className="screen"><h1>That Piece Isn’t Here Any More</h1><div><Button onClick={() => go('/')}>Home</Button></div></main>;
-  return <PlayChart key={`${chart.id}${props.trainer}`} chart={chart} trainer={props.trainer} />;
+  return <WithTrack chart={chart} trainer={props.trainer} />;
 }
 
-function PlayChart(props: { chart: Chart; trainer: boolean }): ReactNode {
-  const { chart, trainer } = props;
+function WithTrack(props: { chart: Chart; trainer: boolean }): ReactNode {
+  const { track, use } = useTrack(props.chart.id);
+  if (track === undefined) return <main className="screen"><h1>{props.chart.title}</h1><p className="big soft" role="status">Opening your recording…</p></main>;
+  const on = track?.stored.on ? track : null;
+  return <PlayChart key={`${props.chart.id}${props.trainer}${on ? 'recording' : 'band'}`} {...props} track={on} hasTrack={track !== null} useTrack={use} />;
+}
+
+function PlayChart(props: { chart: Chart; trainer: boolean; track: OpenTrack | null; hasTrack: boolean; useTrack: (on: boolean) => void }): ReactNode {
+  const { chart, trainer, track } = props;
   const app = useApp();
   const status = useInputStatus();
   const item = itemFor(chart);
   const done = app.progress.items[chart.id];
-  const player = useMemo(() => new Player(chart, { speed: trainer ? (done?.speed ?? 60) : item.speed, trainer }), []);
+  const player = useMemo(() => new Player(chart, { speed: trainer ? (done?.speed ?? 60) : item.speed, trainer, track: track && { recording: track.recording, map: track.stored.map } }), []);
   const s = useSyncExternalStore(player.subscribe, () => player.state);
   const [view, setView] = useState<View>(() => (localStorage.getItem(VIEW_KEY) === 'highway' ? 'highway' : 'tab'));
   const [from, setFrom] = useState(0);
@@ -180,7 +188,9 @@ function PlayChart(props: { chart: Chart; trainer: boolean }): ReactNode {
             </label>
           )}
           <Button small hotkey="V" onClick={flip}>{view === 'tab' ? 'Show Highway' : 'Show Tab'}</Button>
-          <Button small hotkey="B" on={s.band} onClick={() => player.setBand(!s.band)}>{s.band ? 'Band On' : 'Band Off'}</Button>
+          <Button small hotkey="B" on={s.band} onClick={() => player.setBand(!s.band)}>{track ? (s.band ? 'Recording On' : 'Recording Off') : s.band ? 'Band On' : 'Band Off'}</Button>
+          {props.hasTrack && <Button small onClick={() => props.useTrack(!track)}>{track ? 'Use the Band' : 'Use My Recording'}</Button>}
+          {item.kind !== 'lesson' && <Button small onClick={() => go(`/recording/${chart.id}`)}>{props.hasTrack ? 'Change Recording' : 'Add My Recording'}</Button>}
           {hasStage && <Button small hotkey="S" on={app.settings.stage.on} onClick={flipStage}>{app.settings.stage.on ? 'Stage On' : 'Stage Off'}</Button>}
           <Button small hotkey="T" onClick={() => go('/tone')}>Tone</Button>
           {hasStage && <Button small onClick={() => go(`/guitars/${chart.id}`)}>Guitars</Button>}

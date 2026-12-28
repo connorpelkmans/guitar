@@ -68,7 +68,7 @@ export function BandStage(props: { player: Player }): ReactNode {
         while (live && player.running) await pause(150);
       };
       const still = stage.still || matchMedia('(prefers-reduced-motion: reduce)').matches;
-      const scene = await StageScene.create(canvas, { chart: player.chart, line: player.line, guitar: stage.guitar, you: stage.you, still, ...yourGear(getRig().rig) }, calm);
+      const scene = await StageScene.create(canvas, { chart: player.chart, line: player.line, events: player.events, guitar: stage.guitar, you: stage.you, still, ...yourGear(getRig().rig) }, calm);
       if (!live) return scene.dispose();
       let over = false;
       end = () => {

@@ -1,6 +1,6 @@
 /** The stage: people, instruments, room, light and cameras, moved by the music. */
 import { ACESFilmicToneMapping, Group, Mesh, MeshStandardMaterial, PCFShadowMap, PerspectiveCamera, Scene, Texture, Vector3, WebGLRenderer, type Material } from 'three';
-import { backingFor } from '../../coach/backing';
+import type { BandEvent } from '../../coach/backing';
 import type { Chart, Timeline } from '../../engine/chart';
 import { buildGuitar, type Built } from './guitars/build';
 import { BASSES, defaultChoice, modelOf, validChoice, type GuitarChoice } from './guitars/models';
@@ -19,6 +19,8 @@ import { cable, LOOKS, micStand, pedalboard, Room, wedge } from './venue/set';
 export interface StageOptions {
   chart: Chart;
   line: Timeline;
+  /** What the band plays, in the same time as `line`. */
+  events: readonly BandEvent[];
   guitar: GuitarChoice;
   /** Which person you are. */
   you: string;
@@ -76,7 +78,7 @@ export class StageScene {
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = PCFShadowMap;
     this.still = o.still;
-    const events = backingFor(o.chart);
+    const { events } = o;
     this.drums = drumPlan(events);
     this.who = lineup(o.chart, events);
     this.beats = o.line.beats.map((b) => b.time);
@@ -138,7 +140,7 @@ export class StageScene {
     const at = this.spots();
     const { who } = this;
     const small = who.setting === 'small';
-    const events = backingFor(chart);
+    const { events } = this.o;
     const me = (PLAYERS as readonly string[]).includes(this.o.you) ? this.o.you : PLAYERS[0];
     // The second guitarist and the singer must not look like you.
     const singer = small && me === 'robin' ? 'zoe' : small ? 'robin' : 'zoe';

@@ -1,5 +1,5 @@
 {
   "extends": "./tsconfig.base.json",
   "compilerOptions": { "lib": ["ES2022"], "types": [] },
-  "include": ["src/engine", "src/coach", "src/audio/rig", "src/audio/band/voices.ts"]
+  "include": ["src/engine", "src/coach", "src/audio/rig", "src/audio/band/voices.ts", "src/audio/band/levels.ts"]
 }

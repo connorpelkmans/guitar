@@ -5,6 +5,7 @@
  * position in the piece is found from that. Frames only decide how often it is drawn.
  */
 import { Band } from '../audio/band/band';
+import type { Recording } from '../audio/recording';
 import { SimInput } from '../audio/simInput';
 import { backingFor, type BandEvent } from '../coach/backing';
 import { grade, type Report } from '../coach/grade';
@@ -13,6 +14,7 @@ import { miniLoop, startTrainer, afterPass, troubleNotes, type TrainerState } fr
 import { barBeats, engineFret, timeline, type Chart, type TimedNote, type Timeline } from '../engine/chart';
 import type { JudgedNote, NoteDetail } from '../engine/judge';
 import type { SessionEvent } from '../engine/session';
+import { secondsAt, type TrackMap } from '../engine/track/fit';
 import { lowestHz } from '../engine/tuning';
 import { perform } from '../engine/sim/performer';
 import { sim } from './sim';
@@ -67,7 +69,10 @@ export class Player {
   private extras = 0;
   state: PlayerState;
   private readonly listeners = new Set<() => void>();
-  private readonly events: BandEvent[];
+  /** The band's part, on the same clock as `line`. */
+  readonly events: BandEvent[];
+  /** Someone's own recording in place of the band, and where in it the piece starts. */
+  readonly track: { recording: Recording; map: TrackMap; origin: number } | null;
   private band: Band | null = null;
   private demoGuitar: SimInput | null = null;
   private timer: ReturnType<typeof setInterval> | undefined;
@@ -92,10 +97,19 @@ export class Player {
   private streakGroups = new Set<number>();
   private broken = new Set<number>();
 
-  constructor(readonly chart: Chart, opts: { speed?: number; trainer?: boolean } = {}) {
-    this.line = timeline(chart);
+  constructor(readonly chart: Chart, opts: { speed?: number; trainer?: boolean; track?: { recording: Recording; map: TrackMap } | null } = {}) {
+    const map = opts.track?.map;
+    const origin = map ? secondsAt(map, 0) : 0;
+    this.track = opts.track ? { ...opts.track, origin } : null;
+    // With a recording, the piece runs exactly as its beats do.
+    const clock = map ? (q: number): number => secondsAt(map, q) - origin : undefined;
+    this.line = timeline(chart, 1, clock);
     this.to = this.line.seconds;
     this.events = backingFor(chart);
+    if (clock) this.events = this.events.map((e) => {
+      const q = (e.time * chart.bpm) / 60;
+      return { ...e, time: clock(q), duration: e.duration && clock(q + (e.duration * chart.bpm) / 60) - clock(q) };
+    });
     const trainer = opts.trainer ? startTrainer(opts.speed) : null;
     this.state = {
       phase: 'ready', mode: 'perform', speed: trainer?.speed ?? opts.speed ?? 100, section: null, loop: !!trainer, band: true, streak: 0, bestStreak: 0,
@@ -115,6 +129,11 @@ export class Player {
 
   private get rate(): number {
     return this.state.speed / 100;
+  }
+
+  /** Average tempo in quarter notes per minute. */
+  get bpm(): number {
+    return (60 * this.chart.bars.reduce((a, b) => a + barBeats(this.chart, b), 0)) / this.line.seconds;
   }
 
   get running(): boolean {
@@ -144,7 +163,8 @@ export class Player {
 
   setBand(band: boolean): void {
     this.set({ band });
-    if (this.band && audio.ctx) this.band.output.gain.setTargetAtTime(band ? 1 : 0, audio.ctx.currentTime, 0.02);
+    if (!audio.ctx) return;
+    for (const o of [this.band?.output, this.track?.recording.output]) o?.gain.setTargetAtTime(band ? 1 : 0, audio.ctx.currentTime, 0.02);
   }
 
   setSection(section: Section | null, loop = section !== null): void {
@@ -162,7 +182,8 @@ export class Player {
     if (!audio.ctx) return;
     this.band ??= new Band(audio.ctx, pumps(this.chart));
     this.band.output.connect(audio.master!);
-    void this.band.prepare(this.events, this.rate);
+    if (this.track) this.track.recording.output.connect(audio.master!);
+    else void this.band.prepare(this.events, this.rate);
   }
 
   start(mode: PlayMode = 'perform', resumeAt?: number): void {
@@ -174,6 +195,7 @@ export class Player {
     this.off = audio.on((e) => this.hear(e));
     this.warmUp();
     this.band!.output.gain.value = this.state.band ? 1 : 0;
+    if (this.track) this.track.recording.output.gain.value = this.state.band ? 1 : 0;
     if (resuming) this.set({ mode, last: null });
     else this.set({ mode, streak: 0, bestStreak: 0, points: 0, report: null, last: null, passes: 0, waitingFor: null, heardInstead: null });
     if (mode !== 'demo') audio.command({ type: 'judge-start', run: this.run, options: { wait: mode === 'wait' }, lowestHz: lowestHz(this.line.open) });
@@ -192,11 +214,11 @@ export class Player {
     this.streakGroups.clear();
     this.broken.clear();
     const chart = this.chart;
-    const beat = 60 / chart.bpm / this.rate;
     const firstBar = Math.max(0, this.line.bars.findIndex((b, i) => this.begin >= b - 1e-3 && this.begin < (this.line.bars[i + 1] ?? Infinity) - 1e-3));
     const [n, d] = chart.bars[firstBar]?.meter ?? chart.meter;
     // Count a normal bar, also when the piece starts with a pickup.
     const [cn, cd] = barBeats(chart, chart.bars[firstBar]) < 2 ? chart.meter : [n, d];
+    const beat = (this.line.bars[firstBar + 1] - this.line.bars[firstBar]) / barBeats(chart, chart.bars[firstBar]) / this.rate;
     const compound = cd === 8 && cn % 3 === 0;
     const clicks = compound ? cn / 3 : cn;
     const each = ((cn * 4) / cd / clicks) * beat;
@@ -205,6 +227,11 @@ export class Player {
     this.anchor = audio.ctx!.currentTime + lead + clicks * each;
     this.countIn = Array.from({ length: clicks }, (_, i) => this.anchor - (clicks - i) * each);
     for (const [i, t] of this.countIn.entries()) this.clickAt(t, i === 0);
+    if (this.track) {
+      // The very end may ring out, unless it goes round again.
+      const { recording, origin, map } = this.track;
+      recording.play(this.anchor, origin + this.begin, origin + this.to + (this.state.loop || this.state.section ? 0 : 1.5), this.rate, map.shift);
+    }
     this.nextEvent = this.events.findIndex((e) => e.time >= this.begin - 1e-3);
     if (this.nextEvent < 0) this.nextEvent = this.events.length;
     const offset = timingOffset();
@@ -247,7 +274,7 @@ export class Player {
       if (e.time >= this.to - 1e-3) break;
       const at = this.anchor + (e.time - this.begin) / this.rate;
       if (at > now + LOOKAHEAD) break;
-      if (at > now - 0.02) this.band!.play(e, Math.max(at, now), (e.duration ?? 0.2) / this.rate);
+      if (at > now - 0.02 && !this.track) this.band!.play(e, Math.max(at, now), (e.duration ?? 0.2) / this.rate);
       this.nextEvent++;
     }
     const end = this.anchor + (this.to - this.begin) / this.rate;
@@ -432,7 +459,7 @@ export class Player {
 
   /** Loop just the notes that keep failing. */
   loopTrouble(): boolean {
-    const s = miniLoop(this.line.notes, this.trouble(), this.chart.bpm);
+    const s = miniLoop(this.line.notes, this.trouble(), this.bpm);
     if (!s) return false;
     this.setSection({ from: s.from, to: Math.min(this.line.seconds, s.to) }, true);
     return true;
@@ -445,6 +472,7 @@ export class Player {
     this.off?.();
     this.off = undefined;
     this.band?.stop();
+    this.track?.recording.stop();
     this.demoGuitar?.silence();
     audio.command({ type: 'judge-stop' });
     this.gradeAt = Infinity;

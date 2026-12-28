@@ -170,6 +170,10 @@ export function validateChart(value: unknown): ChartProblem[] {
       return;
     }
     const length = barBeats(c as Chart, bar);
+    for (const n of bar.sung ?? []) {
+      if (!(typeof n.at === 'number' && typeof n.len === 'number' && Number.isInteger(n.midi) && n.midi >= 36 && n.midi <= 96)) bad('A sung note needs at, len and a midi number from 36 to 96', b);
+      else if (n.len <= 0 || n.at < -EPS || n.at + n.len > length + EPS) bad('A sung note doesn’t fit in the bar', b);
+    }
     bar.notes.forEach((n, i) => {
       const say = (m: string): void => bad(m, b, i);
       if (!(typeof n.at === 'number' && typeof n.len === 'number' && Number.isInteger(n.string) && Number.isInteger(n.fret))) {
@@ -312,10 +316,9 @@ export interface Timeline {
   seconds: number;
 }
 
-/** `speed` 1 = written tempo. */
-export function timeline(chart: Chart, speed = 1): Timeline {
+/** `speed` 1 = written tempo. `clock` says when a quarter note comes, for music that doesn't keep one tempo. */
+export function timeline(chart: Chart, speed = 1, clock: (quarter: number) => number = (q) => (q * 60) / (chart.bpm * speed)): Timeline {
   const { notes, barStarts, total } = placeNotes(chart);
-  const spb = 60 / (chart.bpm * speed);
   const previous: (PlacedNote | null)[] = [];
   const open = openMidi(chart);
   const timed = notes.map((n, id): TimedNote => {
@@ -324,7 +327,7 @@ export function timeline(chart: Chart, speed = 1): Timeline {
     const from = how === 'pluck' ? null : (previous[string]?.fret ?? null);
     previous[string] = n;
     return {
-      id, bar: n.bar, time: n.start * spb, duration: (n.end - n.start) * spb, string, fret: n.fret,
+      id, bar: n.bar, time: clock(n.start), duration: clock(n.end) - clock(n.start), string, fret: n.fret,
       midi: open[string] + n.fret, open: open[string], voice: n.voice ?? (n.finger === 'p' ? 'bass' : 'melody'), how, fromFret: from,
       finger: n.finger, pick: n.pick, palmMute: n.palmMute ?? false, dead: n.dead ?? false, bend: n.bend ?? null,
       vibrato: n.vibrato ?? false, letRing: n.letRing ?? false,
@@ -333,9 +336,9 @@ export function timeline(chart: Chart, speed = 1): Timeline {
   const beats: Timeline['beats'] = [];
   chart.bars.forEach((bar, b) => {
     const [n, d] = bar.meter ?? chart.meter;
-    for (let i = 0; i < n; i++) beats.push({ time: (barStarts[b] + (i * 4) / d) * spb, bar: b, first: i === 0 });
+    for (let i = 0; i < n; i++) beats.push({ time: clock(barStarts[b] + (i * 4) / d), bar: b, first: i === 0 });
   });
-  return { notes: timed, open, bars: [...barStarts, total].map((x) => x * spb), beats, seconds: total * spb };
+  return { notes: timed, open, bars: [...barStarts, total].map(clock), beats, seconds: clock(total) };
 }
 
 /** Short tab name of a note's place, e.g. "A string, fret 3". */
