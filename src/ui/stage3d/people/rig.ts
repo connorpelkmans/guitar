@@ -279,7 +279,7 @@ export class Rig {
     const head = this.id('Head');
     const h = this.delta[head];
     const jaw = this.index.get('MJaw');
-    if (jaw !== undefined && open > 0) this.turnOwn(jaw, X, open * 0.3);
+    if (jaw !== undefined && open > 0) this.turnOwn(jaw, X, open * 0.2);
     const shift = (name: string, x: number, y: number, z: number): void => {
       const i = this.index.get(name);
       if (i !== undefined) this.pos[i].add(ve.set(x, y, z).applyQuaternion(h));

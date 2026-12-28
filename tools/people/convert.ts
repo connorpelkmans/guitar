@@ -19,6 +19,11 @@ const PEOPLE: [id: string, folder: string][] = [
   ['luca', 'Male_Adult_06'],
 ];
 
+/** Prints we take off the clothes: clean cloth from one place of the 1024-pixel body picture is laid over another. */
+const PLAIN: Record<string, [fromX: number, fromY: number, toX: number, toY: number, width: number, height: number][]> = {
+  kai: [[446, 180, 446, 542, 156, 160], [462, 794, 546, 794, 92, 66]],
+};
+
 const source = resolve(process.argv[2], 'Assets/Avatars/Adults');
 const only = process.argv.slice(3);
 const out = resolve('public/people');
@@ -38,7 +43,7 @@ await page.addInitScript('globalThis.__name = (f) => f');
 await page.goto('http://tool.test/');
 
 for (const [id, folder] of PEOPLE.filter(([i]) => !only.length || only.includes(i))) {
-  const files = await page.evaluate(async (name) => {
+  const files = await page.evaluate(async ({ name, plain }) => {
     const THREE = await import('three' as string);
     const { FBXLoader } = await import('three/addons/loaders/FBXLoader.js' as string);
     const { TGALoader } = await import('three/addons/loaders/TGALoader.js' as string);
@@ -128,11 +133,21 @@ for (const [id, folder] of PEOPLE.filter(([i]) => !only.length || only.includes(
       const s = small.getContext('2d')!;
       s.imageSmoothingQuality = 'high';
       s.drawImage(full, 0, 0, small.width, small.height);
+      if (file === '-body.webp') for (const [fx, fy, tx, ty, w, h] of plain) {
+        const patch = new OffscreenCanvas(w, h);
+        const k = patch.getContext('2d')!;
+        k.filter = 'blur(6px)';
+        k.fillRect(12, 12, w - 24, h - 24);
+        k.filter = 'none';
+        k.globalCompositeOperation = 'source-in';
+        k.drawImage(small, fx, fy, w, h, 0, 0, w, h);
+        s.drawImage(patch, tx, ty);
+      }
       result[file] = b64(await (await small.convertToBlob({ type: 'image/webp', quality })).arrayBuffer());
     }
     result.info = `${n} vertices, ${g.index.count / 3} triangles, parts ${head.parts.map((x) => x / 3).join('/')}, ${skeleton.length} bones, height ${max[1].toFixed(2)} m`;
     return result;
-  }, folder);
+  }, { name: folder, plain: PLAIN[id] ?? [] });
   let size = 0;
   for (const [ext, data] of Object.entries(files)) {
     if (ext === 'info') continue;
