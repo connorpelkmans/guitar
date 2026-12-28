@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { print } from '../content/build';
 import { pieces } from '../content/pieces';
-import { ITEMS, PATHS, checkPass, itemsOf, nextStep } from '../src/coach/lessons';
+import { ITEMS, PATHS, POP, checkPass, itemsOf, nextStep } from '../src/coach/lessons';
 import { backingFor } from '../src/coach/backing';
 import { CHART_FORMAT, CHART_VERSION, placeNotes, timeline, validateChart, type Chart, type ChartNote } from '../src/engine/chart';
 
@@ -49,9 +49,17 @@ describe('built-in charts', () => {
     expect(readdirSync('src/charts').length).toBe(pieces.length);
   });
   it('cover every chart the paths ask for, and nothing is left out', () => {
-    const wanted = ITEMS.filter((i) => i.type === 'chart').map((i) => i.id).sort();
+    const all = [...ITEMS, ...POP];
+    const wanted = all.filter((i) => i.type === 'chart').map((i) => i.id).sort();
     expect(pieces.map((p) => p.id).sort()).toEqual(wanted);
-    for (const p of pieces) expect(ITEMS.find((i) => i.id === p.id)!.path, p.id).toBe(p.path);
+    for (const p of pieces) expect(all.find((i) => i.id === p.id)!.path, p.id).toBe(p.path);
+  });
+  it('has pop to choose from: chords of a dozen hits and new songs with a singer, apart from the paths', () => {
+    expect(POP.filter((i) => i.shelf === 'hits')).toHaveLength(12);
+    const songs = POP.filter((i) => i.shelf === 'pop').map((i) => pieces.find((p) => p.id === i.id)!);
+    expect(songs.length).toBeGreaterThanOrEqual(5);
+    for (const s of songs) expect(s.bars.filter((b) => b.sung?.length && b.lyric).length, s.id).toBeGreaterThanOrEqual(12);
+    for (const p of PATHS) expect(itemsOf(p.id).filter((i) => i.shelf)).toEqual([]);
   });
   it('have the promised number of lessons, riffs and songs', () => {
     const n = (path: 'foundations' | 'fingerstyle' | 'riffs', kind: string): number => itemsOf(path).filter((i) => i.kind === kind).length;

@@ -69,7 +69,7 @@ export function Path(props: { id: string }): ReactNode {
   );
 }
 
-function Row(props: { item: PathItem; next: boolean; n: number | null }): ReactNode {
+export function Row(props: { item: PathItem; next: boolean; n: number | null }): ReactNode {
   const { item } = props;
   const p = useApp().progress.items[item.id];
   const stars = p?.stars ?? 0;

@@ -2,8 +2,8 @@
  * Turns the music into what each musician has to do, and when. No 3D in here: everything can be tested.
  * Times are seconds at written tempo, the same clock as Player.position.
  */
-import type { BandEvent } from '../../../coach/backing';
-import type { Chart, TimedNote } from '../../../engine/chart';
+import { isBass, type BandEvent } from '../../../coach/backing';
+import { POP_STYLES, barBeats, type Chart, type TimedNote } from '../../../engine/chart';
 import { rootOf, shapeFor, type Shape } from '../../../engine/shapes';
 
 /** The last item that starts at or before `t`, or -1. */
@@ -33,19 +33,21 @@ export function drumPlan(events: readonly BandEvent[]): DrumPlan {
   const plan: DrumPlan = { right: [], left: [], kick: [], cymbals: [] };
   const busy = new Set<number>();
   for (const e of events) {
-    if (e.sound === 'hat' || e.sound === 'open-hat' || e.sound === 'ride' || e.sound === 'shaker') busy.add(Math.round(e.time * 1000));
+    if (e.sound === 'hat' || e.sound === 'tick' || e.sound === 'open-hat' || e.sound === 'ride' || e.sound === 'shaker') busy.add(Math.round(e.time * 1000));
   }
   let lastSnare: { time: number; right: boolean } | null = null;
   for (const e of events) {
     const { time, gain } = e;
     switch (e.sound) {
+      case 'crash': plan.right.push({ time, gain, piece: 'crash' }); break;
+      case 'tick': plan.right.push({ time, gain, piece: 'hat' }); break;
       case 'kick': plan.kick.push({ time, gain, piece: 'kick' }); break;
       case 'hat': plan.right.push({ time, gain, piece: 'hat' }); break;
       case 'open-hat': plan.right.push({ time, gain, piece: 'hat', open: true }); break;
       case 'ride': plan.right.push({ time, gain, piece: 'ride' }); break;
       case 'shaker': plan.right.push({ time, gain, piece: 'shaker' }); break;
       case 'click': case 'accent': plan.right.push({ time, gain, piece: 'sticks' }); plan.left.push({ time, gain, piece: 'sticks' }); break;
-      case 'snare': {
+      case 'snare': case 'big-snare': case 'clap': case 'snap': case 'rim': {
         const quick: boolean = lastSnare !== null && time - lastSnare.time < 0.32;
         const right: boolean = quick && !lastSnare!.right && !busy.has(Math.round(time * 1000));
         plan[right ? 'right' : 'left'].push({ time, gain, piece: 'snare' });
@@ -54,7 +56,11 @@ export function drumPlan(events: readonly BandEvent[]): DrumPlan {
       }
     }
   }
-  plan.right.sort((a, b) => a.time - b.time);
+  // One hand hits one thing at a time: the crash before the hi-hat, an open hi-hat before a closed one.
+  const weight = (h: DrumPlan['right'][number]): number => (h.piece === 'crash' ? 2 : h.open ? 1 : 0);
+  plan.right.sort((a, b) => a.time - b.time || weight(b) - weight(a));
+  const crashes = plan.right.filter((h) => h.piece === 'crash').map((h) => h.time);
+  plan.right = plan.right.filter((h, i, all) => (i === 0 || h.time - all[i - 1].time > 1e-6) && (h.piece === 'crash' || !crashes.some((c) => Math.abs(c - h.time) < 0.05)));
   plan.cymbals = plan.right.filter((h) => h.piece === 'hat' || h.piece === 'ride' || h.piece === 'crash');
   return plan;
 }
@@ -117,7 +123,7 @@ export function bassPlan(events: readonly BandEvent[]): BassNote[] {
   let hand = 3;
   let finger: 1 | 2 = 2;
   let before = -9;
-  return events.filter((e) => e.sound === 'bass' && e.midi !== undefined).map((e) => {
+  return events.filter((e) => isBass(e.sound) && e.midi !== undefined).map((e) => {
     let best = { cost: Infinity, string: 0, fret: 0 };
     BASS_TUNING.forEach((open, string) => {
       const fret = e.midi! - open;
@@ -381,7 +387,7 @@ export function rhythmPart(chart: Chart, events: readonly BandEvent[], bars: rea
     const [lo, hi] = [strings[0], heavy ? strings[0] + Math.min(2, strings.length - 1) : strings[strings.length - 1]];
     for (const e of events) {
       if (e.time < bars[i] - 1e-3 || e.time >= bars[i + 1] - 1e-3) continue;
-      const wanted = style === 'metal' ? e.sound === 'kick' || e.sound === 'snare' : style === 'funk' ? e.sound === 'hat' : e.sound === 'bass' || e.sound === 'snare';
+      const wanted = style === 'metal' ? e.sound === 'kick' || e.sound === 'snare' : style === 'funk' ? e.sound === 'hat' : isBass(e.sound) || e.sound === 'snare' || e.sound === 'clap' || e.sound === 'snap' || e.sound === 'big-snare';
       const prev = strums[strums.length - 1];
       if (!wanted || (prev && e.time - prev.time < 0.09)) continue;
       const up = !heavy && !!prev && e.time - prev.time < 0.36 && !prev.up;
@@ -410,11 +416,12 @@ export function vowels(text: string): { open: number; round: number }[] {
 export function singing(chart: Chart, notes: readonly TimedNote[], bars: readonly number[]): Syllable[] {
   const out: Syllable[] = [];
   chart.bars.forEach((b, i) => {
-    const v = b.lyric ? vowels(b.lyric) : [];
+    const v = b.lyric ? vowels(b.lyric) : b.sung ? b.sung.map(() => ({ open: 0.55, round: 0.9 })) : [];
     if (v.length === 0) return;
     const start = bars[i];
     const end = bars[i + 1];
-    const tune = together(notes.filter((n) => n.bar === i && n.voice === 'melody')).map((g) => g[0].time);
+    const beat = (end - start) / barBeats(chart, b);
+    const tune = b.sung ? b.sung.map((n) => start + n.at * beat) : together(notes.filter((n) => n.bar === i && n.voice === 'melody')).map((g) => g[0].time);
     const times = tune.length >= v.length ? Array.from({ length: v.length }, (_, k) => tune[Math.floor((k * tune.length) / v.length)]) : v.map((_, k) => start + ((end - start) * k) / v.length);
     v.forEach((m, k) => {
       const until = k + 1 < times.length ? times[k + 1] : end;
@@ -454,7 +461,7 @@ export function lineup(chart: Chart, events: readonly BandEvent[]): Lineup {
     const pulse = has('kick') || has('shaker');
     return { setting: 'small', drums: pulse ? 'cajon' : 'none', bass: false, second: false, singer: words, seated: true };
   }
-  const kit = has('kick') || has('snare') || has('hat') || has('click') || has('accent');
-  const loud = ['rock', 'punk', 'metal', 'pop', 'funk'].includes(chart.backing?.style ?? '');
-  return { setting: 'band', drums: kit ? 'kit' : 'none', bass: true, second: loud && has('bass'), singer: true, seated: false };
+  const kit = has('tick') || has('kick') || has('snare') || has('hat') || has('click') || has('accent');
+  const loud = ['rock', 'punk', 'metal', 'pop', 'funk', ...POP_STYLES].includes(chart.backing?.style ?? '');
+  return { setting: 'band', drums: kit ? 'kit' : 'none', bass: true, second: loud && events.some((e) => isBass(e.sound)), singer: true, seated: false };
 }

@@ -2,7 +2,7 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { Matrix4, Quaternion, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
-import { backingFor } from '../src/coach/backing';
+import { backingFor, isBass } from '../src/coach/backing';
 import { timeline, type Chart } from '../src/engine/chart';
 import { buildGuitar } from '../src/ui/stage3d/guitars/build';
 import { fretX, stringY, stringZ } from '../src/ui/stage3d/guitars/layout';
@@ -35,7 +35,7 @@ describe('what the band plays', () => {
       const plan = drumPlan(events);
       const hands = [...plan.right, ...plan.left];
       for (const e of events) {
-        const piece = { kick: 'kick', snare: 'snare', hat: 'hat', 'open-hat': 'hat', ride: 'ride' }[e.sound as string];
+        const piece = { kick: 'kick', snare: 'snare', 'big-snare': 'snare', clap: 'snare', snap: 'snare', rim: 'snare', hat: 'hat', tick: 'hat', 'open-hat': 'hat', ride: 'ride', crash: 'crash' }[e.sound as string];
         if (!piece) continue;
         const list = piece === 'kick' ? plan.kick : hands;
         expect(list.some((h) => Math.abs(h.time - e.time) < 1e-6 && (h.piece === piece || h.piece === 'crash')), `${c.id} ${e.sound} at ${e.time}`).toBe(true);
@@ -59,7 +59,7 @@ describe('what the band plays', () => {
   });
   it('puts bass notes on the neck at their real pitch', () => {
     for (const c of songs) for (const [i, n] of bassPlan(backingFor(c)).entries()) {
-      const e = backingFor(c).filter((x) => x.sound === 'bass')[i];
+      const e = backingFor(c).filter((x) => isBass(x.sound))[i];
       expect(n.time).toBe(e.time);
       expect((BASS_TUNING[n.string] + n.fret - e.midi!) % 12).toBe(0);
       expect(n.fret).toBeGreaterThanOrEqual(0);
@@ -199,6 +199,7 @@ describe('hands on the instruments', () => {
 
   it('the drummer’s sticks land on the drum that sounds', () => {
     const off: number[] = [];
+    let crashes = 0;
     for (const c of songs) {
       const plan = drumPlan(backingFor(c));
       if (lineup(c, backingFor(c)).drums !== 'kit') continue;
@@ -206,6 +207,7 @@ describe('hands on the instruments', () => {
       for (const [side, hits] of [['R', plan.right], ['L', plan.left]] as const) for (const h of hits.slice(0, 80)) {
         d.update(at(h.time));
         const point = POINTS.at[h.piece];
+        if (h.piece === 'crash') crashes++;
         const tip = d.tipOf(side);
         off.push(Math.hypot(Math.hypot(tip.x - point.x, tip.z - point.z) > 0.06 ? 1 : 0, tip.y - point.y));
         // And the hand is still holding the stick.
@@ -213,6 +215,7 @@ describe('hands on the instruments', () => {
       }
     }
     expect(off.length).toBeGreaterThan(500);
+    expect(crashes).toBeGreaterThan(10);
     expect(Math.max(...off)).toBeLessThan(0.012);
   });
 

@@ -9,6 +9,8 @@ export interface PathItem {
   kind: 'lesson' | 'song' | 'riff';
   /** A tune most people can hum. Listed on its own. */
   known?: boolean;
+  /** Stands on the Pop page, next to the three paths. */
+  shelf?: 'hits' | 'pop';
   title: string;
   /** What you'll be able to do afterwards. */
   goal: string;
@@ -87,13 +89,37 @@ export const ITEMS: PathItem[] = [
   song('riffs', 'k7-johnny', 'When Johnny Comes Marching Home', 'An 1863 marching song, punk style.', { known: true }),
 ];
 
+const hit = (id: string, name: string, artist: string, chords: string, speed = 80): PathItem => song('foundations', id, `Chords of “${name}”`, `${artist}. ${chords}`, {
+  shelf: 'hits', speed, how: ['Eight bars of whole strums, then the full pattern.', 'My own backing, not the song itself.'],
+});
+/** Today's pop: chords behind big hits, and new songs in the same sounds. Extra to the paths, so nothing here has to be passed. */
+export const POP: PathItem[] = [
+  hit('h3-riptide', 'Riptide', 'Vance Joy', 'Am, G, C'),
+  hit('h6-perfect', 'Perfect', 'Ed Sheeran', 'G, Em, C, D'),
+  hit('h10-someone', 'Someone Like You', 'Adele', 'G, D, Em, C', 100),
+  hit('h11-stay', 'Stay With Me', 'Sam Smith', 'Am7, F, C', 100),
+  hit('h9-despacito', 'Despacito', 'Luis Fonsi', 'Am, F, C, G'),
+  hit('h5-shape', 'Shape of You', 'Ed Sheeran', 'Am, Dm, F, G'),
+  hit('h4-counting', 'Counting Stars', 'OneRepublic', 'Am, C, G, F'),
+  hit('h1-flowers', 'Flowers', 'Miley Cyrus', 'Am, Dm, G, C'),
+  hit('h2-birds', 'Birds of a Feather', 'Billie Eilish', 'D, Bm, Em, A'),
+  hit('h7-lights', 'Blinding Lights', 'The Weeknd', 'Dm, Am, C, G', 70),
+  hit('h8-aswas', 'As It Was', 'Harry Styles', 'Am, D, G, C', 70),
+  hit('h12-cruel', 'Cruel Summer', 'Taylor Swift', 'G, Bm, Em, C', 70),
+  song('foundations', 'q1-paper-phones', 'Paper Phones', 'Bright strummed pop with four open chords.', { shelf: 'pop' }),
+  song('fingerstyle', 'q4-low-battery', 'Low Battery', 'A slow, dark ballad of rolling arpeggios.', { shelf: 'pop' }),
+  song('riffs', 'q2-city-on-mute', 'City on Mute', 'Night-drive synth pop with a guitar hook.', { shelf: 'pop', speed: 70 }),
+  song('riffs', 'q5-glass-elevator', 'Glass Elevator', 'Pop punk: muted verses, one big chorus.', { shelf: 'pop', speed: 70 }),
+  song('riffs', 'q3-half-past-summer', 'Half Past Summer', 'Disco pop with dead notes that dance.', { shelf: 'pop', speed: 70 }),
+];
+
 export const PATHS: { id: PathId; title: string; about: string }[] = [
   { id: 'foundations', title: 'Foundations', about: 'From the first note to strumming songs.' },
   { id: 'fingerstyle', title: 'Fingerstyle', about: 'Bass and melody with one hand.' },
   { id: 'riffs', title: 'Riffs', about: 'Power chords, mutes, bends and speed.' },
 ];
 
-export const itemById = (id: string): PathItem | undefined => ITEMS.find((i) => i.id === id);
+export const itemById = (id: string): PathItem | undefined => ITEMS.find((i) => i.id === id) ?? POP.find((i) => i.id === id);
 export const itemsOf = (path: PathId): PathItem[] => ITEMS.filter((i) => i.path === path);
 
 type Done = Record<string, { passedAt?: string } | undefined>;

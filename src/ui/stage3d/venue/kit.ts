@@ -9,7 +9,7 @@ const SNARE: P3 = [0.13, 0.66, 0.47];
 const CYMBALS: Cymbal[] = [
   { piece: 'hat', at: [0.45, 0.885, 0.52], r: 0.178, tilt: [0, 0], bell: 0.045 },
   { piece: 'ride', at: [-0.55, 1.0, 0.66], r: 0.254, tilt: [0.2, -0.16], bell: 0.062 },
-  { piece: 'crash', at: [0.4, 1.33, 0.95], r: 0.205, tilt: [0.26, 0.12], bell: 0.05 },
+  { piece: 'crash', at: [0.41, 1.22, 0.85], r: 0.205, tilt: [0.26, 0.12], bell: 0.05 },
   { piece: 'crash', at: [-0.42, 1.38, 1.02], r: 0.216, tilt: [0.26, -0.12], bell: 0.052 },
 ];
 export const SEAT = 0.5;
@@ -20,7 +20,7 @@ export const POINTS: KitPoints = {
     snare: new Vector3(SNARE[0], SNARE[1] + 0.006, SNARE[2] - 0.02),
     hat: new Vector3(0.415, 0.9, 0.4),
     ride: new Vector3(-0.49, 1.035, 0.52),
-    crash: new Vector3(0.36, 1.36, 0.82),
+    crash: new Vector3(0.37, 1.255, 0.7),
     kick: new Vector3(-0.14, 0.3, 0.75),
     sticks: new Vector3(0, 1.12, 0.46),
     shaker: new Vector3(-0.3, 0.98, 0.42),
@@ -126,10 +126,11 @@ export class Kit {
     let crash = 0;
     for (const { group, c } of this.swing) {
       if (c.piece === 'crash') {
-        // Nothing hits them yet, but the bass drum makes them tremble.
+        // The drummer uses the first. The bass drum makes both tremble.
         const i = lastBefore(plan.kick, m.t);
         const since = i >= 0 ? m.t - plan.kick[i].time : 9;
-        group.rotation.set(c.tilt[0] + 0.006 * Math.exp(-since * 5) * Math.sin(since * 40 + crash++), 0, c.tilt[1]);
+        const s = crash === 0 ? cymbalSwing(plan.cymbals, 'crash', m.t) : 0;
+        group.rotation.set(c.tilt[0] - s + 0.006 * Math.exp(-since * 5) * Math.sin(since * 40 + crash++), 0, c.tilt[1] + s * 0.4);
       } else if (c.piece === 'ride') {
         const s = cymbalSwing(plan.cymbals, 'ride', m.t);
         group.rotation.set(c.tilt[0] - s, 0, c.tilt[1] + s * 0.5);

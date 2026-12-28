@@ -47,10 +47,21 @@ export interface ChartBar {
   chord?: string;
   /** Words sung over this bar. Only for songs whose words are free to use. */
   lyric?: string;
+  /** What the singer sings here, for songs with a tune of their own. The band plays it, you don't. */
+  sung?: SungNote[];
   notes: ChartNote[];
 }
 
-export type BackingStyle = 'none' | 'click' | 'folk' | 'waltz' | 'rock' | 'blues' | 'metal' | 'funk' | 'punk' | 'pop' | 'march';
+export interface SungNote {
+  at: number;
+  len: number;
+  midi: number;
+}
+
+/** Written with today's pop sounds: claps, synths and deep basses (src/coach/pop.ts). */
+export const POP_STYLES = ['synthwave', 'dance', 'tropical', 'disco', 'ballad', 'indie', 'trap'] as const;
+export type PopStyle = (typeof POP_STYLES)[number];
+export type BackingStyle = 'none' | 'click' | 'folk' | 'waltz' | 'rock' | 'blues' | 'metal' | 'funk' | 'punk' | 'pop' | 'march' | PopStyle;
 
 export interface Chart {
   format: typeof CHART_FORMAT;

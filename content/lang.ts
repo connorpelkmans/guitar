@@ -11,8 +11,8 @@
  *   d u           pick direction
  *   @Em  @Em^     whole chord, down or up strum
  */
-import { CHART_FORMAT, CHART_VERSION, type BackingStyle, type Chart, type ChartBar, type ChartNote, type PathId, type Voice } from '../src/engine/chart';
-import { CHORDS } from '../src/engine/music';
+import { CHART_FORMAT, CHART_VERSION, type BackingStyle, type Chart, type ChartBar, type ChartNote, type PathId, type SungNote, type Voice } from '../src/engine/chart';
+import { shapeFor } from '../src/engine/shapes';
 
 const TAB: Record<string, number> = { E: 6, A: 5, D: 4, G: 3, B: 2, e: 1 };
 
@@ -61,7 +61,7 @@ function parseLine(text: string, beats: number, d: Defaults): ChartNote[] {
     const len = d.grid * (times ? Number(times) : 1);
     if (body.startsWith('@')) {
       const up = body.endsWith('^');
-      const chord = CHORDS[body.slice(1).replace('^', '')];
+      const chord = shapeFor(body.slice(1).replace('^', ''));
       if (!chord) throw new Error(`Unknown chord ${body}`);
       const strings = chord.frets.map((f, i) => ({ f, i })).filter((x) => x.f !== null);
       for (const { f, i } of up ? strings.slice(-4) : strings) notes.push({ at: round(at), len: round(len), string: 6 - i, fret: f!, pick: up ? 'up' : 'down' });
@@ -78,12 +78,32 @@ export interface BarSpec {
   chord?: string;
   section?: string;
   lyric?: string;
+  /** What the singer sings, notes by name: "B3 D4*2 . F#4". Same grid as the bar. */
+  sing?: string;
+  singGrid?: number;
   /** One line, or separate bass and melody lines. */
   play?: string;
   bass?: string;
   melody?: string;
   grid?: number;
   meter?: [number, number];
+}
+
+const LETTERS: Record<string, number> = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
+
+function parseSong(text: string, beats: number, grid: number): SungNote[] {
+  const out: SungNote[] = [];
+  let at = 0;
+  for (const token of text.trim().split(/\s+/)) {
+    const [body, times] = token.split('*');
+    const len = grid * (times ? Number(times) : 1);
+    const m = /^([A-G])(#|b)?(\d)$/.exec(body);
+    if (!m && body !== '.') throw new Error(`Can't sing "${body}"`);
+    if (m) out.push({ at: round(at), len: round(len), midi: 12 * (Number(m[3]) + 1) + LETTERS[m[1]] + (m[2] === '#' ? 1 : m[2] === 'b' ? -1 : 0) });
+    at += len;
+  }
+  if (Math.abs(at - beats) > 0.01) throw new Error(`"${text}" lasts ${at} beats, the bar is ${beats}`);
+  return out;
 }
 
 export interface PieceSpec {
@@ -122,7 +142,7 @@ export function piece(p: PieceSpec): Chart {
         ...(b.bass ? parseLine(b.bass, beats, { ...d, voice: 'bass' }) : []),
         ...(b.melody ? parseLine(b.melody, beats, { ...d, voice: 'melody' }) : []),
       ].sort((x, y) => x.at - y.at || y.string - x.string);
-      return { ...(b.meter ? { meter: b.meter } : {}), ...(b.section ? { section: b.section } : {}), ...(b.chord ? { chord: b.chord } : {}), ...(b.lyric ? { lyric: b.lyric } : {}), notes };
+      return { ...(b.meter ? { meter: b.meter } : {}), ...(b.section ? { section: b.section } : {}), ...(b.chord ? { chord: b.chord } : {}), ...(b.lyric ? { lyric: b.lyric } : {}), ...(b.sing && /[A-G]/.test(b.sing) ? { sung: parseSong(b.sing, beats, b.singGrid ?? d.grid) } : {}), notes };
     } catch (e) {
       throw new Error(`${p.id}, bar ${i + 1}: ${(e as Error).message}`);
     }

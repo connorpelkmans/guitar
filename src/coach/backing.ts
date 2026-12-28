@@ -1,8 +1,13 @@
 /** Writes a drum and bass part for a chart from its chord names and style. Pure and repeatable. */
-import { barBeats, placeNotes, type BackingStyle, type Chart } from '../engine/chart';
+import { POP_STYLES, barBeats, placeNotes, type BackingStyle, type Chart, type PopStyle } from '../engine/chart';
 import { rootOf } from '../engine/shapes';
+import { popBacking } from './pop';
 
-export type BandSound = 'kick' | 'snare' | 'hat' | 'open-hat' | 'ride' | 'shaker' | 'click' | 'accent' | 'bass';
+export type DrumSound = 'kick' | 'snare' | 'big-snare' | 'clap' | 'snap' | 'rim' | 'hat' | 'tick' | 'open-hat' | 'ride' | 'crash' | 'shaker' | 'click' | 'accent';
+/** Sounds with a pitch. */
+export type ToneSound = 'bass' | 'sub' | 'synth-bass' | 'pad' | 'keys' | 'pluck' | 'voice';
+export type BandSound = DrumSound | ToneSound;
+export const isBass = (s: BandSound): boolean => s === 'bass' || s === 'sub' || s === 'synth-bass';
 
 export interface BandEvent {
   /** Seconds from the start of the piece at written tempo. */
@@ -27,7 +32,7 @@ interface Groove {
 const eighths = [0, 0.5, 1, 1.5, 2, 2.5, 3, 3.5];
 const T = 1 / 3;
 
-const GROOVES: Record<Exclude<BackingStyle, 'none' | 'click' | 'waltz'>, Groove> = {
+const GROOVES: Record<Exclude<BackingStyle, 'none' | 'click' | 'waltz' | PopStyle>, Groove> = {
   folk: { kick: [0, 2], snare: [], hat: [1, 3], hatSound: 'shaker', bass: [[0, 1.8, 0], [2, 1.8, 7]] },
   pop: { kick: [0, 2, 2.5], snare: [1, 3], hat: eighths, bass: [[0, 0.9, 0], [1.5, 0.45, 0], [2, 0.9, 0], [3, 0.9, 7]] },
   rock: { kick: [0, 1.5, 2], snare: [1, 3], hat: eighths, bass: eighths.map((t) => [t, 0.42, 0]) },
@@ -46,7 +51,9 @@ export function backingFor(chart: Chart): BandEvent[] {
   if (style === 'none') return [];
   const { barStarts } = placeNotes(chart);
   const spb = 60 / chart.bpm;
-  const out: BandEvent[] = [];
+  const sung = chart.bars.flatMap((bar, b) => (bar.sung ?? []).map((n): BandEvent => ({ time: (barStarts[b] + n.at) * spb, sound: 'voice', gain: 0.6, midi: n.midi, duration: n.len * spb * 0.96 })));
+  if ((POP_STYLES as readonly string[]).includes(style)) return [...popBacking(chart, style as PopStyle, barStarts), ...sung].sort((a, b) => a.time - b.time);
+  const out: BandEvent[] = sung;
   const push = (beat: number, sound: BandSound, gain: number, more: Partial<BandEvent> = {}): void => void out.push({ time: beat * spb, sound, gain, ...more });
   let root: number | null = null;
   chart.bars.forEach((bar, b) => {
@@ -68,7 +75,7 @@ export function backingFor(chart: Chart): BandEvent[] {
       if (withBass) push(start, 'bass', 0.7, { midi: bassMidi(root!, 0), duration: beats * 0.9 * spb });
       return;
     }
-    const g = GROOVES[style];
+    const g = GROOVES[style as keyof typeof GROOVES];
     const last = b === chart.bars.length - 1;
     if (last) {
       push(start, 'kick', 0.9);

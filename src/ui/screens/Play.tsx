@@ -3,7 +3,7 @@ import { itemFor, useChart } from '../../app/charts';
 import { Player, type PlayerState } from '../../app/player';
 import { actions, useApp, useInputStatus } from '../../app/state';
 import type { Report } from '../../coach/grade';
-import { PATHS, checkPass, itemsOf, nextStep, ruleText, type PathItem } from '../../coach/lessons';
+import { PATHS, POP, checkPass, itemsOf, nextStep, ruleText, type PathItem } from '../../coach/lessons';
 import { IN_A_ROW } from '../../coach/trainer';
 import type { Chart, TimedNote } from '../../engine/chart';
 import { placeName } from '../../engine/chart';
@@ -38,6 +38,10 @@ function PlayChart(props: { chart: Chart; trainer: boolean }): ReactNode {
   const recorded = useRef<Report | null>(null);
 
   useEffect(() => () => player.dispose(), [player]);
+  const listening = status.state === 'on';
+  useEffect(() => {
+    if (listening) player.warmUp();
+  }, [player, listening]);
   // Chrome slows hidden tabs down; better to stop than to lose the beat.
   useEffect(() => {
     const hide = (): void => {
@@ -127,7 +131,7 @@ function PlayChart(props: { chart: Chart; trainer: boolean }): ReactNode {
     <main className={`screen wide play ${focus ? 'focus' : busy ? 'waiting' : ''}`}>
       <div className="row spread">
         <div className="row tight">
-          <Button small kind="quiet" onClick={() => go(`/path/${item.path}`)}>‹ {path.title}</Button>
+          <Button small kind="quiet" onClick={() => go(item.shelf ? '/pop' : `/path/${item.path}`)}>‹ {item.shelf ? 'Pop' : path.title}</Button>
           <h2 className="title">{chart.title}</h2>
           {done?.passedAt && <span className="badge good">✓ Passed, Best {done.best}</span>}
           {trainer && <span className="badge warn">Riff Trainer</span>}
@@ -199,6 +203,7 @@ export const routeOf = (i: PathItem): string => (i.type === 'tuner' ? '/lesson/t
 
 /** What to suggest once this one is done. */
 export function nextAfter(item: PathItem, done: Record<string, { passedAt?: string }>): PathItem | null {
+  if (item.shelf) return POP[POP.findIndex((x) => x.id === item.id) + 1] ?? null;
   const step = nextStep(item.path, done);
   if (step && step.id !== item.id) return step;
   const all = itemsOf(item.path);

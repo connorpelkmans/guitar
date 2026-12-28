@@ -15,7 +15,7 @@ export function Home(): ReactNode {
   const firstOpen = CHORD_ORDER.find((c) => !app.progress.chords[c]?.passes) ?? 'Em';
   const start = due[0]?.chord ?? firstOpen;
   const items = app.progress.items;
-  useKeys({ a: () => go('/add'), t: () => go('/tone'), d: () => go(`/doctor/${start}`), ...Object.fromEntries(PATHS.map((p, i) => [String(i + 1), () => go(`/path/${p.id}`)])) });
+  useKeys({ a: () => go('/add'), 4: () => go('/pop'), t: () => go('/tone'), d: () => go(`/doctor/${start}`), ...Object.fromEntries(PATHS.map((p, i) => [String(i + 1), () => go(`/path/${p.id}`)])) });
 
   return (
     <main className="screen">
@@ -68,13 +68,22 @@ export function Home(): ReactNode {
           );
         })}
       </section>
-      <section className="addband">
-        <div className="grow">
-          <h2>Play Your Own Songs</h2>
-          <span className="soft">Add a tab as a photo, PDF, text or Guitar Pro file, and it becomes a song you can play here.</span>
-        </div>
-        <Button hotkey="A" onClick={() => go('/add')}>Add a Song</Button>
-      </section>
+      <div className="bands">
+        <section className="addband">
+          <div className="grow">
+            <h2>Pop</h2>
+            <span className="soft">The chords behind big hits, and new songs in today’s sounds.</span>
+          </div>
+          <Button hotkey="4" onClick={() => go('/pop')}>Play Pop</Button>
+        </section>
+        <section className="addband">
+          <div className="grow">
+            <h2>Your Own Songs</h2>
+            <span className="soft">Any tab becomes a song: a photo, PDF, text or Guitar Pro file.</span>
+          </div>
+          <Button hotkey="A" onClick={() => go('/add')}>Add a Song</Button>
+        </section>
+      </div>
       <nav className="tools" aria-label="Tools">
         <Button small kind="quiet" hotkey="T" onClick={() => go('/tone')}>Tone</Button>
         <Button small kind="quiet" onClick={() => go('/guitars')}>Guitars</Button>

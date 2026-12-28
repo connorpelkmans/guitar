@@ -7,7 +7,7 @@ import type { Net } from './net';
 import { holds, readPrinted, type PrintedStaff } from './printed';
 import { dropLedgers, findStaves, leanOf, type Staff } from './staves';
 import { findTempo } from './tempo';
-import { isTyped, readTyped } from './typed';
+import { isTyped, readTyped, type TypedPage } from './typed';
 
 export interface Nets {
   print: Net;
@@ -93,7 +93,8 @@ function readUpright(ink: Ink, nets: Nets, page: number): { sheet: Sheet; kind: 
 function readTabs(ink: Ink, tabs: Staff[], all: readonly Staff[], nets: Nets, page: number): { sheet: Sheet; kind: 'typed' | 'printed'; score: number; top: number } {
   const { lines } = tabs[0];
   const typedOnes = tabs.filter((s) => isTyped(ink, s));
-  if (typedOnes.length > 0 && typedOnes.length >= tabs.length * 0.5) return readTypedPage(ink, tabs, nets, page);
+  const typed = typedOnes.length > 0 && typedOnes.length >= tabs.length * 0.5 ? readTyped(ink, tabs, nets.mono) : null;
+  if (typed) return readTypedPage(typed, tabs, page);
 
   const read = tabs.map((s): PrintedStaff & { staff: Staff } => ({ ...readPrinted(ink, s, notesAbove(s, all), nets.print, page), staff: s }));
   // Notes on six ledger-heavy lines, tables and forms can look like a tab. Real ones are full of clear numbers.
@@ -134,8 +135,7 @@ function notesAbove(tab: Staff, all: readonly Staff[]): Staff | null {
   return closest && closest.lines !== tab.lines ? closest : closest && closest.gap[0] < gap * 0.85 ? closest : null;
 }
 
-function readTypedPage(ink: Ink, staves: Staff[], nets: Nets, page: number): { sheet: Sheet; kind: 'typed'; score: number; top: number } {
-  const typed = readTyped(ink, staves, nets.mono);
+function readTypedPage(typed: TypedPage, staves: Staff[], page: number): { sheet: Sheet; kind: 'typed'; score: number; top: number } {
   const sheet = readTextTab(typed.rows.join('\n'));
   // A title with letters I had to guess is worse than none.
   const titleRow = sheet.title ? typed.rows.findIndex((r) => r.includes(sheet.title!)) : -1;

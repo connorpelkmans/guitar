@@ -13,6 +13,7 @@ import { Home } from './screens/Home';
 import { Lesson } from './screens/Lesson';
 import { Path } from './screens/Path';
 import { Play } from './screens/Play';
+import { Pop } from './screens/Pop';
 import { Setup } from './screens/Setup';
 import { TestLab } from './screens/TestLab';
 import { Tuner } from './screens/Tuner';
@@ -48,6 +49,7 @@ function Screen(): ReactNode {
     case 'calibrate': return <Calibrate start={arg} />;
     case 'doctor': return <Doctor chord={arg ?? 'Em'} />;
     case 'path': return <Path id={arg ?? 'foundations'} />;
+    case 'pop': return <Pop />;
     case 'lesson': return <Lesson id={arg ?? 'tuning'} />;
     case 'play': return <Play id={arg ?? ''} trainer={false} />;
     case 'train': return <Play id={arg ?? ''} trainer />;

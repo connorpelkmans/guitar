@@ -41,6 +41,17 @@ export function shapeFor(name: string): Shape | null {
   return null;
 }
 
+const TONES: [RegExp, number[]][] = [
+  [/^5$/, [0, 7]], [/^(maj7|M7)$/, [0, 4, 7, 11]], [/^(m|min)7$/, [0, 3, 7, 10]], [/^7$/, [0, 4, 7, 10]], [/^(m|min)$/, [0, 3, 7]], [/^sus2$/, [0, 2, 7]], [/^sus4?$/, [0, 5, 7]],
+  [/^(add9|2)$/, [0, 2, 4, 7]], [/^m(add9|9)$/, [0, 2, 3, 7]], [/^6$/, [0, 4, 7, 9]], [/^m6$/, [0, 3, 7, 9]], [/^dim/, [0, 3, 6]], [/^(aug|\+)/, [0, 4, 8]], [/^m/, [0, 3, 7]],
+];
+
+/** Semitones above the root. Names I don't know count as major. */
+export function tonesOf(name: string): number[] {
+  const kind = name.replace(/^[A-G][#b]?/, '').replace(/\/.*$/, '');
+  return TONES.find(([r]) => r.test(kind))?.[1] ?? [0, 4, 7];
+}
+
 /** Quality for backing tracks. */
 export const isMinor = (name: string): boolean => /^[A-G][#b]?m(?!aj)/.test(name);
 export const isPower = (name: string): boolean => /5$/.test(name);

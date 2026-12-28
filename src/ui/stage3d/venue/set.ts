@@ -15,6 +15,13 @@ export const LOOKS: Record<string, Look> = {
   pop: { front: '#ffe8d8', fill: '#6a5a96', rimL: '#b06cff', rimR: '#46b8ff', beam: ['#ffd8f0', '#b890ff', '#80ccff'] },
   funk: { front: '#ffe0b8', fill: '#6b5080', rimL: '#ff5aa0', rimR: '#ffb040', beam: ['#ffd8a0', '#ff90c0', '#ffc878'] },
   blues: { front: '#ffdcae', fill: '#3d5580', rimL: '#3f74ff', rimR: '#4aa0ff', beam: ['#ffdcae', '#6f98ff', '#88b8ff'] },
+  synthwave: { front: '#ffdcee', fill: '#4a4a9a', rimL: '#ff3fa8', rimR: '#2fd0ff', beam: ['#ff8ad0', '#8a7dff', '#6fe0ff'] },
+  dance: { front: '#ffe6f0', fill: '#5a5aa6', rimL: '#8a5cff', rimR: '#ff4f9a', beam: ['#c8b0ff', '#ff9ccc', '#90c8ff'] },
+  tropical: { front: '#ffe4c0', fill: '#3f7a80', rimL: '#20c8b8', rimR: '#ff8a4a', beam: ['#ffe0a0', '#80f0e0', '#ffb888'] },
+  disco: { front: '#ffe2c8', fill: '#6a4a80', rimL: '#ff4fa0', rimR: '#ffc040', beam: ['#ffd890', '#ff98c8', '#c8a0ff'] },
+  ballad: { front: '#ffdcb8', fill: '#4a5488', rimL: '#5a78ff', rimR: '#d890ff', beam: ['#ffe0c0', '#a0b0ff', '#e0b8ff'] },
+  indie: { front: '#ffe6c4', fill: '#5c6a6e', rimL: '#5ab0a0', rimR: '#ffa860', beam: ['#ffe8c0', '#a8d8c8', '#ffc890'] },
+  trap: { front: '#f0e4ff', fill: '#3a3f78', rimL: '#6a4cff', rimR: '#38c0ff', beam: ['#c0a8ff', '#80a0ff', '#90e0ff'] },
   small: { front: '#ffd9a6', fill: '#6b5648', rimL: '#ffb066', rimR: '#ff9c50', beam: ['#ffd9a6', '#ffcc90', '#ffc080'] },
 };
 

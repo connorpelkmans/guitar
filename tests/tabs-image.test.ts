@@ -5,8 +5,10 @@ import { pieces } from '../content/pieces';
 import { Rng } from '../src/engine/rng';
 import { inkOf } from '../src/tabs/image/bitmap';
 import { readPicture } from '../src/tabs/image/index';
+import { findStaves } from '../src/tabs/image/staves';
+import { readTyped } from '../src/tabs/image/typed';
 import type { TextPiece } from '../src/tabs/pdftext';
-import { USUAL } from '../src/tabs/sheet';
+import { SheetError, USUAL } from '../src/tabs/sheet';
 import { sheetToChart } from '../src/tabs/tochart';
 import { photo } from '../tools/tabsheets/photo';
 import { readPng } from '../tools/tabsheets/png';
@@ -114,5 +116,22 @@ describe('pictures of tabs', () => {
     expect(readPicture(inkOf(p.rgba, p.w, p.h), nets).sheet.bars.flatMap((b) => b.notes).length).toBe(all.length - 2);
     const small = { str: '3', x: all[1].box!.x + all[1].box!.w * 1.6, y: all[1].box!.y + all[1].box!.h * 0.5, w: 3, h: 6 };
     expect(notesOf(readPicture(inkOf(p.rgba, p.w, p.h), nets, 0, [...text, small]).sheet.bars)).toEqual(truth('g3-iron-stairs'));
+  });
+
+  test('lines that hang on a frame, with no characters: not typed, and no crash', () => {
+    // Everything here hangs on one tall frame, so nothing is left once the edges of the page are taken out.
+    const [w, h] = [640, 200];
+    const data = new Uint8Array(w * h);
+    const dot = (x: number, y: number): void => void (data[y * w + x] = 255);
+    for (let y = 10; y < 190; y++) for (let k = 0; k < 4; k++) dot(20 + k, y);
+    for (let line = 0; line < 6; line++) for (let x = 20; x < 620; x++) {
+      dot(x, 60 + line * 16);
+      if (x % 8 < 5) dot(x, 61 + line * 16);
+    }
+    const ink = { w, h, data };
+    const staves = findStaves(ink);
+    expect(staves).toHaveLength(1);
+    expect(readTyped(ink, staves, nets.mono)).toBeNull();
+    expect(() => readPicture(ink, nets)).toThrow(SheetError);
   });
 });

@@ -157,10 +157,12 @@ function withoutEdges(page: Ink, tall: number): Ink {
   return data ? { ...page, data } : page;
 }
 
-export function readTyped(source: Ink, staves: Staff[], net: Net): TypedPage {
+/** Null when the characters don't stand in even columns, so it isn't typed after all. */
+export function readTyped(source: Ink, staves: Staff[], net: Net): TypedPage | null {
   const page = withoutEdges(source, Math.max(...staves.map((s) => s.gap[0] * (s.lines + 2))));
   const grids = staves.map((s) => gridOf(page, s));
   const known = grids.filter((g) => g !== null).sort((a, b) => b.strength - a.strength);
+  if (known.length === 0) return null;
   const middle = [...known].sort((a, b) => a.cell - b.cell)[Math.floor(known.length / 2)];
   const rows: { y: (x: number) => number; at: (c: number) => number; cell: number; tab: boolean; h: number; usual: string }[] = [];
   let end = 0;

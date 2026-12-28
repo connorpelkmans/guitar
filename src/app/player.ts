@@ -4,10 +4,11 @@
  * Everything is timed by the audio clock: a pass has an anchor (audio time of its first beat), and any
  * position in the piece is found from that. Frames only decide how often it is drawn.
  */
-import { Band } from '../audio/band';
+import { Band } from '../audio/band/band';
 import { SimInput } from '../audio/simInput';
 import { backingFor, type BandEvent } from '../coach/backing';
 import { grade, type Report } from '../coach/grade';
+import { pumps } from '../coach/pop';
 import { miniLoop, startTrainer, afterPass, troubleNotes, type TrainerState } from '../coach/trainer';
 import { barBeats, engineFret, timeline, type Chart, type TimedNote, type Timeline } from '../engine/chart';
 import type { JudgedNote, NoteDetail } from '../engine/judge';
@@ -143,7 +144,7 @@ export class Player {
 
   setBand(band: boolean): void {
     this.set({ band });
-    if (this.band && audio.ctx) this.band.output.gain.setTargetAtTime(band ? 0.55 : 0, audio.ctx.currentTime, 0.02);
+    if (this.band && audio.ctx) this.band.output.gain.setTargetAtTime(band ? 1 : 0, audio.ctx.currentTime, 0.02);
   }
 
   setSection(section: Section | null, loop = section !== null): void {
@@ -156,6 +157,14 @@ export class Player {
     if (again) this.start(again);
   }
 
+  /** Has the band's sounds made before they are needed. */
+  warmUp(): void {
+    if (!audio.ctx) return;
+    this.band ??= new Band(audio.ctx, pumps(this.chart));
+    this.band.output.connect(audio.master!);
+    void this.band.prepare(this.events, this.rate);
+  }
+
   start(mode: PlayMode = 'perform', resumeAt?: number): void {
     if (!audio.ctx) return;
     const resuming = resumeAt !== undefined;
@@ -163,9 +172,8 @@ export class Player {
     this.run = ++runs;
     if (!resuming) this.pass = 0;
     this.off = audio.on((e) => this.hear(e));
-    this.band ??= new Band(audio.ctx);
-    this.band.output.connect(audio.master!);
-    this.band.output.gain.value = this.state.band ? 0.55 : 0;
+    this.warmUp();
+    this.band!.output.gain.value = this.state.band ? 1 : 0;
     if (resuming) this.set({ mode, last: null });
     else this.set({ mode, streak: 0, bestStreak: 0, points: 0, report: null, last: null, passes: 0, waitingFor: null, heardInstead: null });
     if (mode !== 'demo') audio.command({ type: 'judge-start', run: this.run, options: { wait: mode === 'wait' }, lowestHz: lowestHz(this.line.open) });

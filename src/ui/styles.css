@@ -291,6 +291,7 @@ td.r, th.r { text-align: right; font-variant-numeric: tabular-nums; }
 .pastebox textarea { flex: 1; font: 500 0.95rem/1.35 ui-monospace, 'DejaVu Sans Mono', Consolas, Menlo, monospace; color: var(--cream); background: var(--panel); border: 0; border-radius: var(--round); padding: 1rem 1.2rem; resize: none; min-height: 14rem; }
 .pastebox textarea::placeholder { color: var(--line); opacity: 1; }
 .pastebox .btn { align-self: flex-start; }
+.bands { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(28rem, 100%), 1fr)); gap: 1rem; }
 .addband { display: flex; align-items: center; gap: 1.4rem; padding: 1rem 1.4rem; background: var(--panel); border-radius: var(--round); }
 
 /* what I read, next to the original */
