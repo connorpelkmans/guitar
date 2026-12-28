@@ -153,7 +153,7 @@ export function stemsAt(strip: Strip, shift: number, numbers: readonly FretNumbe
 
 /** How thick the lines of the staff are where nothing else is. On photos they spread, and must not count as beams. */
 const widths = new WeakMap<Strip, number>();
-function lineWidth(strip: Strip): number {
+export function lineWidth(strip: Strip): number {
   const known = widths.get(strip);
   if (known !== undefined) return known;
   const runs: number[] = [];

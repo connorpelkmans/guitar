@@ -70,7 +70,9 @@ export function readPicture(source: Ink, nets: Nets, page = 0, pieces: readonly 
 function readUpright(ink: Ink, nets: Nets, page: number): { sheet: Sheet; kind: 'typed' | 'printed'; score: number; top: number } {
   const found = findStaves(ink).map((s) => dropLedgers(ink, s));
   // Chord diagrams have six lines too, but they are about as wide as they are high.
-  const all = found.filter((s) => s.x1 - s.x0 > s.gap[0] * (s.lines - 1) * 2.2);
+  const long = found.filter((s) => s.x1 - s.x0 > s.gap[0] * (s.lines - 1) * 2.2);
+  // The last line of a sheet can be that short too. It starts where the others start.
+  const all = found.filter((s) => long.includes(s) || long.some((o) => Math.abs(o.gap[0] / s.gap[0] - 1) < 0.08 && Math.abs(o.x0 - s.x0) < s.gap[0] * 3));
   if (all.length === 0 && found.filter((s) => s.lines >= 4).length > 1) throw new SheetError('These look like chord diagrams. I read tabs: six long lines with fret numbers on them.');
   // Six lines first. Bass and seven-string tabs only when there is nothing with six.
   let failure: Error | null = null;

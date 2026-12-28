@@ -41,6 +41,38 @@ describe('pictures of tabs', () => {
     timed.forEach((bar, i) => expect(bar.moments.map((m) => m.at)).toEqual([...new Set(own.bars[i].notes.map((n) => n.at))].sort((a, b) => a - b)));
   });
 
+  test('repeat signs with first and second endings', () => {
+    const signs = (name: string): string => read(name).sheet.bars.map((b) => (b.repeatStart ? ':' : '') + b.notes.length + (b.endings ? `e${b.endings.toString(2)}` : '') + (b.repeatEnd ? ':' : '')).join(' ');
+    expect(signs('repeats.muse')).toBe(':4 4e1: 4e10 4 :4 4:');
+    expect(signs('repeats.gp')).toBe(':4 4e1: 4e10 4 :4 4:');
+    // Three systems with the same music: numbers only, with notes above, and with stems. "1.2." is played twice.
+    expect(signs('repeats.lily')).toBe(Array(3).fill('4 5: :4 2e11: 1e100 4 1').join(' '));
+    const { order } = sheetToChart(read('repeats.muse').sheet, { id: 'x', path: 'riffs' });
+    expect(order).toEqual([0, 1, 0, 2, 3, 4, 5, 4, 5]);
+  });
+
+  test.each(['g3-iron-stairs.gp-stems', 'g1-neon-sign.lily-tab', 'r7-bends.muse-both', 'k1-ode-to-joy.gp-tab'])('%s: no repeat signs where there are none', (name) => {
+    expect(read(name).sheet.bars.some((b) => b.repeatStart || b.repeatEnd || b.endings)).toBe(false);
+  });
+
+  test('a short last line belongs to the sheet, chord diagrams do not', () => {
+    const boxes = new Uint8Array(900 * 300 * 4).fill(255);
+    const dark = (x: number, y: number): void => void [0, 1, 2].forEach((c) => (boxes[(y * 900 + x) * 4 + c] = 0));
+    for (let k = 0; k < 4; k++) for (let line = 0; line < 6; line++) for (let d = 0; d < 110; d++) for (const t of [0, 1]) {
+      dark(60 + k * 210 + line * 22 + t, 90 + d);
+      if (line < 5) dark(60 + k * 210 + d, 90 + line * 27 + t);
+      // Turned round, they are six level lines.
+      dark(60 + k * 210 + d, 90 + line * 22 + t);
+    }
+    expect(() => readPicture(inkOf(boxes, 900, 300), nets)).toThrow();
+  });
+
+  test('a crooked photo of a typed tab', () => {
+    const p = photo(load('g1-neon-sign.typed-light'), new Rng(1500));
+    const { sheet } = readPicture(inkOf(p.rgba, p.w, p.h), nets);
+    expect(notesOf(sheet.bars)).toEqual(truth('g1-neon-sign'));
+  });
+
   test('four lines are a bass', () => {
     const { sheet } = read('g3-iron-stairs.gp-bass');
     expect(sheet.tuning).toEqual(USUAL[4]);

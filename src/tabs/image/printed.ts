@@ -4,9 +4,10 @@ import type { Ink } from './bitmap';
 import type { Net } from './net';
 import { findGlyphs, joinDigits, type FretNumber } from './numbers';
 import type { Staff } from './staves';
-import { stemsAt, stemsBelow, stemsFrom } from './stems';
+import { lineWidth, stemsAt, stemsBelow, stemsFrom } from './stems';
 import { GAP, cutStrip, leanIn, nudge, type Strip } from './strip';
 import { markTechniques } from './marks';
+import { endingsAbove, type Ending } from './endings';
 
 export interface BarLine {
   x: number;
@@ -46,6 +47,7 @@ export function findBarLines(strip: Strip, shift: number): BarLine[] {
       last.n++;
     } else groups.push({ ...f, n: 1 });
   }
+  const thick = lineWidth(strip);
   const dot = (x: number): boolean => {
     // Two dots, a space or two apart, each with paper around it.
     const at = (y: number): boolean => {
@@ -67,9 +69,15 @@ export function findBarLines(strip: Strip, shift: number): BarLine[] {
           m++;
         }
       }
-      // Taller than the line it may stand on: in small pictures the lines themselves are thick.
-      const tall = [-2, 2].every((dy) => [-1, 0, 1].some((dx) => data[Math.round(y + dy) * w + Math.round(x + dx)] > 110));
-      return ink / n > 130 && around / m < 70 && tall;
+      // Round: not as tall as a stem, and where it stands on a line, clearly taller than that.
+      const onLine = Math.abs(((y - y0 + GAP / 2) % GAP) - GAP / 2) < 2;
+      const column = (px: number): number => {
+        let run = 0;
+        for (const dir of [-1, 1]) for (let py = Math.round(y) + (dir > 0 ? 1 : 0); Math.abs(py - y) < 7 && data[py * w + px] > 110; py += dir) run++;
+        return run;
+      };
+      const height = Math.max(...[-1, 0, 1].map((dx) => column(Math.round(x) + dx)));
+      return ink / n > 130 && around / m < 70 && height >= (onLine ? Math.max(5, thick + 2) : 3) && height <= 10;
     };
     const mid = (y0 + y1) / 2;
     return [1, 0.5, 1.5].some((d) => at(mid - d * GAP) && at(mid + d * GAP));
@@ -78,7 +86,11 @@ export function findBarLines(strip: Strip, shift: number): BarLine[] {
     for (let d = 3; d < GAP * 1.1; d++) if (dot(from + dir * d)) return true;
     return false;
   };
-  return groups.map((g) => ({ x: (g.x + g.to) / 2, start: near(g.to, 1), end: near(g.x, -1), double: g.n > 1 || g.to - g.x > 5 }));
+  return groups.map((g) => {
+    // Repeat signs have a thick line or two lines. Numbers of a chord right behind a plain one can look like dots.
+    const double = g.n > 1 || g.to - g.x > 5;
+    return { x: (g.x + g.to) / 2, start: double && near(g.to, 1), end: double && near(g.x, -1), double };
+  });
 }
 
 const DOUBT = {
@@ -154,8 +166,25 @@ export function readPrinted(page: Ink, staff: Staff, notes: Staff | null, net: N
   };
   for (const l of edges) close(l.x, l);
   if (music.some((n) => n.x > x0)) close(lastX, null);
+  markEndings(bars, endingsAbove(page, notes ?? staff, lean, net));
   const good = numbers.filter((n) => n.sure > 0.8).length;
   return { bars, quality: numbers.length ? good / numbers.length : 0, numbers: numbers.length };
+}
+
+function markEndings(bars: SheetBar[], endings: readonly Ending[]): void {
+  let before = 0;
+  let until = -Infinity;
+  for (const e of endings) {
+    // It begins at a bar line, and only makes sense around the end of a repeat.
+    const under = bars.filter((b) => Math.min(b.box!.x + b.box!.w, e.x1) - Math.max(b.box!.x, e.x0) > b.box!.w * 0.5);
+    if (under.length === 0 || Math.abs(under[0].box!.x - e.x0) > under[0].box!.w * 0.35) continue;
+    if (e.x0 - until > under[0].box!.w) before = 0;
+    // A number I can't read is the next one.
+    const rounds = e.rounds > before || before === 0 ? e.rounds || 1 << (before ? 32 - Math.clz32(before) : 0) : 1 << (32 - Math.clz32(before));
+    for (const b of under) b.endings = rounds;
+    before = rounds;
+    until = e.x1;
+  }
 }
 
 /** Do the lines really go on here? Between the last bar line and the edge of the paper they don't. */
