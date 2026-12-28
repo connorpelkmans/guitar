@@ -1,7 +1,7 @@
 /**
- * Prints the built-in pieces as tab sheets with four unrelated programs, to measure how well the tab reader works.
+ * Prints the built-in pieces as tab sheets with three music programs, as typed text and the way websites show them, to measure how well the tab reader works.
  *   npx tsx tools/tabsheets/make.ts <folder> [piece ids...]
- * Needs LilyPond and MuseScore 3 on this computer; neither is part of FretCoach.
+ * KINDS=site prints only those of the websites. Needs LilyPond and MuseScore 3 on this computer; neither is part of FretCoach.
  */
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync, existsSync } from 'node:fs';
@@ -12,6 +12,7 @@ import { STYLES, writable, writeTab } from '../../tests/tabtext';
 import { alphaTex } from './alphatex';
 import { lilypond, type LilyStyle } from './lilypond';
 import { musicXml } from './musicxml';
+import { SITE, website } from './website';
 
 const folder = resolve(process.argv[2]);
 const only = process.argv.slice(3);
@@ -109,6 +110,25 @@ async function guitarPro(page: Page): Promise<void> {
     await page.locator('#a').screenshot({ path: join(folder, file) });
     note(file, p.id, kind, down ? p.bars.map((b) => b.notes) : undefined);
   }
+}
+async function sites(page: Page): Promise<void> {
+  const font = readFileSync('node_modules/@coderline/alphatab/dist/font/Bravura.woff2').toString('base64');
+  for (const [kind, look] of Object.entries(SITE)) for (const p of list) {
+    const svg = website(p, look);
+    if (!svg) continue;
+    await page.setContent(`<style>@font-face{font-family:Bravura;src:url(data:font/woff2;base64,${font})}body{margin:0}</style>${svg}`);
+    await page.evaluate(() => document.fonts.load('20px Bravura').then(() => document.fonts.ready));
+    const file = `${p.id}.${kind}.png`;
+    await page.locator('svg').screenshot({ path: join(folder, file) });
+    note(file, p.id, kind);
+  }
+}
+const kinds = process.env.KINDS ?? '';
+if (!kinds || kinds.includes('site')) await sites(await browser.newPage({ viewport: { width: 1300, height: 900 }, deviceScaleFactor: 1.5 }));
+if (kinds) {
+  await browser.close();
+  writeFileSync(join(folder, 'sheets.json'), JSON.stringify(made, null, 1));
+  process.exit(0);
 }
 await typed(await browser.newPage({ viewport: { width: 1500, height: 900 } }));
 await guitarPro(await browser.newPage({ viewport: { width: 1100, height: 1400 }, deviceScaleFactor: 1.4 }));

@@ -90,7 +90,7 @@ function hintFor(bar: SheetBar, m: Moment, spacing: 'even' | 'engraved'): Rhythm
 export function writtenLength(bar: SheetBar): number | null {
   const moments = momentsOf(bar);
   if (moments.length === 0) return null;
-  let sum = 0;
+  let sum = hintFor(bar, moments[0], 'engraved')?.at ?? 0;
   for (const m of moments) {
     const options = hintFor(bar, m, 'engraved')?.options;
     if (!options) return null;

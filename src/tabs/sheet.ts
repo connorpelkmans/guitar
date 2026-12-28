@@ -33,6 +33,8 @@ export interface SheetNote extends NoteMarks {
   /** Left edge and width. */
   x: number;
   w: number;
+  /** Length in beats, where the sheet says so for this very note. */
+  len?: number;
   /** Row of the text it was read from. */
   row?: number;
   /** Set when this deserves a second look: why, in words for the player. */
@@ -49,6 +51,8 @@ export interface RhythmHint {
   at?: number;
   /** Stems, flags and dots leave a few possibilities: length in beats, and what choosing it costs. */
   options?: [len: number, cost: number][];
+  /** A stem without a number: the note before it goes on for this long. */
+  held?: boolean;
 }
 
 export interface SheetBar {

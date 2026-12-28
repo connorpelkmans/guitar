@@ -16,12 +16,15 @@ interface Stem {
 }
 
 /** Longest dark run in a column between two rows. `skip` rules out runs, such as bar lines. */
-function runIn(strip: Strip, x: number, y0: number, y1: number, skip?: (from: number, to: number, x: number) => boolean): { from: number; to: number } | null {
+export function runIn(strip: Strip, x: number, y0: number, y1: number, skip?: (from: number, to: number, x: number) => boolean): { from: number; to: number } | null {
   const { w, data } = strip;
   let best: { from: number; to: number } | null = null;
   let start = -1;
   for (let y = y0; y <= y1 + 1; y++) {
-    const on = y <= y1 && Math.max(data[y * w + x], x > 0 ? data[y * w + x - 1] * 0.8 : 0, x < w - 1 ? data[y * w + x + 1] * 0.8 : 0) > DARK;
+    const own = data[y * w + x];
+    const side = Math.max(x > 0 ? data[y * w + x - 1] : 0, x < w - 1 ? data[y * w + x + 1] : 0);
+    // A thin line can lie between two pixels, each half as dark as the line.
+    const on = y <= y1 && Math.max(own, side * 0.8, (own + side) * 0.62) > DARK;
     if (on && start < 0) start = y;
     if (!on && start >= 0) {
       if ((!best || y - start > best.to - best.from) && !skip?.(start, y - 1, x)) best = { from: start, to: y - 1 };
@@ -89,6 +92,10 @@ function fromTip(strip: Strip, x: number, tip: number, dir: 1 | -1, least: numbe
   return n + (run >= THICK ? 2 : run >= least ? 1 : 0);
 }
 
+/** How many beams or flags hang on the end of a stem, on whichever side has more. */
+export const tipStrokes = (strip: Strip, x: number, tip: number, dir: 1 | -1, least: number): number =>
+  Math.min(3, Math.max(...[-1, 1].map((side) => [4, 5, 6].map((d) => fromTip(strip, x + side * d, tip, dir, least)).sort((a, b) => a - b)[1])));
+
 const centres = (numbers: readonly FretNumber[]): number[] => {
   const xs: number[] = [];
   for (const n of [...numbers].sort((a, b) => a.x + a.w / 2 - b.x - b.w / 2)) {
@@ -128,14 +135,48 @@ export function stemsBelow(strip: Strip, shift: number, numbers: readonly FretNu
     }
   }
   if (stems.length === 0) return [];
+  // The short stems of half notes begin further down. They are stems when they end where the others do.
+  const tips = stems.map((s) => s.to).sort((a, b) => a - b);
+  const tipAt = tips[Math.floor(tips.length / 2)];
+  for (const c of centres(numbers)) {
+    if (stems.some((s) => s.c === c)) continue;
+    for (let x = Math.round(c - GAP * 0.4); x <= c + GAP * 0.4; x++) {
+      if (x < 6 || x >= strip.w - 6) continue;
+      const r = runIn(strip, x, y0, y1);
+      if (!r || r.to - r.from < GAP * 0.4 || Math.abs(r.to - tipAt) > GAP * 0.3) continue;
+      const mid = (r.from + r.to) >> 1;
+      if (strip.data[mid * strip.w + x - 5] >= DARK || strip.data[mid * strip.w + x + 5] >= DARK) continue;
+      stems.push({ x, ...r, c });
+      break;
+    }
+  }
+  const shades: number[] = [];
+  for (const s of stems) for (let y = s.from; y <= s.to; y++) shades.push(Math.max(...[-1, 0, 1, 5].map((d) => strip.data[y * strip.w + Math.min(strip.w - 1, s.x + d)])));
+  const ink = shades.sort((a, b) => a - b)[Math.floor(shades.length * 0.9)];
   const lengths = stems.map((s) => s.to - s.from).sort((a, b) => a - b);
   const usual = lengths[Math.floor(lengths.length * 0.7)];
-  return stems.map((s): RhythmHint => {
+  const rows = stems.map((s) => s.from).sort((a, b) => a - b);
+  const start = rows[Math.floor(rows.length / 2)];
+  // A held note has a stem like the others, but no number over it.
+  const held: Stem[] = [];
+  const between = (x: number): boolean => stems.every((s) => Math.abs(s.c - x) > GAP * 0.6 && Math.abs(s.x - x) > GAP * 0.5) && numbers.every((n) => Math.abs(n.x + n.w / 2 - x) > GAP * 0.6);
+  const right = Math.max(...stems.map((s) => s.x)) + GAP * 12;
+  for (let x = Math.max(2, Math.min(...stems.map((s) => s.x)) - GAP * 12); x < Math.min(strip.w - 2, right); x++) {
+    if (!between(x)) continue;
+    const r = runIn(strip, x, y0, y1);
+    if (!r || Math.abs(r.from - start) > GAP * 0.25 || r.to - r.from < usual * 0.72 || r.to - r.from > usual * 1.4) continue;
+    const mid = Math.round(r.from + (r.to - r.from) * 0.35);
+    if (strip.data[mid * strip.w + Math.max(0, x - 5)] >= DARK || strip.data[mid * strip.w + Math.min(strip.w - 1, x + 5)] >= DARK) continue;
+    if (held.length && x - held[held.length - 1].x < GAP * 0.4) continue;
+    held.push({ x, ...r });
+  }
+  return [...stems, ...held.map((s) => ({ ...s, c: null }))].map((s): RhythmHint => {
     const short = s.to - s.from < usual * 0.72;
     const tip = s.to;
     const count = beams(strip, s.x, tip - Math.round(GAP * 1.35), tip + 3, 3, false);
-    const dot = dotBeside(strip, s.x, s.from - 2, s.to + Math.round(GAP * 0.45));
-    return { x: leftOf(numbers, s.c), options: weigh(count, dot, short && count === 0 ? 'half' : null) };
+    const dot = dotBeside(strip, s.x, s.from - 2, s.to + Math.round(GAP * 0.45), ink);
+    const options = weigh(count, dot, short && count === 0 ? 'half' : null);
+    return s.c === null ? { x: s.x, options, held: true } : { x: leftOf(numbers, s.c), options };
   });
 }
 
@@ -207,21 +248,25 @@ function beams(strip: Strip, x: number, y0: number, y1: number, thin: number, cr
   return Math.min(3, most);
 }
 
-function dotBeside(strip: Strip, x: number, y0: number, y1: number): boolean {
+/** `ink`: how dark things are printed here. Some sheets have grey stems, and dots just as grey. */
+function dotBeside(strip: Strip, x: number, y0: number, y1: number, ink = 255): boolean {
   const { w, h, data } = strip;
+  const f = Math.min(1, ink / 235);
   for (let y = Math.max(6, Math.round(y0)); y < Math.min(h - 6, y1 + 2); y++) for (let dx = 4; dx <= GAP * 1.1; dx++) {
     const px = Math.round(x + dx);
     if (px >= w - 6) break;
-    if (data[y * w + px] < 150) continue;
+    if (data[y * w + px] < 150 * f) continue;
+    // The foot of a single flag isn't a dot: a dot has paper between itself and the stem.
+    if (dx < 8 && data[y * w + Math.max(0, px - 4)] > 110 * f && data[y * w + px - 3] > 110 * f) continue;
     let around = 0;
     let n = 0;
     for (const [a, b] of [[-6, 0], [6, 0], [0, -6], [0, 6], [-4, -4], [4, -4], [-4, 4], [4, 4]]) {
       const v = data[(y + b) * w + px + a] ?? 0;
-      if (v > 80) around++;
+      if (v > 80 * f) around++;
       n++;
     }
     // Dots are round and solid: the pixels right next to the middle are dark too.
-    if ([[-1, 0], [1, 0], [0, -1], [0, 1]].some(([a, b]) => data[(y + b) * w + px + a] < 130)) continue;
+    if ([[-1, 0], [1, 0], [0, -1], [0, 1]].some(([a, b]) => data[(y + b) * w + px + a] < 130 * f)) continue;
     if (n === 8 && around === 0) return true;
   }
   return false;
@@ -273,7 +318,7 @@ export function stemsFrom(page: Ink, notes: Staff, tab: Strip, numbers: readonly
     const up = headFill(strip, best.x - GAP * 0.58, best.to - 2) >= headFill(strip, best.x + GAP * 0.58, best.from + 2);
     const tip = up ? best.from : best.to;
     const least = Math.max(4, lineWidth(strip) + 1);
-    const count = Math.min(3, Math.max(...[-1, 1].map((side) => [4, 5, 6].map((d) => fromTip(strip, best!.x + side * d, tip, up ? 1 : -1, least)).sort((a, b) => a - b)[1])));
+    const count = tipStrokes(strip, best.x, tip, up ? 1 : -1, least);
     const base = up ? best.to : best.from;
     const hollow = count === 0 && hollowHead(strip, best.x, base, up);
     const dot = dotBeside(strip, up ? best.x : best.x + GAP * 1.1, base - 9, base + 7);

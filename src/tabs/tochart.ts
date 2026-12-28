@@ -229,7 +229,7 @@ export function sheetToChart(source: Sheet, options: ChartOptions): TabConversio
         say(n.fret > MAX_FRET ? `Notes above fret ${MAX_FRET} are left out.` : NO_ROOM, i);
         continue;
       }
-      const c: ChartNote = { at: m.at, len: m.len, string: spot.string, fret: n.dead ? 0 : spot.fret };
+      const c: ChartNote = { at: m.at, len: n.len ?? m.len, string: spot.string, fret: n.dead ? 0 : spot.fret };
       if (n.dead) c.dead = true;
       else {
         if (n.palmMute) c.palmMute = true;

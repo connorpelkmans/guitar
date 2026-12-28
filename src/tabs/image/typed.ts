@@ -40,7 +40,7 @@ export interface Grid {
 }
 
 /** Character width and where the grid starts, from the rhythm of the dashes. Null when the lines are solid. */
-export function gridOf(page: Ink, staff: Staff): Grid | null {
+function gridOf(page: Ink, staff: Staff): Grid | null {
   const gap = staff.gap[Math.floor(staff.gap.length / 2)];
   const n = Math.max(0, Math.min(page.w, staff.x1) - staff.x0);
   if (n < gap * 3) return null;
@@ -277,7 +277,7 @@ export function readTyped(source: Ink, staves: Staff[], net: Net): TypedPage | n
 }
 
 /** Share of the way along the lines that is paper, away from anything standing on them. Zero for a printed line. */
-export function dashes(page: Ink, staff: Staff): number {
+function dashes(page: Ink, staff: Staff): number {
   const x0 = Math.max(1, staff.x0);
   const x1 = Math.min(page.w - 1, staff.x1);
   let gaps = 0;
@@ -323,5 +323,8 @@ export function typedOnes(page: Ink, staves: Staff[]): Staff[] {
 /** Dashes in a steady rhythm, or a printed line? */
 export function isTyped(page: Ink, staff: Staff): boolean {
   const grid = gridOf(page, staff);
-  return !!grid && (grid.strength > 0.2 || (Math.max(grid.strength, grid.local * 0.7) > 0.1 && dashes(page, staff) > 0.12));
+  if (!grid) return false;
+  // Printed lines have no gaps. Numbers alone, evenly spaced, can look like typing on a line with few of them.
+  const cut = dashes(page, staff);
+  return grid.strength > (cut > 0.03 ? 0.2 : 0.35) || (Math.max(grid.strength, grid.local * 0.7) > 0.1 && cut > 0.12);
 }

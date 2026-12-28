@@ -56,6 +56,16 @@ describe('pictures of tabs', () => {
     timed.forEach((bar, i) => expect(bar.moments.map((m) => m.at), `bar ${i + 1}`).toEqual([...new Set(own.bars[i].notes.map((n) => n.at))].sort((a, b) => a - b)));
   });
 
+  // Tab websites print thin grey lines, often on a dark page. Bar lines were missed there, and a stem without a number, which
+  // means that the note before it goes on, was not counted: right notes, wrong rhythm.
+  test.each(['g1-neon-sign.site-dark', 'r8-full-speed.site-dark', 'h6-perfect.site-light'])('%s: held notes and pale bar lines', (name) => {
+    const { sheet } = read(name);
+    const own = pieces.find((p) => p.id === name.split('.')[0])!;
+    expect(notesOf(sheet.bars)).toEqual(truth(own.id));
+    const { timed } = sheetToChart(sheet, { id: 'x', path: 'riffs' });
+    timed.forEach((bar, i) => expect(bar.moments.map((m) => m.at), `bar ${i + 1}`).toEqual([...new Set(own.bars[i].notes.map((n) => n.at))].sort((a, b) => a - b)));
+  });
+
   test('stems that cross the lines: half notes have two, dotted ones a dot', () => {
     const own = pieces.find((p) => p.id === 'h5-shape')!;
     const { timed } = sheetToChart(read('h5-shape.lily-tab').sheet, { id: 'x', path: 'riffs' });

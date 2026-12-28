@@ -439,5 +439,10 @@ export function dropLedgers(g: Ink, staff: Staff): Staff {
   while (last - first > 3 && cover[last] < inner * 0.72) last--;
   while (last - first > 3 && cover[first] < inner * 0.72) first++;
   if (first === 0 && last === staff.lines - 1) return staff;
+  // Something above was taken for a line, such as the dashes after "P.M.". Then the real last line was left out.
+  if (first > 0 && last === staff.lines - 1 && staff.lines < 8) {
+    const more = lineCover(g, { ...staff, lines: staff.lines + first });
+    while (last + 1 < more.length && more[last + 1] > inner * 0.85) last++;
+  }
   return { ...staff, lines: last - first + 1, top: staff.top.map((t, i) => t + first * staff.gap[i]) };
 }

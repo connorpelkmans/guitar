@@ -5,7 +5,7 @@ import type { Net } from './net';
 import { findGlyphs, joinDigits, type FretNumber } from './numbers';
 import type { Staff } from './staves';
 import { lineWidth, stemsAt, stemsBelow, stemsFrom } from './stems';
-import { GAP, cutStrip, leanIn, nudge, type Strip } from './strip';
+import { GAP, cutStrip, leanIn, lineDark, nudge, type Strip } from './strip';
 import { markTechniques } from './marks';
 import { endingsAbove, type Ending } from './endings';
 
@@ -25,11 +25,16 @@ export function findBarLines(strip: Strip, shift: number): BarLine[] {
   const y1 = y0 + (strip.lines - 1) * GAP;
   const full: { x: number; to: number }[] = [];
   const cover = new Float32Array(w);
+  // Some sheets print their lines in grey, and a thin grey line between two pixels is half as dark again.
+  const grey = Math.min(80, lineDark(strip, shift) * 0.45);
+  const inkAt = (x: number, y: number): number => Math.max(data[y * w + x], x > 0 ? data[y * w + x - 1] : 0, x < w - 1 ? data[y * w + x + 1] : 0);
   for (let x = 0; x < w; x++) {
     let good = 0;
     for (let y = y0 + 1; y < y1; y++) {
-      const v = Math.max(data[y * w + x], x > 0 ? data[y * w + x - 1] : 0, x < w - 1 ? data[y * w + x + 1] : 0);
-      if (v > 80) good++;
+      const v = inkAt(x, y);
+      if (v > 80 || (v > grey && x > 6 && x < w - 7 && Math.min(data[y * w + x - 6], data[y * w + x + 6]) < v * 0.5)) good++;
+      // Where it crosses a line of the staff there is ink on both sides.
+      else if (v > grey && (y - y0 + 2) % GAP < 5) good++;
     }
     cover[x] = good / (y1 - y0 - 1);
   }
@@ -91,6 +96,27 @@ export function findBarLines(strip: Strip, shift: number): BarLine[] {
     const double = g.n > 1 || g.to - g.x > 5;
     return { x: (g.x + g.to) / 2, start: double && near(g.to, 1), end: double && near(g.x, -1), double };
   });
+}
+
+/** Stems without a number make the note before them longer. At the start of a bar the first number just comes later. */
+function holdOn(hints: RhythmHint[]): RhythmHint[] {
+  const out: RhythmHint[] = [];
+  let before = 0;
+  for (const h of [...hints].sort((a, b) => a.x - b.x)) {
+    if (!h.held) {
+      out.push(out.length === 0 && before > 0 ? { ...h, at: before } : h);
+      continue;
+    }
+    const own = h.options ?? [];
+    const last = out[out.length - 1];
+    if (own.length === 0) continue;
+    if (!last) before += own[0][0];
+    else if (last.options) {
+      const sums = last.options.flatMap(([a, x]) => own.map(([b, y]): [number, number] => [a + b, x + y])).sort((a, b) => a[1] - b[1]);
+      last.options = sums.filter(([len], i) => sums.findIndex(([l]) => l === len) === i).slice(0, 5);
+    }
+  }
+  return out;
 }
 
 const DOUBT = {
@@ -156,7 +182,7 @@ export function readPrinted(page: Ink, staff: Staff, notes: Staff | null, net: N
     if (inside.length > 0 || (x1 - x0 > GAP * 2.5 && line && ruled(strip, shift, x0, x1))) {
       const a = strip.toPage(x0, strip.top - GAP);
       const b = strip.toPage(x1, strip.top + (strip.lines - 1) * GAP + GAP);
-      const bar: SheetBar = { x0, x1, notes: inside, chords: [], rhythm: rhythm.filter((r) => r.x >= x0 - 2 && r.x < x1), box: { page: pageNumber, x: a.x, y: Math.min(a.y, b.y - 1), w: b.x - a.x, h: Math.abs(b.y - a.y) } };
+      const bar: SheetBar = { x0, x1, notes: inside, chords: [], rhythm: holdOn(rhythm.filter((r) => r.x >= x0 - 2 && r.x < x1)), box: { page: pageNumber, x: a.x, y: Math.min(a.y, b.y - 1), w: b.x - a.x, h: Math.abs(b.y - a.y) } };
       if (changed && holds(changed, inside)) bar.meter = changed;
       changed = undefined;
       if (bars.length === 0) bar.head = true;
@@ -260,7 +286,10 @@ function readHead(strip: Strip, shift: number, startLine: number, net: Net, numb
   let clefEnd = -1;
   let clefRun = 0;
   let paper = 0;
-  for (let x = Math.round(startLine + 4); x < startLine + GAP * 4.5 && x < w; x++) {
+  // Without a clef a chord may be the first thing on the line. Clear numbers right above each other are music.
+  const clear = numbers.filter((n) => n.sure > 0.9);
+  const chord = Math.min(Infinity, ...clear.filter((n) => clear.filter((m) => Math.abs(m.x + m.w / 2 - n.x - n.w / 2) < GAP * 0.3).length >= 2).map((n) => n.x));
+  for (let x = Math.round(startLine + 4); x < Math.min(startLine + GAP * 4.5, chord - 2) && x < w; x++) {
     const n = tall(x);
     if (n >= 3) {
       if (clefEnd < 0 && x > startLine + GAP * 2.2) break;

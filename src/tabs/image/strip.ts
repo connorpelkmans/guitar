@@ -50,6 +50,16 @@ export function cutStrip(page: Ink, staff: Staff, above: number, below: number, 
   return { w, h, data, top, lines: staff.lines, toPage, scale, lean, fromPageX: (x) => (x + 0.5 - left) / scale - 0.5 };
 }
 
+/** How dark the lines of the staff are, going by the darkest pixel across each. */
+export function lineDark(strip: Strip, shift = 0): number {
+  const all: number[] = [];
+  for (let k = 0; k < strip.lines; k++) for (let x = 4; x < strip.w - 4; x += 9) {
+    const y = strip.top + shift + k * GAP;
+    all.push(Math.max(strip.data[(y - 1) * strip.w + x], strip.data[y * strip.w + x], strip.data[(y + 1) * strip.w + x]));
+  }
+  return all.sort((a, b) => a - b)[all.length >> 1] ?? 255;
+}
+
 /** Which way do bar lines and stems lean here? Photos taken at an angle tilt them, also after the lines are level. */
 export function leanIn(page: Ink, staff: Staff): number {
   const strip = cutStrip(page, staff, 0.5, 0.5);
@@ -57,6 +67,8 @@ export function leanIn(page: Ink, staff: Staff): number {
   const middle = top + ((strip.lines - 1) * GAP) / 2;
   const rows: number[] = [];
   for (let k = 0; k < strip.lines - 1; k++) for (const d of [4, 6, 8, 10, 12]) rows.push(top + k * GAP + d);
+  // Bar lines are often as pale as the lines of the staff, and lie between two pixels.
+  const full = Math.max(40, Math.min(120, lineDark(strip)));
   let level = 0;
   let best = { lean: 0, score: 0 };
   for (let s = 0; s <= 24; s++) {
@@ -66,8 +78,11 @@ export function leanIn(page: Ink, staff: Staff): number {
     let score = 0;
     for (let x = 8; x < w - 8; x++) {
       let n = 0;
-      for (let r = 0; r < rows.length; r++) if (data[rows[r] * w + x + shifts[r]] > 100) n++;
-      score += (n / rows.length) ** 6;
+      for (let r = 0; r < rows.length; r++) {
+        const at = rows[r] * w + x + shifts[r];
+        n += Math.min(full, data[at] + data[at + 1]);
+      }
+      score += (n / rows.length / full) ** 6;
     }
     if (s === 0) level = score;
     if (score > best.score) best = { lean, score };
