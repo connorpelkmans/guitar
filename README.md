@@ -143,6 +143,8 @@ has to get the right advice.
 - One-fret slides sound like hammer-ons and are marked "uncertain" on purpose.
 - Tabs from pictures can have mistakes, most of all in rhythm: many sheets don't show any. Handwriting, natural harmonics,
   D.S./Coda jumps and tempo changes are not, or only partly, supported. The app lists what it left out.
+- Ordinary notes: pitches are read well, but check the rhythm of pages with three voices. Grace notes are left out. How well each kind
+  of sheet is read is in [docs/TAB_READING.md](docs/TAB_READING.md).
 - Lining up a recording was tested on generated recordings only. Songs with free time, long quiet parts or another arrangement
   than the tab will need your ear.
 - The stage needs a graphics card. Without one, or when it is too slow, it hides itself; the tab stays.

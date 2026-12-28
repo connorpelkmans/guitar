@@ -61,6 +61,8 @@ Newest at the bottom of each section. Each entry: what was chosen, and why.
 - **Own reader for pictures**: lines and bars by geometry, numbers by two small networks (printed and typed) trained on drawings of tabs in free fonts (`tools/glyphs`). General text recognition handles stacked fret numbers badly, and nothing leaves the computer this way.
 - **Ordinary notes**: a third network finds the symbols, geometry does the rest (stems, beams, flags, ties, bar lines, which staves belong
   together). Bars are then filled voice by voice so that all lengths add up, with the least change to what was printed.
+- **One note head can belong to two voices.** Each stem gets its own length: the beam counts for one, a dot or a hollow head for the other.
+- **A small 3 can be a triplet or a finger.** Both are tried, and the one that fills the bar wins.
 - **A score with several instruments asks which part to play.** Names are shown as cut out of the page rather than guessed.
 - **Notes don't say where to play them**, so the frets are chosen for easy reach. A plain treble clef is read as guitar music, an octave
   lower than printed; parts outside the guitar's range move by octaves, and the app says so.
