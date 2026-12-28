@@ -44,6 +44,8 @@ function widthAt({ w, h, data }: Flat, x: number, y: number): number {
 
 /** How far above and below the staff notes are looked for, in half line distances. */
 const REACH = 14;
+/** The same for rests. */
+const OUTSIDE = 8;
 /** In pixels of the half-size picture. The network wants places four pixels apart. */
 const STEP = 4;
 
@@ -142,7 +144,12 @@ export function findSymbols(strip: Flat, shift: number, net: Net): Sym[] {
   };
   for (let x = STEP; x < W; x += STEP) for (let row = -above; row <= 8 + below; row++) {
     if (ink(2 * x, row) < 9) continue;
-    if ((row < -1 || row > 9) && !ledgers(2 * x, row)) continue;
+    if ((row < -1 || row > 9) && !ledgers(2 * x, row)) {
+      // Rests of a second voice can also be outside, and have no such lines.
+      const s = row >= -OUTSIDE && row <= 8 + OUTSIDE ? look(x, row) : null;
+      if (s && s.p > 0.9 && (s.kind === 'r4' || s.kind === 'r8' || s.kind === 'r16')) hits.push(s);
+      continue;
+    }
     scan(x, row);
   }
   let found = settle(hits, look, closer);

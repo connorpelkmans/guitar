@@ -38,10 +38,14 @@ export interface Event {
   whole?: boolean;
   /** Part of a triplet, going by the 3 that is printed with it. */
   third?: boolean;
+  /** `options` before that, if the 3 can be the number of a finger. A 6 can't. */
+  plain?: Event['options'];
   dots: number;
 }
 
 export const timed = (e: Event): Timed => ({ x: e.x, options: e.options, whole: e.whole, rest: e.heads.length === 0, beam: e.beam, up: e.stem?.up, third: e.third });
+/** As if a 3 above it were the number of a finger. */
+export const timedPlain = (e: Event): Timed => timed({ ...e, third: !!e.third && !e.plain, options: e.plain ?? e.options });
 
 export interface Span {
   x0: number;
@@ -246,14 +250,17 @@ function eventsIn(s: StaffNotes, lines: readonly BarLine[], pageNumber: number):
   const y0 = strip.top + shift;
   const yOf = (row: number): number => y0 + (row * GAP) / 2;
   const some = symbols.filter((q) => isHead(q.kind) && q.kind !== 'g' && q.x > s.from);
+  const small = symbols.filter((q) => q.kind === 'g');
   const nearLine = (x: number): boolean => lines.some((l) => Math.abs(l.x - x) < 2.5);
 
   // In small print a stem can be much paler than the lines, when it falls between two pixels.
   const faint = Math.max(40, Math.min(95, lineDark(strip, shift) * 0.42));
   // Flags in small print can look like the hollow head of a half note. But they are at the end of the stem of a solid one.
+  // So can the gap between two beams, on either side of the stem.
   const heads = some.filter((q) => q.kind !== 'h' || !some.some((o) => {
-    if (o.kind !== 'b' || Math.abs(o.x - q.x) > GAP * 0.7 || Math.abs(o.row - q.row) < 3) return false;
+    if (o.kind !== 'b' || Math.abs(o.row - q.row) < 3) return false;
     const down = q.row > o.row;
+    if (Math.abs(o.x - q.x) > GAP * 0.7 && Math.abs((o.x - q.x) * (down ? 1 : -1) - 19) > 5) return false;
     for (let d = 6; d <= 13; d++) {
       const r = runIn(strip, Math.round(o.x + (down ? -d : d)), 0, h - 1, (from, to) => from > yOf(o.row) + 6 || to < yOf(o.row) - 6, faint);
       const beyond = r ? (down ? r.to - yOf(q.row) : yOf(q.row) - r.from) : -GAP;
@@ -302,6 +309,8 @@ function eventsIn(s: StaffNotes, lines: readonly BarLine[], pageNumber: number):
     const up = stemOf(head, true);
     const down = stemOf(head, false);
     if (!up && !down) {
+      // The stroke through the flag of a grace note is no muted note.
+      if (head.kind === 'x' && small.some((q) => head.x > q.x && head.x < q.x + GAP * 1.6 && q.row - head.row > 1 && q.row - head.row < 8)) continue;
       bare.push(head);
       continue;
     }
@@ -313,9 +322,10 @@ function eventsIn(s: StaffNotes, lines: readonly BarLine[], pageNumber: number):
       const own = (st: { x: number }): number => Math.abs(Math.abs(st.x - head.x) - 9.5);
       // Another head further along a stem is reason enough for that stem to be there.
       const others = (st: { from: number; to: number }, dir: 1 | -1): number => (heads.some((q) => q !== head && Math.abs(q.x - head.x) < GAP * 0.4 && (yOf(q.row) - y) * dir > 4 && yOf(q.row) > st.from - 4 && yOf(q.row) < st.to + 4) ? 4 : 0);
-      const upCost = own(up) + (upTall < GAP * 2.4 ? 2 : 0) + others(up, -1);
-      const downCost = own(down) + (downTall < GAP * 2.4 ? 2 : 0) + others(down, 1);
-      if (upTall > GAP * 2.4 && downTall > GAP * 2.4 && own(up) < 2 && own(down) < 2 && upCost < 4 && downCost < 4) {
+      // Outside the staff some printers make them quite short.
+      const upCost = own(up) + (upTall < GAP * 2.2 ? 2 : 0) + others(up, -1);
+      const downCost = own(down) + (downTall < GAP * 2.2 ? 2 : 0) + others(down, 1);
+      if (upTall > GAP * 2.2 && downTall > GAP * 2.2 && own(up) < 2 && own(down) < 2 && upCost < 4 && downCost < 4) {
         join(head, up, true);
         join(head, down, false);
       } else if (upCost <= downCost) join(head, up, true);
@@ -364,9 +374,13 @@ function eventsIn(s: StaffNotes, lines: readonly BarLine[], pageNumber: number):
   const dots = symbols.filter((q) => q.kind === '.');
   const least = Math.max(4, lineWidth(strip) + 1);
   const out: Event[] = [];
+  /** Stems up and down on one head: it belongs to two voices, and is a short note in one and a long one in the other. */
+  const twin = (g: Group): Group | undefined => groups.find((o) => o !== g && o.stem && g.stem && o.heads.some((q) => g.heads.includes(q)));
+  const made = new Map<Group, Event>();
   for (const g of groups) {
     const kinds = g.heads.map((q) => q.kind);
-    const hollow = kinds.filter((k) => k === 'h').length > kinds.length / 2;
+    const open = kinds.filter((k) => k === 'h').length > kinds.length / 2;
+    let hollow = open && !twin(g);
     const right = Math.max(...g.heads.map((q) => q.x));
     const dot = (reach: number, from: number): Sym | undefined => dots.find((d) => d.x > from && d.x < from + reach && g.heads.some((q) => d.row === q.row || d.row === q.row - 1 || (d.row === q.row + 1 && q.row % 2 === 0)));
     const one = dot(GAP * 2.1, right + GAP * 0.55);
@@ -378,9 +392,11 @@ function eventsIn(s: StaffNotes, lines: readonly BarLine[], pageNumber: number):
       const tip = g.stem.up ? g.stem.from : g.stem.to;
       const dir = g.stem.up ? 1 : -1;
       const beams = hollow ? { n: 0, off: 0 } : beamsAt(strip, g.stem.x, tip, dir, y0, least - 1);
-      strokes = hollow ? 0 : beams.off < 0.2 && beams.n > 0 ? beams.n : (flags = flagsAt(strip, g.stem.x, tip, dir)) || (beams.n > 0 ? tipStrokes(strip, g.stem.x, tip, dir, least) : 0);
+      strokes = hollow ? 0 : beams.off < 0.2 && beams.n > 0 ? beams.n : (flags = flagsAt(strip, g.stem.x, tip, dir, Math.min(...g.heads.map((q) => Math.abs(yOf(q.row) - tip))) - GAP / 2)) || (beams.n > 0 ? tipStrokes(strip, g.stem.x, tip, dir, least) : 0);
       if (!hollow && strokes === 0 && beamOnLine(strip, g.stem.x, tip, y0, least - 1)) strokes = 1;
     }
+    // The stem of a half note has no beam. One with a beam belongs to the other voice.
+    if (open && strokes === 0) hollow = true;
     const plain = kinds[0] === 'w' ? 4 : hollow ? 2 : g.stem ? 1 / 2 ** strokes : 1;
     const heads = g.heads.sort((a, b) => a.row - b.row).filter((q, i, all) => i === 0 || q.row !== all[i - 1].row).map((q): Head => ({ row: q.row, lines: shortLines(strip, y0, q.x, q.row), x: q.x, p: q.p, box: boxOf(q) }));
     const x = g.stem ? g.stem.x + (g.stem.up ? -1 : 1) * GAP * 0.6 : heads[0].x;
@@ -392,7 +408,18 @@ function eventsIn(s: StaffNotes, lines: readonly BarLine[], pageNumber: number):
       return most < 175;
     });
     if (grey && count === 0) for (const o of options) if (o[0] === plain * 1.5) o[1] = Math.min(o[1], 0.45);
-    out.push({ x, heads, options, stem: g.stem ? { ...g.stem, strokes, flags } : undefined, dots: count });
+    const event: Event = { x, heads, options, stem: g.stem ? { ...g.stem, strokes, flags } : undefined, dots: count };
+    made.set(g, event);
+    out.push(event);
+  }
+  // A dot behind such a head is most likely meant for the longer note.
+  for (const [g, e] of made) {
+    const o = made.get(twin(g)!);
+    if (!o || !e.dots || !o.dots || e.stem!.strokes <= o.stem!.strokes) continue;
+    const own = e.options[0][0] / 1.5;
+    e.dots = 0;
+    e.options = [[own, 0], [own * 1.5, 0.15], ...e.options.filter(([l]) => l !== own && l !== own * 1.5)];
+    o.options = o.options.map(([l, c], k) => [l, k === 1 ? Math.min(c, 0.15) : c]);
   }
   for (const r of symbols.filter((q) => isRest(q.kind) && q.x > s.from)) {
     // A rest for the whole bar says nothing when there are notes in it.
@@ -408,8 +435,8 @@ function eventsIn(s: StaffNotes, lines: readonly BarLine[], pageNumber: number):
   }
   out.sort((a, b) => a.x - b.x);
 
-  // Signs belong to the next head on their row.
-  for (const sign of symbols.filter((q) => isSign(q.kind) && q.x > s.from)) {
+  // Signs belong to the next head on their row. The number of a finger can look a little like a flat.
+  for (const sign of symbols.filter((q) => isSign(q.kind) && q.p > 0.65 && q.x > s.from)) {
     let best: Head | null = null;
     for (const e of out) for (const head of e.heads) {
       if (head.row !== sign.row || head.x < sign.x + GAP * 0.6 || head.x > sign.x + GAP * 5.2) continue;
@@ -451,6 +478,15 @@ function eventsIn(s: StaffNotes, lines: readonly BarLine[], pageNumber: number):
       joined.set(e, next);
     }
   });
+  // What looks like a hollow head without a stem in there is the gap between two beams.
+  for (const [a, b] of joined) for (let i = out.length - 1; i >= 0; i--) {
+    const e = out[i];
+    if (e.stem || e.heads.length !== 1 || e.whole || e.options[0][0] !== 2 || e.heads[0].x < a.stem!.x || e.heads[0].x > b.stem!.x) continue;
+    const tip = (q: Event): number => (q.stem!.up ? q.stem!.from : q.stem!.to);
+    const y = tip(a) + ((tip(b) - tip(a)) * (e.heads[0].x - a.stem!.x)) / Math.max(1, b.stem!.x - a.stem!.x);
+    const inside = (yOf(e.heads[0].row) - y) * (a.stem!.up ? 1 : -1);
+    if (inside > -GAP * 0.6 && inside < GAP * (0.4 + 0.75 * Math.max(a.stem!.strokes, b.stem!.strokes))) out.splice(i, 1);
+  }
   // Two notes under one beam are equally long, unless one has a dot. A line of the staff can look like a second beam.
   for (const [a, b] of joined) {
     if (joined.has(b) || [...joined.values()].includes(a)) continue;
@@ -605,6 +641,8 @@ function markTies(events: readonly Event[], strip: Strip, y0: number, from: numb
     const scores = new Map<Head, number>();
     const ink = [e, ...next];
     const hidden = (x: number): Reach[] => covers(ink, x);
+    /** Two notes with stems the same way at once: there are three voices. */
+    const third = chords.some((o) => o !== e && Math.abs(o.x - e.x) < GAP * 0.6 && !!o.stem && o.stem.up === e.stem?.up);
     for (const head of e.heads) {
       /** The same note in the other voice. A longer bow can go on to the next one of its own voice. */
       let other: Head | null = null;
@@ -633,7 +671,7 @@ function markTies(events: readonly Event[], strip: Strip, y0: number, from: numb
           }
         }
         // Only the very next chord, unless that is another voice.
-        if (same) break;
+        if (same && !third) break;
       }
       if (other) other.tied = true;
     }

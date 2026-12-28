@@ -5,7 +5,7 @@ import { USUAL, type Box, type Sheet, type SheetBar, type SheetNote } from '../s
 import { fitBar, type Fit } from '../voices';
 import type { Ink } from './bitmap';
 import { sample } from './bitmap';
-import { readSpans, readStaves, timed, type Clef, type Event, type StaffNotes } from './notation';
+import { readSpans, readStaves, timed, timedPlain, type Clef, type Event, type StaffNotes } from './notation';
 import type { BarLine } from './barlines';
 import { lineAt, toItsEnds, type Staff } from './staves';
 import { GAP } from './strip';
@@ -31,7 +31,8 @@ export interface PartStaff {
 }
 export interface SystemNotes {
   staves: PartStaff[];
-  bars: { meter?: [number, number]; repeatStart?: boolean; repeatEnd?: boolean }[];
+  /** `double`: a double line or a repeat sign comes after it. */
+  bars: { meter?: [number, number]; repeatStart?: boolean; repeatEnd?: boolean; double?: boolean }[];
 }
 /** Everything read from one page, before the parts are put together over all pages. */
 export interface PageNotes {
@@ -133,6 +134,7 @@ export function* readNotes(page: Ink, staves: readonly Staff[], pageNumber: numb
         ...(meter && wanted ? { meter: meter.split('/').map(Number) as [number, number] } : {}),
         ...(spansOf.some((s) => s[b]?.repeatStart) ? { repeatStart: true } : {}),
         ...(spansOf.some((s) => s[b]?.line?.end) ? { repeatEnd: true } : {}),
+        ...(spansOf.some((s) => s[b]?.line && (s[b].line!.double || s[b].line!.end || s[b].line!.start)) ? { double: true } : {}),
       };
     });
     systems.push({ staves: parts, bars });
@@ -383,10 +385,10 @@ function metersOf(systems: readonly SystemNotes[]): { of: [number, number][][]; 
   const printed = systems.map((s) => s.bars.map((b) => (now = b.meter ?? now)));
   // What the bars add up to when nobody says.
   const sums: string[] = [];
-  const all = systems.map((s) => s.bars.map((_, b) => {
+  const all = systems.map((s, k) => s.bars.map((_, b) => {
     const ends = s.staves.flatMap((p) => {
       const e = p.bars[b]?.events ?? [];
-      return e.length === 0 || e.some((q) => q.whole) ? [] : [fitBar(e.map(timed), null, GAP * 1.1).end];
+      return e.length === 0 || e.some((q) => q.whole) ? [] : [fitFree(e, printed[k][b]).end];
     });
     const end = Number(most(ends.map(String)) ?? 0);
     if (end > 0) sums.push(String(end));
@@ -402,6 +404,29 @@ function metersOf(systems: readonly SystemNotes[]): { of: [number, number][][]; 
     const e = Math.round(first * 2);
     if (Math.abs(first * 2 - e) < 0.01 && e > 0) of[0][0] = e % 2 ? [e, 8] : [e / 2, 4];
   }
+  // Where a part ends or is repeated, its last bar and the first one of the next part can be short: together they are one.
+  const flat = systems.flatMap((s, k) => s.bars.map((info, b) => ({ s, k, b, info })));
+  const short = new Map<number, number>();
+  flat.forEach(({ s, k, b, info }, i) => {
+    if (i === 0) {
+      if (pickup) short.set(0, first);
+      return;
+    }
+    if (info.meter || !(info.double || info.repeatStart || flat[i - 1].info.double || i === flat.length - 1)) return;
+    const fits = s.staves.flatMap((p) => {
+      const e = p.bars[b]?.events ?? [];
+      return e.length === 0 ? [] : [e.some((q) => q.whole) ? null : fitFree(e, of[k][b])];
+    });
+    const end = fits[0]?.end ?? 0;
+    if (end <= 0 || end > beatsOf(of[k][b]) - 0.2 || !fits.every((f) => f && f.cost < 0.25 && Math.abs(f.end - end) < 0.01)) return;
+    if (Math.abs(end * 4 - Math.round(end * 4)) < 0.01) short.set(i, end);
+  });
+  for (const [i, end] of short) {
+    const { k, b } = flat[i];
+    if (i === 0 || ![...short].some(([o, part]) => o !== i && Math.abs(end + part - beatsOf(of[k][b])) < 0.01)) continue;
+    const n = Math.round(end * 4);
+    of[k][b] = n % 4 === 0 ? [n / 4, 4] : n % 2 === 0 ? [n / 2, 8] : [n, 16];
+  }
   return { of, pickup: !!pickup };
 }
 
@@ -411,7 +436,7 @@ function inTwo(systems: readonly SystemNotes[]): boolean {
   let three = 0;
   for (const s of systems) for (const staff of s.staves) for (const bar of staff.bars) {
     if (bar.events.length < 2 || bar.events.some((e) => e.whole)) continue;
-    const fit = fitBar(bar.events.map(timed), 3, GAP * 1.1);
+    const fit = fitNotes(bar.events, 3);
     if (fit.cost > 0.75) continue;
     let from = -1;
     bar.events.forEach((e, i) => {
@@ -425,6 +450,23 @@ function inTwo(systems: readonly SystemNotes[]): boolean {
     });
   }
   return six > three * 1.5 && six >= 2;
+}
+
+/** When each note of a bar starts. A small 3 can also be a finger: if the bar only adds up without triplets, it is. */
+function fitNotes(events: readonly Event[], beats: number): Fit {
+  const fit = fitBar(events.map(timed), beats, GAP * 1.1);
+  if (fit.cost < 0.3 || !events.some((e) => e.third)) return fit;
+  const other = fitBar(events.map(timedPlain), beats, GAP * 1.1);
+  return other.cost < fit.cost - 0.1 ? other : fit;
+}
+
+/** The same for a bar that may be shorter than `meter`. */
+function fitFree(events: readonly Event[], meter?: [number, number] | null): Fit {
+  const fit = fitBar(events.map(timed), null, GAP * 1.1);
+  if (!events.some((e) => e.third && e.plain)) return fit;
+  const other = fitBar(events.map(timedPlain), null, GAP * 1.1);
+  const full = [fit, other].find((f) => meter && f.cost < 0.3 && Math.abs(f.end - beatsOf(meter)) < 0.01);
+  return full ?? (other.cost <= fit.cost + 0.1 ? other : fit);
 }
 
 interface Played { at: number; len: number; midi: number; box: Box; doubt?: string; bar: number; goes?: number }
@@ -455,7 +497,7 @@ function partOf(systems: readonly SystemNotes[], staves: readonly (PartStaff | n
       if (info.repeatEnd) bar.repeatEnd = 2;
       const index = bars.push(bar) - 1;
       const events = from?.events ?? [];
-      const fit: Fit = fitBar(events.map(timed), beatsOf(meter), GAP * 1.1);
+      const fit = fitNotes(events, beatsOf(meter));
       const unsure = fit.cost > 0.75;
       const signs = new Map<number, number>();
       const now: Played[] = [];

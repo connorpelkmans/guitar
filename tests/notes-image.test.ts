@@ -30,6 +30,22 @@ describe('pictures of ordinary notes', () => {
     expect(heard(parts[0])).toEqual(printed(name)[0].truth.map(line));
   });
 
+  // From fixtures/notes/two-voices.ly.
+  test('heads that belong to two voices, a sextuplet, and a 3 that is a finger', () => {
+    const [part] = partsOf([read(load('two-voices')).notes!]);
+    const run = (from: number, step: number, notes: number[]): { at: number; midi: number }[] => notes.map((midi, i) => ({ at: from + i * step, midi }));
+    expect(heard(part)).toEqual([
+      run(0, 0.5, [57, 60]),
+      [...run(0, 0.25, [53, 57, 60, 65, 60, 57, 53, 57, 60, 65, 60, 57]), ...run(1, 1, [53, 53])],
+      run(0, 0.5, [50, 57, 65, 57, 62, 57]),
+      [...run(0.5, 0.5, [57, 64, 57, 61, 57]), ...run(0, 1, [45]), ...run(1.5, 0.5, [45, 45])],
+      [...run(0, 1 / 6, [65, 64, 62, 60, 58, 57]), { at: 1, midi: 55 }, { at: 1.75, midi: 57 }, ...run(2, 0.5, [58, 57]), { at: 0, midi: 46 }, ...run(1, 1, [48, 48])],
+      [{ at: 0, midi: 53 }, { at: 0, midi: 41 }],
+    ].map(line));
+    expect(part.sheet.meter).toEqual([3, 4]);
+    expect(part.sheet.bars.map((b) => b.meter)).toEqual([[1, 4], undefined, undefined, undefined, undefined, [2, 4]]);
+  });
+
   test('the frets that are chosen sound like the notes on the page', () => {
     const { sheet } = read(load('p6-travis.solo-muse'));
     const { chart } = sheetToChart(sheet, { id: 'x', path: 'fingerstyle' });

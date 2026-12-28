@@ -199,8 +199,9 @@ export function beamBetween(strip: Strip, a: Upright, b: Upright, thick: number)
 /**
  * The number of flags on the tip of a stem. Every flag starts thick at the stem and then swings away from it to the right,
  * the next one a line distance further on. What crosses the stem, such as a staff line, is on the left as well.
+ * `room`: how far it is to the first head, which is no flag.
  */
-export function flagsAt(strip: Strip, x: number, tip: number, dir: 1 | -1): number {
+export function flagsAt(strip: Strip, x: number, tip: number, dir: 1 | -1, room = Infinity): number {
   const { w, h, data } = strip;
   const at = (k: number, c: number): number => data[clamp(Math.round(tip + dir * k), h) * w + clamp(c, w)];
   let stem = 0;
@@ -224,7 +225,7 @@ export function flagsAt(strip: Strip, x: number, tip: number, dir: 1 | -1): numb
   }
   if (first < Math.max(40, (most / 39) * 0.4)) return 0;
   let n = 1;
-  while (n < 3 && swing(off + 6 + n * GAP, off + 11 + n * GAP) > first * 0.45) n++;
+  while (n < 3 && off + 9 + n * GAP < room && swing(off + 6 + n * GAP, off + 11 + n * GAP) > first * 0.45) n++;
   return n;
 }
 

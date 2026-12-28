@@ -1,11 +1,11 @@
-/** The little "3" over or under the notes of a triplet. */
+/** The little "3" over or under the notes of a triplet, or the 6 of two triplets under one beam. */
 import { blobsIn, digitIs } from './digits';
 import type { Net } from './net';
 import type { Event } from './notation';
 import { lineWidth } from './stems';
 import { GAP, lineDark, type Strip } from './strip';
 
-export interface Three { x: number; y: number; p: number }
+export interface Three { x: number; y: number; p: number; six?: boolean }
 
 /** `y0`: row of the top line in the strip. */
 export function findThrees(strip: Strip, y0: number, from: number, events: readonly Event[], net: Net): Three[] {
@@ -24,7 +24,8 @@ export function findThrees(strip: Strip, y0: number, from: number, events: reado
     // Not a head or an accidental: those stand where notes are. A 3 can look like a hollow head, but has no stem.
     if (events.some((e) => !bare(e) && e.heads.some((q) => isAt(q, x, y, y0)))) continue;
     const p = digitIs(clean, x, y, high, net, '3');
-    if (p > 0.5) out.push({ x, y, p });
+    const six = digitIs(clean, x, y, high, net, '6');
+    if (Math.max(p, six) > 0.5) out.push({ x, y, p: Math.max(p, six), ...(six > p ? { six: true } : {}) });
   }
   return out;
 }
@@ -71,14 +72,14 @@ export function markThirds(events: readonly Event[], threes: readonly Three[], y
   const close = (i: number, of: readonly number[], lens: readonly number[], sum: number, odd: number): void => {
     const own = of.map((q) => events[q]);
     const e = own[own.length - 1];
-    const part = sum / 3;
-    if (lens.some((v) => v > part * 2 + 1e-6) || !lens.some((v) => v <= part + 1e-6)) return;
+    const fits = (n: number): boolean => !lens.some((v) => v > (sum / n) * 2 + 1e-6) && lens.some((v) => v <= sum / n + 1e-6);
     const ys = own.flatMap((q) => [...(q.stem ? [q.stem.from, q.stem.to] : []), ...q.heads.map((d) => y0 + (d.row * GAP) / 2)]);
     if (ys.length === 0) return;
     const wide = e.x - own[0].x;
     // Half a beam's group is not a triplet.
     const cut = own[own.length - 1].beam || events.some((q, n) => n < i && q.beam && !!q.stem && q.stem.up === own[0].stem?.up && !events.slice(n + 1, i).some((o) => o.stem?.up === q.stem!.up));
     threes.forEach((t, three) => {
+      if (!fits(t.six ? 6 : 3) || (t.six && (of.length < 4 || own.some((q) => q.stem && !q.stem.strokes)))) return;
       const outside = t.y < Math.min(...ys) ? Math.min(...ys) - t.y : t.y - Math.max(...ys);
       // Beams that go up or down leave room for the 3 beside the outermost stem.
       if (outside < -GAP * 2.5 || outside > GAP * 3.5) return;
@@ -111,8 +112,21 @@ export function markThirds(events: readonly Event[], threes: readonly Three[], y
     choose(k + 1, cost + 3, own);
   };
   choose(0, 0, []);
-  for (const g of best.taken) g.of.forEach((q, n) => {
-    events[q].third = true;
-    events[q].options = events[q].options.map(([len, cost]) => [len, len === g.lens[n] ? 0 : Math.max(cost, 0.4)]);
-  });
+  const mark = (e: Event, len: number, six?: boolean): void => {
+    e.third = true;
+    if (!six) e.plain ??= e.options;
+    e.options = e.options.map(([l, cost]) => [l, l === len ? 0 : Math.max(cost, 0.4)]);
+  };
+  for (const g of best.taken) {
+    const { six } = threes[g.three];
+    g.of.forEach((q, n) => mark(events[q], g.lens[n], six));
+    // The other voice can go along with it for three notes or more. It has no 3 of its own then.
+    const along = g.of.map((q, n) => events.find((o, i) => !g.of.includes(i) && !o.third && Math.abs(o.x - events[q].x) < GAP * 0.6 && o.options[0][0] === g.lens[n]));
+    for (let from = 0; from < along.length; from++) {
+      let to = from;
+      while (to < along.length && along[to]) to++;
+      if (to > from && (to - from) % 3 === 0) for (let n = from; n < to; n++) mark(along[n]!, g.lens[n], six);
+      from = to;
+    }
+  }
 }
