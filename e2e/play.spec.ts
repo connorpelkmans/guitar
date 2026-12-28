@@ -7,7 +7,7 @@ type Saved = { items: Record<string, { best: number; passedAt?: string; stars?: 
 
 test('a lesson played well passes, is saved, and leads to the next one', async ({ page }) => {
   await openWithSim(page, '/play/f4-little-steps');
-  await expect(say(page)).toHaveText('Your first tune, in time.');
+  await expect(say(page)).toHaveText('Your First Tune, in Time');
   await autoPlay(page);
   await page.keyboard.press('Space');
   await expect(page.getByTestId('score')).toBeVisible({ timeout: 45_000 });
@@ -17,42 +17,42 @@ test('a lesson played well passes, is saved, and leads to the next one', async (
   const saved = await readKv<Saved>(page, 'progress:sim');
   expect(saved.items['f4-little-steps'].passedAt).toBeTruthy();
   await page.keyboard.press('Escape');
-  await expect(page.getByText('1 of 11 passed')).toBeVisible();
+  await expect(page.getByText('1 of 13 Passed')).toBeVisible();
 });
 
 test('a late player hears that, and does not get points they did not earn', async ({ page }) => {
   await openWithSim(page, '/play/r1-one-string');
-  await flaw(page, 'late');
+  await flaw(page, 'Late');
   await autoPlay(page);
   await page.keyboard.press('Space');
-  await expect(say(page)).toHaveText('The notes are right, but you land late.', { timeout: 45_000 });
-  await expect(page.getByTestId('report')).toContainText('late');
+  await expect(say(page)).toHaveText('The Notes Are Right, but You Land Late', { timeout: 45_000 });
+  await expect(page.getByTestId('report')).toContainText('Late');
 });
 
 test('a buried melody is noticed in fingerstyle', async ({ page }) => {
   await openWithSim(page, '/play/p5-pinches');
-  await flaw(page, 'melody too quiet');
+  await flaw(page, 'Melody Too Quiet');
   await autoPlay(page);
   await page.keyboard.press('Space');
-  await expect(say(page)).toContainText(/melody (is getting buried|notes go missing)/, { timeout: 60_000 });
+  await expect(say(page)).toContainText(/Melody (Is Getting Buried|Notes Go Missing)/, { timeout: 60_000 });
   await expect(page.getByTestId('report')).toContainText('Bass');
 });
 
 test('missing techniques cost points, but right notes still count', async ({ page }) => {
   await openWithSim(page, '/play/r7-bends');
-  await flaw(page, 'techniques missing');
+  await flaw(page, 'Techniques Missing');
   await autoPlay(page);
   await page.keyboard.press('Space');
-  await expect(say(page)).toContainText(/bends stop about \d+ cents too low/, { timeout: 60_000 });
+  await expect(say(page)).toContainText(/Bends Stop About \d+ Cents Too Low/, { timeout: 60_000 });
   await expect(page.getByTestId('report')).toContainText('technique has to come through');
 });
 
 test('wait-for-me stays on a note until it is played', async ({ page }) => {
   await openWithSim(page, '/play/f3-first-frets');
   await page.getByRole('button', { name: 'Wait for me' }).click();
-  await expect(say(page)).toHaveText('Play high E string, open.');
+  await expect(say(page)).toHaveText('Play High E String, Open');
   await page.waitForTimeout(1500);
-  await expect(say(page)).toHaveText('Play high E string, open.');
+  await expect(say(page)).toHaveText('Play High E String, Open');
   // A wrong note first.
   await dock(page).getByRole('button', { name: 'Free play' }).click();
   await dock(page).getByRole('button', { name: 'G', exact: true }).first().click();
@@ -60,9 +60,9 @@ test('wait-for-me stays on a note until it is played', async ({ page }) => {
   await page.waitForTimeout(400);
   await page.getByRole('heading', { name: 'First frets' }).click();
   await page.keyboard.press('g');
-  await expect(say(page)).toHaveText('Play high E string, fret 1.');
+  await expect(say(page)).toHaveText('Play High E String, Fret 1');
   await autoPlay(page);
-  await expect(say(page)).toHaveText('Play B string, open.', { timeout: 20_000 });
+  await expect(say(page)).toHaveText('Play B String, Open', { timeout: 20_000 });
 });
 
 test('the Riff Trainer speeds up after three clean passes and remembers it', async ({ page }) => {
@@ -72,7 +72,7 @@ test('the Riff Trainer speeds up after three clean passes and remembers it', asy
   await autoPlay(page);
   await page.keyboard.press('Space');
   await expect(page.getByTestId('speed')).toHaveText('65 %', { timeout: 60_000 });
-  await expect(say(page)).toHaveText('Clean. Up to 65 %.');
+  await expect(say(page)).toHaveText('Clean. Up to 65 %');
   await expect.poll(async () => (await readKv<Saved>(page, 'progress:sim'))?.items?.['g1-neon-sign']?.speed).toBe(65);
 });
 
@@ -82,7 +82,7 @@ test('pause, go on, change view and speed from the keyboard', async ({ page }) =
   await page.keyboard.press('Space');
   await page.waitForTimeout(3500);
   await page.keyboard.press('p');
-  await expect(say(page)).toHaveText('Paused.');
+  await expect(say(page)).toHaveText('Paused');
   await page.keyboard.press('Space');
   await expect(page.getByRole('button', { name: 'Pause' })).toBeVisible();
   await page.keyboard.press('v');
@@ -97,10 +97,10 @@ test('the chord lesson passes with clean strums and sends a stubborn string to t
   await openWithSim(page, '/lesson/f5-em-am');
   await setMute(page, 'D');
   await autoPlay(page);
-  await expect(say(page)).toHaveText("Your D string isn't ringing.", { timeout: 20_000 });
+  await expect(say(page)).toHaveText("Your D String Isn't Ringing", { timeout: 20_000 });
   await expect(page.getByRole('button', { name: /Take Em to the Chord Doctor/ })).toBeVisible({ timeout: 20_000 });
   await setMute(page, 'none');
-  await expect(say(page)).toHaveText('Em and Am: all clean.', { timeout: 60_000 });
+  await expect(say(page)).toHaveText('Em and Am: All Clean', { timeout: 60_000 });
   const saved = await readKv<Saved>(page, 'progress:sim');
   expect(saved.items['f5-em-am'].passedAt).toBeTruthy();
   expect(saved.weakSpots.some((w) => w.chord === 'Em' && w.string === 2)).toBe(true);

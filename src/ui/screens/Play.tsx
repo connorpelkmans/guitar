@@ -11,13 +11,14 @@ import { noteName } from '../../engine/music';
 import { Button, Notice, PauseIcon, PlayIcon, useKeys } from '../bits';
 import { Stage, type View } from '../play/Stage';
 import { go } from '../route';
+import { headline, titleCase } from '../title';
 
 const VIEW_KEY = 'fretcoach-view';
 
 export function Play(props: { id: string; trainer: boolean }): ReactNode {
   const chart = useChart(props.id);
   if (chart === undefined) return <main className="screen" />;
-  if (chart === null) return <main className="screen"><h1>That piece isn’t here any more.</h1><div><Button onClick={() => go('/')}>Home</Button></div></main>;
+  if (chart === null) return <main className="screen"><h1>That Piece Isn’t Here Any More</h1><div><Button onClick={() => go('/')}>Home</Button></div></main>;
   return <PlayChart key={`${chart.id}${props.trainer}`} chart={chart} trainer={props.trainer} />;
 }
 
@@ -103,7 +104,7 @@ function PlayChart(props: { chart: Chart; trainer: boolean }): ReactNode {
       <main className="screen">
         <h1>{chart.title}</h1>
         <Notice kind="warn">I need to hear your guitar first.</Notice>
-        <div><Button kind="main" onClick={() => (app.settings.input ? void actions.startInput() : go('/setup'))}>{app.settings.input ? 'Start listening' : 'Connect guitar'}</Button></div>
+        <div><Button kind="main" onClick={() => (app.settings.input ? void actions.startInput() : go('/setup'))}>{app.settings.input ? 'Start Listening' : 'Connect Guitar'}</Button></div>
       </main>
     );
   }
@@ -119,7 +120,7 @@ function PlayChart(props: { chart: Chart; trainer: boolean }): ReactNode {
         <div className="row tight">
           <Button small kind="quiet" onClick={() => go(`/path/${item.path}`)}>‹ {path.title}</Button>
           <h2 className="title">{chart.title}</h2>
-          {done?.passedAt && <span className="badge good">✓ passed, best {done.best}</span>}
+          {done?.passedAt && <span className="badge good">✓ Passed, Best {done.best}</span>}
           {trainer && <span className="badge warn">Riff Trainer</span>}
         </div>
         <div className="hud" aria-label="Score">
@@ -138,34 +139,34 @@ function PlayChart(props: { chart: Chart; trainer: boolean }): ReactNode {
       <div className="under">
         {showMessage && <Message s={s} item={item} result={result} trouble={trouble} />}
         <div className="row tight controls">
-          <Button kind={s.phase === 'done' && next && result?.passed ? undefined : 'main'} hotkey="Space" onClick={toggle}>{busy ? <PauseIcon /> : <PlayIcon />}{busy ? 'Pause' : s.phase === 'paused' ? 'Go on' : s.phase === 'done' ? 'Play again' : 'Play'}</Button>
-          <Button hotkey="R" onClick={() => start(s.mode === 'wait' ? 'wait' : 'perform')}>From the top</Button>
-          {!trainer && <Button hotkey="W" on={s.mode === 'wait'} onClick={() => (s.mode === 'wait' && busy ? player.stop() : start('wait'))}>Wait for me</Button>}
-          <Button hotkey="H" on={s.mode === 'demo' && busy} onClick={() => (busy && s.mode === 'demo' ? player.stop() : start('demo'))}>Hear it</Button>
-          {s.mode === 'wait' && s.phase === 'play' && <Button hotkey="N" onClick={() => player.skip()}>Skip this note</Button>}
+          <Button kind={s.phase === 'done' && next && result?.passed ? undefined : 'main'} hotkey="Space" onClick={toggle}>{busy ? <PauseIcon /> : <PlayIcon />}{busy ? 'Pause' : s.phase === 'paused' ? 'Go On' : s.phase === 'done' ? 'Play Again' : 'Play'}</Button>
+          <Button hotkey="R" onClick={() => start(s.mode === 'wait' ? 'wait' : 'perform')}>From the Top</Button>
+          {!trainer && <Button hotkey="W" on={s.mode === 'wait'} onClick={() => (s.mode === 'wait' && busy ? player.stop() : start('wait'))}>Wait for Me</Button>}
+          <Button hotkey="H" on={s.mode === 'demo' && busy} onClick={() => (busy && s.mode === 'demo' ? player.stop() : start('demo'))}>Hear It</Button>
+          {s.mode === 'wait' && s.phase === 'play' && <Button hotkey="N" onClick={() => player.skip()}>Skip This Note</Button>}
           {s.phase === 'done' && next && <Button hotkey="N" kind={result?.passed ? 'main' : undefined} onClick={() => go(routeOf(next))}>Next: {next.title}</Button>}
           {!trainer && !busy && item.path === 'riffs' && item.kind !== 'lesson' && <Button onClick={() => go(`/train/${chart.id}`)}>Riff Trainer</Button>}
           {focus && <Speed s={s} setSpeed={setSpeed} />}
-          {trainer && trouble.length > 0 && <Button hotkey="M" onClick={() => player.loopTrouble()}>Loop the {trouble.length === 1 ? 'note' : `${trouble.length} notes`} I miss</Button>}
+          {trainer && trouble.length > 0 && <Button hotkey="M" onClick={() => player.loopTrouble()}>Loop the {trouble.length === 1 ? 'Note' : `${trouble.length} Notes`} I Miss</Button>}
         </div>
         {!focus && !busy && <div className="row controls minor">
           <Speed s={s} setSpeed={setSpeed} />
           <label className="check">Loop
-            <select aria-label="Loop length" value={count} onChange={(e) => section(from, Number(e.target.value))}>
-              {!trainer && <option value={0}>off</option>}
-              {(trainer ? [1, 2, 3, 4] : [1, 2, 3, 4, 8]).filter((n) => n <= chart.bars.length).map((n) => <option key={n} value={n}>{n} {n === 1 ? 'bar' : 'bars'}</option>)}
+            <select aria-label="Loop Length" value={count} onChange={(e) => section(from, Number(e.target.value))}>
+              {!trainer && <option value={0}>Off</option>}
+              {(trainer ? [1, 2, 3, 4] : [1, 2, 3, 4, 8]).filter((n) => n <= chart.bars.length).map((n) => <option key={n} value={n}>{n} {n === 1 ? 'Bar' : 'Bars'}</option>)}
             </select>
           </label>
           {count > 0 && (
-            <label className="check">from bar
-              <select aria-label="Loop from bar" value={from} onChange={(e) => section(Number(e.target.value), count)}>
+            <label className="check">From Bar
+              <select aria-label="Loop From Bar" value={from} onChange={(e) => section(Number(e.target.value), count)}>
                 {chart.bars.map((b, i) => <option key={i} value={i}>{i + 1}{b.section ? `, ${b.section}` : ''}</option>)}
               </select>
             </label>
           )}
-          <Button small hotkey="V" onClick={flip}>{view === 'tab' ? 'Show highway' : 'Show tab'}</Button>
-          <Button small hotkey="B" on={s.band} onClick={() => player.setBand(!s.band)}>{s.band ? 'Band on' : 'Band off'}</Button>
-          {!app.timing && <span className="badge warn">Timing not calibrated</span>}
+          <Button small hotkey="V" onClick={flip}>{view === 'tab' ? 'Show Highway' : 'Show Tab'}</Button>
+          <Button small hotkey="B" on={s.band} onClick={() => player.setBand(!s.band)}>{s.band ? 'Band On' : 'Band Off'}</Button>
+          {!app.timing && <span className="badge warn">Timing Not Calibrated</span>}
         </div>}
       </div>
     </main>
@@ -217,13 +218,13 @@ function Message(props: { s: PlayerState; item: PathItem; result: { passed: bool
   return (
     <div className="verdict">
       <div className="grow">
-        <div className={`say ${good ? 'good' : ''}`} role="status" data-testid="say">{say}</div>
+        <div className={`say ${good ? 'good' : ''}`} role="status" data-testid="say">{headline(say)}</div>
         <div className="also" data-testid="also">{also}</div>
         {s.phase === 'ready' && item.type === 'chart' && <div className="soft small">{ruleText(item.pass)}</div>}
         {s.trainer && (
-          <div className="pips" aria-label={`${s.trainer.clean} of ${IN_A_ROW} clean passes`}>
+          <div className="pips" aria-label={`${s.trainer.clean} of ${IN_A_ROW} Clean Passes`}>
             {Array.from({ length: IN_A_ROW }, (_, i) => <span key={i} className={`pip ${s.trainer!.clean > i ? 'on' : ''}`}>✓</span>)}
-            <span className="soft">clean passes, then +5 %{s.trainer.failed > 0 ? ` · ${s.trainer.failed} of ${IN_A_ROW} rough ones` : ''}</span>
+            <span className="soft">Clean Passes, Then +5 %{s.trainer.failed > 0 ? ` · ${s.trainer.failed} of ${IN_A_ROW} Rough Ones` : ''}</span>
           </div>
         )}
       </div>
@@ -237,18 +238,18 @@ function Numbers(props: { r: Report; mode: string; result: { passed: boolean; re
   const rows: [string, string][] = [];
   if (r.voices.bass && r.voices.melody) {
     rows.push(['Bass', `${Math.round(r.voices.bass.accuracy * 100)} %`], ['Melody', `${Math.round(r.voices.melody.accuracy * 100)} %`]);
-    if (r.balanceDb !== null) rows.push(['Balance', Math.abs(r.balanceDb) < 2 ? 'even' : `melody ${Math.abs(r.balanceDb).toFixed(0)} dB ${r.balanceDb > 0 ? 'louder' : 'softer'}`]);
+    if (r.balanceDb !== null) rows.push(['Balance', Math.abs(r.balanceDb) < 2 ? 'Even' : `Melody ${Math.abs(r.balanceDb).toFixed(0)} dB ${r.balanceDb > 0 ? 'Louder' : 'Softer'}`]);
   }
-  if (r.timing) rows.push(['Timing', `${Math.abs(r.timing.offsetMs) < 12 ? 'on the beat' : `${Math.round(Math.abs(r.timing.offsetMs))} ms ${r.timing.offsetMs > 0 ? 'late' : 'early'}`}, ±${Math.round(r.timing.spreadMs)} ms`]);
-  if (r.cutShort.length > 0) rows.push(['Cut short', String(r.cutShort.length)]);
-  for (const [name, t] of Object.entries(r.techniques)) rows.push([`${name[0].toUpperCase()}${name.slice(1).replace('-', ' ')}${name === 'vibrato' ? '' : 's'}`, `${t.ok} good${t.off ? `, ${t.off} not yet` : ''}${t.uncertain ? `, ${t.uncertain} unsure` : ''}${name === 'bend' && t.value !== null ? `, ${t.value > 0 ? '+' : ''}${Math.round(t.value)} cents` : ''}`]);
+  if (r.timing) rows.push(['Timing', `${Math.abs(r.timing.offsetMs) < 12 ? 'On the Beat' : `${Math.round(Math.abs(r.timing.offsetMs))} ms ${r.timing.offsetMs > 0 ? 'Late' : 'Early'}`}, ±${Math.round(r.timing.spreadMs)} ms`]);
+  if (r.cutShort.length > 0) rows.push(['Cut Short', String(r.cutShort.length)]);
+  for (const [name, t] of Object.entries(r.techniques)) rows.push([titleCase(`${name.replace('palm-', 'palm ').replace('dead-', 'dead ')}${name === 'vibrato' ? '' : 's'}`), `${t.ok} Good${t.off ? `, ${t.off} Not Yet` : ''}${t.uncertain ? `, ${t.uncertain} Unsure` : ''}${name === 'bend' && t.value !== null ? `, ${t.value > 0 ? '+' : ''}${Math.round(t.value)} cents` : ''}`]);
   return (
     <div className="numbers" data-testid="report">
       <div className="bigscore"><b data-testid="score">{r.score}</b><small>of 100</small></div>
       <div className="stack tight">
         {result && <div className={result.passed ? 'passed' : 'soft'}>{result.passed ? <>✓ Passed {'★'.repeat(Math.max(1, r.stars))}</> : result.reason}</div>}
         <div className="small num">
-          {([['hit', r.hit], ['early', r.early], ['late', r.late], ['wrong', r.wrong], ['missed', r.miss], ['unsure', r.uncertain]] as const).filter(([, n]) => n > 0).map(([w, n]) => <span key={w} className={`tally ${w}`}>{n} {w}</span>)}
+          {([['hit', r.hit], ['early', r.early], ['late', r.late], ['wrong', r.wrong], ['missed', r.miss], ['unsure', r.uncertain]] as const).filter(([, n]) => n > 0).map(([w, n]) => <span key={w} className={`tally ${w}`}>{n} {titleCase(w)}</span>)}
         </div>
         {rows.length > 0 && <div className="facts small">{rows.map(([k, v]) => <span key={k}><span className="soft">{k}</span> {v}</span>)}</div>}
       </div>

@@ -31,7 +31,7 @@ export function Home(): ReactNode {
                   : 'Strum a chord and see which strings ring, and which don’t.'}
             </p>
           </div>
-          <Button kind="main" hotkey="D" onClick={() => go(`/doctor/${start}`)}>{due.length > 0 ? `Check ${start} again` : `Start with ${start}`}</Button>
+          <Button kind="main" hotkey="D" onClick={() => go(`/doctor/${start}`)}>{due.length > 0 ? `Check ${start} Again` : `Start With ${start}`}</Button>
         </div>
         <div className="chordpick">
           {CHORD_ORDER.map((c) => {
@@ -46,7 +46,7 @@ export function Home(): ReactNode {
           })}
         </div>
       </section>
-      <section className="paths" aria-label="Learning paths">
+      <section className="paths" aria-label="Learning Paths">
         {PATHS.map((p, i) => {
           const all = itemsOf(p.id);
           const done = all.filter((x) => items[x.id]?.passedAt).length;
@@ -58,10 +58,10 @@ export function Home(): ReactNode {
                 <span className="soft">{p.about}</span>
               </button>
               <div>
-                <div className="frets" role="img" aria-label={`${done} of ${all.length} passed`}>
+                <div className="frets" role="img" aria-label={`${done} of ${all.length} Passed`}>
                   {all.map((x) => <i key={x.id} className={items[x.id]?.passedAt ? 'on' : x.id === next?.id && done > 0 ? 'next' : ''} />)}
                 </div>
-                <div className="soft small count">{done} of {all.length} passed</div>
+                <div className="soft small count">{done} of {all.length} Passed</div>
               </div>
               {next ? <Button onClick={() => go(routeOf(next))}>{done > 0 ? 'Next' : 'Start'}: {next.title}</Button> : <div className="passed">✓ All done. Play your favourites.</div>}
             </div>
@@ -70,11 +70,11 @@ export function Home(): ReactNode {
       </section>
       <nav className="tools" aria-label="Tools">
         <Button small kind="quiet" onClick={() => go('/tuner')}>Tuner</Button>
-        <Button small kind="quiet" onClick={() => go('/calibrate')}>{app.profile ? 'Calibration' : 'Calibrate my guitar'}</Button>
-        <Button small kind="quiet" onClick={() => go('/setup')}>Input setup</Button>
-        <Button small kind="quiet" onClick={() => go('/echo')}>Echo mode</Button>
+        <Button small kind="quiet" onClick={() => go('/calibrate')}>{app.profile ? 'Calibration' : 'Calibrate My Guitar'}</Button>
+        <Button small kind="quiet" onClick={() => go('/setup')}>Input Setup</Button>
+        <Button small kind="quiet" onClick={() => go('/echo')}>Echo Mode</Button>
         <Button small kind="quiet" onClick={() => go('/lab')}>Test Lab</Button>
-        <Button small kind="quiet" onClick={() => go('/debug')}>Debug view</Button>
+        <Button small kind="quiet" onClick={() => go('/debug')}>Debug View</Button>
       </nav>
     </main>
   );

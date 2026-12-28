@@ -1,0 +1,37 @@
+{
+  "format": "fretcoach-chart",
+  "version": 1,
+  "id": "k1-ode-to-joy",
+  "title": "Ode to Joy",
+  "path": "foundations",
+  "kind": "song",
+  "level": 1,
+  "composer": "Ludwig van Beethoven, 1824. Words by Friedrich Schiller, 1785",
+  "rights": "Public domain tune. Own arrangement for FretCoach",
+  "source": "Mutopia Project, \"Ode to Joy\" (public domain edition), moved from G to C",
+  "bpm": 104,
+  "meter": [4, 4],
+  "backing": {
+    "style": "pop",
+    "bass": true,
+    "drums": true
+  },
+  "bars": [
+    {"section":"Verse","chord":"C","lyric":"Freu-de, schö-ner","notes":[{"at":0,"len":1,"string":1,"fret":0},{"at":1,"len":1,"string":1,"fret":0},{"at":2,"len":1,"string":1,"fret":1},{"at":3,"len":1,"string":1,"fret":3}]},
+    {"chord":"G","lyric":"Göt-ter-fun-ken,","notes":[{"at":0,"len":1,"string":1,"fret":3},{"at":1,"len":1,"string":1,"fret":1},{"at":2,"len":1,"string":1,"fret":0},{"at":3,"len":1,"string":2,"fret":3}]},
+    {"chord":"C","lyric":"Toch-ter aus E-","notes":[{"at":0,"len":1,"string":2,"fret":1},{"at":1,"len":1,"string":2,"fret":1},{"at":2,"len":1,"string":2,"fret":3},{"at":3,"len":1,"string":1,"fret":0}]},
+    {"chord":"G","lyric":"ly-si-um,","notes":[{"at":0,"len":1.5,"string":1,"fret":0},{"at":1.5,"len":0.5,"string":2,"fret":3},{"at":2,"len":2,"string":2,"fret":3}]},
+    {"chord":"C","lyric":"wir be-tre-ten","notes":[{"at":0,"len":1,"string":1,"fret":0},{"at":1,"len":1,"string":1,"fret":0},{"at":2,"len":1,"string":1,"fret":1},{"at":3,"len":1,"string":1,"fret":3}]},
+    {"chord":"G","lyric":"feu-er-trun-ken,","notes":[{"at":0,"len":1,"string":1,"fret":3},{"at":1,"len":1,"string":1,"fret":1},{"at":2,"len":1,"string":1,"fret":0},{"at":3,"len":1,"string":2,"fret":3}]},
+    {"chord":"C","lyric":"Himm-li-sche, dein","notes":[{"at":0,"len":1,"string":2,"fret":1},{"at":1,"len":1,"string":2,"fret":1},{"at":2,"len":1,"string":2,"fret":3},{"at":3,"len":1,"string":1,"fret":0}]},
+    {"chord":"C","lyric":"Hei-lig-tum!","notes":[{"at":0,"len":1.5,"string":2,"fret":3},{"at":1.5,"len":0.5,"string":2,"fret":1},{"at":2,"len":2,"string":2,"fret":1}]},
+    {"section":"Chorus","chord":"G","lyric":"Dei-ne Zau-ber","notes":[{"at":0,"len":1,"string":2,"fret":3},{"at":1,"len":1,"string":2,"fret":3},{"at":2,"len":1,"string":1,"fret":0},{"at":3,"len":1,"string":2,"fret":1}]},
+    {"chord":"G","lyric":"bin-den wie-der,","notes":[{"at":0,"len":1,"string":2,"fret":3},{"at":1,"len":0.5,"string":1,"fret":0},{"at":1.5,"len":0.5,"string":1,"fret":1},{"at":2,"len":1,"string":1,"fret":0},{"at":3,"len":1,"string":2,"fret":1}]},
+    {"chord":"E","lyric":"was die Mo-de","notes":[{"at":0,"len":1,"string":2,"fret":3},{"at":1,"len":0.5,"string":1,"fret":0},{"at":1.5,"len":0.5,"string":1,"fret":1},{"at":2,"len":1,"string":1,"fret":0},{"at":3,"len":1,"string":2,"fret":3}]},
+    {"chord":"G","lyric":"streng ge-teilt; al-","notes":[{"at":0,"len":1,"string":2,"fret":1},{"at":1,"len":1,"string":2,"fret":3},{"at":2,"len":1,"string":3,"fret":0},{"at":3,"len":1,"string":1,"fret":0,"letRing":true}]},
+    {"chord":"C","lyric":"-le Men-schen","notes":[{"at":1,"len":1,"string":1,"fret":0},{"at":2,"len":1,"string":1,"fret":1},{"at":3,"len":1,"string":1,"fret":3}]},
+    {"chord":"G","lyric":"wer-den Brü-der,","notes":[{"at":0,"len":1,"string":1,"fret":3},{"at":1,"len":1,"string":1,"fret":1},{"at":2,"len":1,"string":1,"fret":0},{"at":3,"len":1,"string":2,"fret":3}]},
+    {"chord":"C","lyric":"wo dein sanf-ter","notes":[{"at":0,"len":1,"string":2,"fret":1},{"at":1,"len":1,"string":2,"fret":1},{"at":2,"len":1,"string":2,"fret":3},{"at":3,"len":1,"string":1,"fret":0}]},
+    {"chord":"C","lyric":"Flü-gel weilt.","notes":[{"at":0,"len":1.5,"string":2,"fret":3},{"at":1.5,"len":0.5,"string":2,"fret":1},{"at":2,"len":2,"string":2,"fret":1}]}
+  ]
+}

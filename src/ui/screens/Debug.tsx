@@ -67,19 +67,19 @@ export function Debug(): ReactNode {
   return (
     <main className="screen">
       <div className="row spread">
-        <h1>Debug view</h1>
+        <h1>Debug View</h1>
         <Button hotkey="R" onClick={reset}>Clear</Button>
       </div>
       <div className="panel">
         <table>
           <tbody>
             <tr><th>Input</th><td>{status.label || 'none'}, channel {status.channel + 1} of {status.channels}, {status.contextRate} Hz{status.deviceRate ? ` (device ${status.deviceRate} Hz)` : ''}</td></tr>
-            <tr><th>Chrome processing</th><td>{status.kind !== 'device' ? 'not used' : status.processingStuck.length ? `STILL ON: ${status.processingStuck.join(', ')}` : 'all off (checked with getSettings)'}</td></tr>
+            <tr><th>Chrome Processing</th><td>{status.kind !== 'device' ? 'not used' : status.processingStuck.length ? `STILL ON: ${status.processingStuck.join(', ')}` : 'all off (checked with getSettings)'}</td></tr>
             <tr><th>Level</th><td className="num">{level.rms.toFixed(1)} dB RMS, {level.peak.toFixed(1)} dB peak, noise floor {(app.profile?.noiseFloorDb ?? -66).toFixed(0)} dB</td></tr>
             <tr><th>Pitch</th><td className="num">{pitch ? `${pitch.hz.toFixed(2)} Hz, ${noteName(pitch.midi)} ${pitch.cents >= 0 ? '+' : ''}${pitch.cents.toFixed(0)} cents, clarity ${pitch.clarity.toFixed(2)}` : '–'}</td></tr>
             <tr><th>Profile</th><td>{app.profile ? `calibrated ${new Date(app.profile.createdAt).toLocaleString()}` : 'generic (not calibrated)'}; timing offset {app.timing ? `${app.timing.offsetMs.toFixed(0)} ms` : 'not measured'}</td></tr>
-            <tr><th>Analysis delay</th><td className="num">median {q(d.analysis, 0.5)}, 95% under {q(d.analysis, 0.95)}: sound the detector needs before it can decide</td></tr>
-            <tr><th>End-to-end delay</th><td className="num" data-testid="e2e-delay">median {q(d.total, 0.5)}, 95% under {q(d.total, 0.95)}: from the note reaching Chrome to the screen. Your interface adds its own {status.inputLatency ? `(it reports ${(status.inputLatency * 1000).toFixed(0)} ms)` : 'delay on top'}.</td></tr>
+            <tr><th>Analysis Delay</th><td className="num">median {q(d.analysis, 0.5)}, 95% under {q(d.analysis, 0.95)}: sound the detector needs before it can decide</td></tr>
+            <tr><th>End-to-End Delay</th><td className="num" data-testid="e2e-delay">median {q(d.total, 0.5)}, 95% under {q(d.total, 0.95)}: from the note reaching Chrome to the screen. Your interface adds its own {status.inputLatency ? `(it reports ${(status.inputLatency * 1000).toFixed(0)} ms)` : 'delay on top'}.</td></tr>
           </tbody>
         </table>
       </div>
@@ -87,12 +87,12 @@ export function Debug(): ReactNode {
         <div className="panel grow scroll">
           <h2>Notes</h2>
           <table>
-            <thead><tr><th>Time</th><th>Heard</th><th className="r">Cents</th><th className="r">Confidence</th><th className="r">Level</th><th className="r">Analysis</th><th className="r">End to end</th></tr></thead>
+            <thead><tr><th>Time</th><th>Heard</th><th className="r">Cents</th><th className="r">Confidence</th><th className="r">Level</th><th className="r">Analysis</th><th className="r">End to End</th></tr></thead>
             <tbody>
               {notes.map((h) => (
                 <tr key={h.note.time}>
                   <td className="num">{h.note.time.toFixed(2)}</td>
-                  <td><b>{h.note.kind === 'note' ? noteName(h.note.midi) : 'no clear pitch'}</b></td>
+                  <td><b>{h.note.kind === 'note' ? noteName(h.note.midi) : 'No Clear Pitch'}</b></td>
                   <td className="r">{h.note.kind === 'note' ? h.note.cents.toFixed(0) : ''}</td>
                   <td className="r">{h.note.confidence.toFixed(2)}</td>
                   <td className="r">{h.note.levelDb.toFixed(0)}</td>
@@ -109,7 +109,7 @@ export function Debug(): ReactNode {
             <h2>Chords</h2>
             <div className="seg">{CHORD_ORDER.map((id) => <Button small key={id} on={id === chordId} onClick={() => setChordId(id)}>{id}</Button>)}</div>
           </div>
-          <ChordDiagram chord={CHORDS[chordId]} marks={marks} label={`${chordId} chord check`} />
+          <ChordDiagram chord={CHORDS[chordId]} marks={marks} label={`${chordId} Chord Check`} />
           {chord && (
             <table>
               <tbody>

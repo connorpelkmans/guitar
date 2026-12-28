@@ -10,6 +10,7 @@ import type { StringState } from '../../engine/chord';
 import { CHORDS } from '../../engine/music';
 import { Button, ChordDiagram, Notice, useAudioEvents, useKeys } from '../bits';
 import { go } from '../route';
+import { headline as titled } from '../title';
 import { TunerView } from '../Tuning';
 import { nextAfter, routeOf } from './Play';
 
@@ -17,13 +18,13 @@ export function Lesson(props: { id: string }): ReactNode {
   const status = useInputStatus();
   const app = useApp();
   const item = props.id === 'tuning' ? itemById('f1-tuning') : itemById(props.id);
-  if (!item || item.type === 'chart') return <main className="screen"><h1>There’s no such lesson.</h1><div><Button onClick={() => go('/')}>Home</Button></div></main>;
+  if (!item || item.type === 'chart') return <main className="screen"><h1>There’s No Such Lesson</h1><div><Button onClick={() => go('/')}>Home</Button></div></main>;
   if (status.state !== 'on') {
     return (
       <main className="screen">
         <h1>{item.title}</h1>
         <Notice kind="warn">I need to hear your guitar first.</Notice>
-        <div><Button kind="main" onClick={() => (app.settings.input ? void actions.startInput() : go('/setup'))}>{app.settings.input ? 'Start listening' : 'Connect guitar'}</Button></div>
+        <div><Button kind="main" onClick={() => (app.settings.input ? void actions.startInput() : go('/setup'))}>{app.settings.input ? 'Start Listening' : 'Connect Guitar'}</Button></div>
       </main>
     );
   }
@@ -58,11 +59,11 @@ function TuningLesson(props: { item: PathItem }): ReactNode {
     <main className="screen">
       <Head item={item} pass="Pass: all six strings within 5 cents." />
       <TunerView key={round} onAllTuned={() => { setAll(true); void actions.recordItem(item.id, { score: 100, passed: true, stars: 3 }); }} />
-      {all && <Notice kind="good"><b>All six in tune.</b> Do this every time before you play.</Notice>}
+      {all && <Notice kind="good"><b>All Six in Tune.</b> Do this every time before you play.</Notice>}
       <div className="row" style={{ justifyContent: 'center' }}>
         {all && next && <Button kind="main" hotkey="N" onClick={() => go(routeOf(next))}>Next: {next.title}</Button>}
-        <Button hotkey="H" onClick={demo}>Hear the six notes</Button>
-        <Button kind="quiet" hotkey="R" onClick={retry}>Start over</Button>
+        <Button hotkey="H" onClick={demo}>Hear the Six Notes</Button>
+        <Button kind="quiet" hotkey="R" onClick={retry}>Start Over</Button>
       </div>
     </main>
   );
@@ -164,21 +165,21 @@ function ChordLesson(props: { item: PathItem }): ReactNode {
       <div className="doctor">
         <ChordDiagram chord={chord} marks={marks} label={`${chord.name}: ${chord.frets.map((f) => f ?? 'x').join(' ')}`} />
         <div className="side">
-          <div className={`say ${done ? 'good' : ''}`} role="status" data-testid="say">{paused ? 'Paused.' : say || `Strum ${id} and let it ring.`}</div>
+          <div className={`say ${done ? 'good' : ''}`} role="status" data-testid="say">{titled(paused ? 'Paused' : say || `Strum ${id} and let it ring`)}</div>
           <div className="also" data-testid="also">{also || item.how.join(' ')}</div>
           <div className="steps">{chords.map((c, i) => <span key={c} className={`stepname ${i === at ? 'on' : ''}`}>{i < at ? '✓ ' : ''}{c}</span>)}</div>
           {!done && (
-            <div className="pips" aria-label={`${clean} of ${CLEAN_IN_A_ROW} clean strums`}>
+            <div className="pips" aria-label={`${clean} of ${CLEAN_IN_A_ROW} Clean Strums`}>
               {Array.from({ length: CLEAN_IN_A_ROW }, (_, i) => <span key={i} className={`pip ${clean > i ? 'on' : ''}`}>✓</span>)}
-              <span className="soft">clean in a row</span>
+              <span className="soft">Clean in a Row</span>
             </div>
           )}
           {doctor && !done && <div><Button kind="main" hotkey="D" onClick={() => go(`/doctor/${id}`)}>Take {id} to the Chord Doctor</Button></div>}
           {done && next && <div><Button kind="main" hotkey="N" onClick={onward}>Next: {next.title}</Button></div>}
           <div className="row tight" style={{ marginLeft: '-0.8rem' }}>
-            <Button small kind="quiet" hotkey="H" onClick={demo}>Hear it</Button>
-            <Button small kind="quiet" hotkey="R" onClick={retry}>Start over</Button>
-            <Button small kind="quiet" hotkey="P" onClick={() => setPaused(!paused)}>{paused ? 'Go on' : 'Pause'}</Button>
+            <Button small kind="quiet" hotkey="H" onClick={demo}>Hear It</Button>
+            <Button small kind="quiet" hotkey="R" onClick={retry}>Start Over</Button>
+            <Button small kind="quiet" hotkey="P" onClick={() => setPaused(!paused)}>{paused ? 'Go On' : 'Pause'}</Button>
           </div>
         </div>
       </div>

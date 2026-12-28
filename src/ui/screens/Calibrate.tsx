@@ -10,6 +10,7 @@ import type { SimNote } from '../../engine/sim/guitar';
 import { estimateOffset, type OffsetResult } from '../../engine/timing';
 import { Button, Notice, useAudioEvents, useKeys } from '../bits';
 import { go } from '../route';
+import { titleCase } from '../title';
 import { TunerView } from '../Tuning';
 import { PalmMuteStep } from './PalmMuteStep';
 
@@ -17,9 +18,9 @@ type Step = 'level' | 'tune' | 'strings' | 'timing' | 'done' | 'palm';
 const STEPS: { id: Step; name: string }[] = [
   { id: 'level', name: '1 Level' },
   { id: 'tune', name: '2 Tune' },
-  { id: 'strings', name: '3 Your strings' },
+  { id: 'strings', name: '3 Your Strings' },
   { id: 'timing', name: '4 Timing' },
-  { id: 'palm', name: '5 Palm mute (optional)' },
+  { id: 'palm', name: '5 Palm Mute (Optional)' },
 ];
 
 export function Calibrate(props: { start?: string }): ReactNode {
@@ -32,7 +33,7 @@ export function Calibrate(props: { start?: string }): ReactNode {
       <main className="screen">
         <h1>Calibrate</h1>
         <Notice kind="warn">I’m not listening to anything yet. Connect your guitar first.</Notice>
-        <div><Button kind="main" onClick={() => go('/setup')}>Connect guitar</Button></div>
+        <div><Button kind="main" onClick={() => go('/setup')}>Connect Guitar</Button></div>
       </main>
     );
   }
@@ -50,11 +51,11 @@ export function Calibrate(props: { start?: string }): ReactNode {
       {step === 'palm' && <PalmMuteStep onDone={() => go('/')} />}
       {step === 'done' && (
         <div className="stack">
-          <h1>That’s your guitar, learned.</h1>
+          <h1>That’s Your Guitar, Learned</h1>
           <p className="big soft">Do this again after new strings, a pickup change or a different cable input.</p>
           <div className="row">
             <Button kind="main" onClick={() => go('/doctor/Em')}>Try the Chord Doctor</Button>
-            <Button onClick={() => setStep('palm')}>Teach me palm mutes too</Button>
+            <Button onClick={() => setStep('palm')}>Teach Me Palm Mutes Too</Button>
             <Button kind="quiet" onClick={() => go('/')}>Home</Button>
           </div>
         </div>
@@ -98,21 +99,21 @@ function LevelStep(props: { onDone: (noiseDb: number) => void }): ReactNode {
 
   return (
     <div className="stack">
-      <h1>{phase === 'ready' ? 'First, silence.' : phase === 'quiet' ? 'Shhh… listening to nothing.' : 'Now strum as hard as you ever would.'}</h1>
+      <h1>{phase === 'ready' ? 'First, Silence' : phase === 'quiet' ? 'Shhh… Listening to Nothing' : 'Now Strum as Hard as You Ever Would'}</h1>
       {phase === 'ready' && <p className="big soft">Turn the guitar’s volume knob all the way up. Lay your hand across the strings so nothing rings.</p>}
-      {phase === 'ready' && <div><Button kind="main" hotkey="N" onClick={() => void measure()}>Measure the silence</Button></div>}
+      {phase === 'ready' && <div><Button kind="main" hotkey="N" onClick={() => void measure()}>Measure the Silence</Button></div>}
       {phase === 'play' && (
         <>
           {noise !== null && noise > -48 && (
             <Notice kind="warn">There’s a lot of hum ({noise.toFixed(0)} dB). Move away from screens and chargers, turn the guitar a little, or try another cable.</Notice>
           )}
           {!heard && <p className="big soft">Waiting for a strum.</p>}
-          {clipped && <Notice kind="bad"><b>Too loud, it’s distorting.</b> Turn the gain knob on your interface down, then press R.</Notice>}
-          {heard && !clipped && peak <= -30 && <Notice kind="warn"><b>That’s very quiet.</b> Turn the gain up until a hard strum almost lights the clip light.</Notice>}
-          {good && <Notice kind="good"><b>Good level.</b> Loudest strum {peak.toFixed(0)} dB, background {noise?.toFixed(0)} dB.</Notice>}
+          {clipped && <Notice kind="bad"><b>Too Loud, It’s Distorting.</b> Turn the gain knob on your interface down, then press R.</Notice>}
+          {heard && !clipped && peak <= -30 && <Notice kind="warn"><b>That’s Very Quiet.</b> Turn the gain up until a hard strum almost lights the clip light.</Notice>}
+          {good && <Notice kind="good"><b>Good Level.</b> Loudest strum {peak.toFixed(0)} dB, background {noise?.toFixed(0)} dB.</Notice>}
           <div className="row">
-            <Button kind={good ? 'main' : undefined} hotkey="N" onClick={next}>Next: tune</Button>
-            <Button kind="quiet" hotkey="R" onClick={() => void measure()}>Measure again</Button>
+            <Button kind={good ? 'main' : undefined} hotkey="N" onClick={next}>Next: Tune</Button>
+            <Button kind="quiet" hotkey="R" onClick={() => void measure()}>Measure Again</Button>
           </div>
         </>
       )}
@@ -127,7 +128,7 @@ function TuneStep(props: { onDone: () => void }): ReactNode {
     <>
       <TunerView onAllTuned={() => setAll(true)} />
       <div className="row" style={{ justifyContent: 'center' }}>
-        <Button kind={all ? 'main' : undefined} hotkey="N" onClick={props.onDone}>{all ? 'All in tune. Next' : 'Skip'}</Button>
+        <Button kind={all ? 'main' : undefined} hotkey="N" onClick={props.onDone}>{all ? 'All in Tune. Next' : 'Skip'}</Button>
       </div>
     </>
   );
@@ -213,22 +214,22 @@ function StringsStep(props: { noise: number; onDone: () => void }): ReactNode {
   const s = STRINGS[at.string];
   return (
     <div className="stack">
-      <h1>{muted ? `Now rest a finger on the ${s.name} string and pick it.` : `Pick the ${s.name} string and let it ring.`}</h1>
+      <h1>{muted ? `Now Rest a Finger on the ${titleCase(s.name)} String and Pick It` : `Pick the ${titleCase(s.name)} String and Let It Ring`}</h1>
       <div className="also" role="status">{say || (muted ? 'It should just go “thud”.' : 'Nothing else touching, about two seconds each time.')}</div>
-      <div className="pips" aria-label={`${at.take} of 3 open plucks done`}>
+      <div className="pips" aria-label={`${at.take} of 3 Open Plucks Done`}>
         {[0, 1, 2].map((i) => <span key={i} className={`pip ${at.take > i ? 'on' : ''}`}>✓</span>)}
-        <span className="soft">then once muted</span>
+        <span className="soft">Then Once Muted</span>
       </div>
       <div className="strings">
         {STRINGS.map((x) => (
           <div key={x.index} className={`stringcard ${x.index < at.string ? 'ok' : ''} ${x.index === at.string ? 'on' : ''}`}>
-            {x.letter}<small>{x.index < at.string ? '✓ learned' : x.name.length > 1 ? x.name.split(' ')[0] : ''}</small>
+            {x.letter}<small>{x.index < at.string ? '✓ Learned' : x.name.length > 1 ? titleCase(x.name.split(' ')[0]) : ''}</small>
           </div>
         ))}
       </div>
       <div className="row">
-        <Button hotkey="R" onClick={redo}>Redo this string</Button>
-        {muted && <Button kind="quiet" hotkey="N" onClick={skipMute}>Nothing to hear, move on</Button>}
+        <Button hotkey="R" onClick={redo}>Redo This String</Button>
+        {muted && <Button kind="quiet" hotkey="N" onClick={skipMute}>Nothing to Hear, Move On</Button>}
       </div>
     </div>
   );
@@ -283,7 +284,7 @@ function TimingStep(props: { onDone: () => void }): ReactNode {
 
   return (
     <div className="stack">
-      <h1>{phase === 'running' ? (beat <= COUNT_IN ? `Listen… ${beat || ''}` : 'Pick on every click') : phase === 'result' ? (result?.steady ? 'Nice and steady.' : 'Let’s try that again.') : 'Play along with the clicks.'}</h1>
+      <h1>{phase === 'running' ? (beat <= COUNT_IN ? `Listen… ${beat || ''}` : 'Pick on Every Click') : phase === 'result' ? (result?.steady ? 'Nice and Steady' : 'Let’s Try That Again') : 'Play Along With the Clicks'}</h1>
       {phase === 'ready' && <p className="big soft">Four clicks to count you in, then pick any open string on each of the next twelve. This measures the delay of your setup so it’s never held against you.</p>}
       {phase === 'running' && (
         <div className="pips">{Array.from({ length: CLICKS }, (_, i) => <span key={i} className={`pip ${beat - COUNT_IN > i ? 'on' : ''}`} style={{ width: '1.6rem', height: '1.6rem', fontSize: '0.9rem' }}>✓</span>)}</div>
@@ -294,8 +295,8 @@ function TimingStep(props: { onDone: () => void }): ReactNode {
         : <Notice kind="warn">Your notes were {result.spreadMs.toFixed(0)} ms apart from each other on average, so the result is shaky. One more go will help.</Notice>
       )}
       <div className="row">
-        {phase === 'ready' && <Button kind="main" hotkey="N" onClick={start}>Start the clicks</Button>}
-        {phase === 'result' && result && result.used >= 5 && <Button kind={result.steady ? 'main' : undefined} hotkey="N" onClick={save}>{result.steady ? 'Save' : 'Use it anyway'}</Button>}
+        {phase === 'ready' && <Button kind="main" hotkey="N" onClick={start}>Start the Clicks</Button>}
+        {phase === 'result' && result && result.used >= 5 && <Button kind={result.steady ? 'main' : undefined} hotkey="N" onClick={save}>{result.steady ? 'Save' : 'Use It Anyway'}</Button>}
         {phase !== 'ready' && <Button hotkey="R" onClick={start}>Again</Button>}
         {phase === 'ready' && <Button kind="quiet" onClick={props.onDone}>Skip</Button>}
       </div>

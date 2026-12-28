@@ -6,6 +6,7 @@ import { STRINGS, fretMidi, midiToHz } from '../../engine/music';
 import { measureMuting, type MuteMeasure } from '../../engine/technique';
 import { Button, Notice, useKeys } from '../bits';
 import { go } from '../route';
+import { titleCase } from '../title';
 
 const LOW = [0, 1, 2];
 
@@ -62,27 +63,27 @@ export function PalmMuteStep(props: { onDone: () => void }): ReactNode {
   if (!app.profile) {
     return (
       <div className="stack">
-        <h1>Your strings first.</h1>
+        <h1>Your Strings First</h1>
         <p className="big soft">Palm mutes are compared with your open strings, so do step 3 before this one.</p>
-        <div><Button kind="main" onClick={() => go('/calibrate/strings')}>Go to step 3</Button></div>
+        <div><Button kind="main" onClick={() => go('/calibrate/strings')}>Go to Step 3</Button></div>
       </div>
     );
   }
   return (
     <div className="stack">
-      <h1>{result ? (result === 'good' ? 'I know your palm mute now.' : 'Those two sounded the same.') : palm ? `Palm-mute the ${STRINGS[string].name} string.` : `Pick the ${STRINGS[string].name} string, open and ringing.`}</h1>
+      <h1>{result ? (result === 'good' ? 'I Know Your Palm Mute Now' : 'Those Two Sounded the Same') : palm ? `Palm-Mute the ${titleCase(STRINGS[string].name)} String` : `Pick the ${titleCase(STRINGS[string].name)} String, Open and Ringing`}</h1>
       {!result && <div className="also" role="status">{say || (palm ? 'Side of your picking hand on the strings, right at the bridge.' : 'Three strings open, then the same three muted.')}</div>}
       {!result && (
-        <div className="pips" aria-label={`${take.n} of ${total} done`}>
+        <div className="pips" aria-label={`${take.n} of ${total} Done`}>
           {Array.from({ length: total }, (_, i) => <span key={i} className={`pip ${take.n > i ? 'on' : ''}`}>✓</span>)}
-          <span className="soft">{palm ? 'muted' : 'open'}</span>
+          <span className="soft">{palm ? 'Muted' : 'Open'}</span>
         </div>
       )}
       {result === 'good' && <Notice kind="good">Palm mutes will be judged by the difference you just showed me.</Notice>}
       {result === 'alike' && <Notice kind="warn">The muted notes rang almost as long as the open ones. Move your hand a little towards the neck, so it really touches the strings, and try again.</Notice>}
       <div className="row">
         {result === 'good' && <Button kind="main" hotkey="N" onClick={props.onDone}>Done</Button>}
-        <Button hotkey="R" onClick={again}>Start over</Button>
+        <Button hotkey="R" onClick={again}>Start Over</Button>
         {result !== 'good' && <Button kind="quiet" onClick={props.onDone}>Skip</Button>}
       </div>
     </div>

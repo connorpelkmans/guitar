@@ -14,10 +14,10 @@ export function Tuner(): ReactNode {
   return (
     <main className="screen">
       <TunerView key={round} onAllTuned={() => setAll(true)} />
-      {all && <Notice kind="good"><b>All six in tune.</b> You’re ready to play.</Notice>}
+      {all && <Notice kind="good"><b>All Six in Tune.</b> You’re ready to play.</Notice>}
       <div className="row" style={{ justifyContent: 'center' }}>
         <Button kind={all ? 'main' : undefined} hotkey="N" onClick={() => go('/')}>Done</Button>
-        <Button kind="quiet" hotkey="R" onClick={retry}>Start over</Button>
+        <Button kind="quiet" hotkey="R" onClick={retry}>Start Over</Button>
       </div>
     </main>
   );

@@ -15,17 +15,17 @@ test('Test Lab: record, keep, export, and score the export on the command line',
   for (const [name, count] of [[/C chord, G string muted/, 5], [/G chord, clean/, 6]] as const) {
     await page.getByRole('button', { name }).first().click();
     await page.keyboard.press('Space');
-    await expect(say).toHaveText('Did you play it like that?', { timeout: 15_000 });
+    await expect(say).toHaveText('Did You Play It Like That?', { timeout: 15_000 });
     await page.keyboard.press('k');
-    await expect(say).toHaveText(`I heard ${count} of ${count} right.`);
+    await expect(say).toHaveText(`I Heard ${count} of ${count} Right`);
   }
   // Played to clicks.
   await page.getByRole('button', { name: / A string: open, 3, 5, 7, 12/ }).click();
   await page.keyboard.press('Space');
-  await expect(say).toHaveText('Did you play it like that?', { timeout: 20_000 });
+  await expect(say).toHaveText('Did You Play It Like That?', { timeout: 20_000 });
   await page.keyboard.press('k');
-  await expect(say).toHaveText('I heard 5 of 5 right.');
-  await expect(page.getByTestId('finished')).toHaveText('1 of 17 done');
+  await expect(say).toHaveText('I Heard 5 of 5 Right');
+  await expect(page.getByTestId('finished')).toHaveText('1 of 17 Done');
 
   await expect(page.getByRole('button', { name: 'Export 3 takes' })).toBeVisible();
   const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Export 3 takes' }).click()]);
@@ -49,22 +49,22 @@ test('Test Lab: a technique prompt is labelled and checked', async ({ page }) =>
   await page.getByRole('button', { name: 'Everything' }).click();
   await page.getByRole('button', { name: /Bends at fret 7/ }).first().click();
   await page.keyboard.press('Space');
-  await expect(page.getByTestId('say')).toHaveText('Did you play it like that?', { timeout: 25_000 });
+  await expect(page.getByTestId('say')).toHaveText('Did You Play It Like That?', { timeout: 25_000 });
   await page.keyboard.press('k');
-  await expect(page.getByTestId('checks')).toContainText('bend: there');
+  await expect(page.getByTestId('checks')).toContainText('Bend: There');
 });
 
 test('Test Lab: stopping, and doing a take again', async ({ page }) => {
   await openWithSim(page, '/lab');
   await page.getByRole('button', { name: /Em chord, clean/ }).first().click();
   await page.keyboard.press('Space');
-  await expect(page.getByTestId('say')).toHaveText('Strum now.');
+  await expect(page.getByTestId('say')).toHaveText('Strum Now');
   await page.keyboard.press('Space');
-  await expect(page.getByTestId('say')).toHaveText('Press record, then strum.');
+  await expect(page.getByTestId('say')).toHaveText('Press Record, Then Strum');
   await page.keyboard.press('Space');
   await page.keyboard.press('g');
-  await expect(page.getByTestId('say')).toHaveText('Did you play it like that?', { timeout: 15_000 });
+  await expect(page.getByTestId('say')).toHaveText('Did You Play It Like That?', { timeout: 15_000 });
   await page.keyboard.press('r');
-  await expect(page.getByTestId('say')).toHaveText('Strum now.');
+  await expect(page.getByTestId('say')).toHaveText('Strum Now');
   await expect(page.getByRole('button', { name: 'Export 0 takes' })).toBeVisible();
 });

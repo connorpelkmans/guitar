@@ -3,6 +3,7 @@ import { actions, audio, useApp, useInputStatus } from '../app/state';
 import { FLAWS, sim, useSim, type FlawName } from '../app/sim';
 import { CHORDS, CHORD_ORDER, STRINGS } from '../engine/music';
 import { Button, Notice, useAudioEvents, useKeys } from './bits';
+import { titleCase } from './title';
 import { go } from './route';
 
 type LevelWord = { text: string; tone: '' | 'warn' | 'bad' };
@@ -21,9 +22,9 @@ function LevelString(): ReactNode {
       l.peak = Math.max(e.peakDb, l.peak - 0.6);
       if (e.clipped) l.clippedAt = e.time;
       const next: LevelWord =
-        e.time - l.clippedAt < 2.5 ? { text: 'Too loud: turn gain down', tone: 'bad' }
-        : e.time - l.noteAt < 2.5 && l.peak < -34 ? { text: 'Quiet: turn gain up', tone: 'warn' }
-        : e.time - l.noteAt < 2.5 ? { text: 'Good level', tone: '' }
+        e.time - l.clippedAt < 2.5 ? { text: 'Too Loud: Turn Gain Down', tone: 'bad' }
+        : e.time - l.noteAt < 2.5 && l.peak < -34 ? { text: 'Quiet: Turn Gain Up', tone: 'warn' }
+        : e.time - l.noteAt < 2.5 ? { text: 'Good Level', tone: '' }
         : { text: 'Listening', tone: '' };
       setWord((w) => (w.text === next.text ? w : next));
     } else if (e.type === 'onset') l.noteAt = e.time;
@@ -77,8 +78,8 @@ function LevelString(): ReactNode {
   const tone = useRef<LevelWord['tone']>('');
   tone.current = word.tone;
   return (
-    <div className="meter" aria-label="Input level">
-      <span className={`word ${word.tone}`} role="status">{status.state === 'on' ? word.text : 'Not listening'}</span>
+    <div className="meter" aria-label="Input Level">
+      <span className={`word ${word.tone}`} role="status">{status.state === 'on' ? word.text : 'Not Listening'}</span>
       <canvas ref={canvas} />
     </div>
   );
@@ -91,29 +92,29 @@ function SimDock(): ReactNode {
   const [fret, setFret] = useState(0);
   useKeys({ g: () => sim.play() });
   return (
-    <div className="dock" aria-label="Simulated guitar">
-      <span className="tag">Simulated guitar</span>
-      <Button small onClick={() => sim.play()} disabled={!s.prompt} hotkey="G">Play what's asked</Button>
+    <div className="dock" aria-label="Simulated Guitar">
+      <span className="tag">Simulated Guitar</span>
+      <Button small onClick={() => sim.play()} disabled={!s.prompt} hotkey="G">Play What's Asked</Button>
       <label className="check">
-        Muted string
+        Muted String
         <select value={s.mute ?? ''} onChange={(e) => sim.setMute(e.target.value === '' ? null : Number(e.target.value))}>
-          <option value="">none</option>
-          {STRINGS.map((x) => <option key={x.index} value={x.index}>{x.name}</option>)}
+          <option value="">None</option>
+          {STRINGS.map((x) => <option key={x.index} value={x.index}>{titleCase(x.name)}</option>)}
         </select>
       </label>
       <label className="check">
-        In songs
+        In Songs
         <select value={s.flaw} onChange={(e) => sim.setFlaw(e.target.value as FlawName)}>
           {Object.entries(FLAWS).map(([id, f]) => <option key={id} value={id}>{f.name}</option>)}
         </select>
       </label>
-      <label className="check"><input type="checkbox" checked={s.auto} onChange={(e) => sim.setAuto(e.target.checked)} />Auto-play</label>
-      <label className="check"><input type="checkbox" checked={settings.simAudible} onChange={(e) => void actions.updateSettings({ simAudible: e.target.checked })} />Hear it</label>
-      <Button small kind="quiet" on={free} onClick={() => setFree(!free)}>Free play</Button>
+      <label className="check"><input type="checkbox" checked={s.auto} onChange={(e) => sim.setAuto(e.target.checked)} />Auto-Play</label>
+      <label className="check"><input type="checkbox" checked={settings.simAudible} onChange={(e) => void actions.updateSettings({ simAudible: e.target.checked })} />Hear It</label>
+      <Button small kind="quiet" on={free} onClick={() => setFree(!free)}>Free Play</Button>
       {free && (
         <>
           <select aria-label="Fret" value={fret} onChange={(e) => setFret(Number(e.target.value))}>
-            {Array.from({ length: 13 }, (_, i) => <option key={i} value={i}>fret {i}</option>)}
+            {Array.from({ length: 13 }, (_, i) => <option key={i} value={i}>Fret {i}</option>)}
           </select>
           {STRINGS.map((x) => <Button small key={x.index} onClick={() => sim.pluck(x.index, fret)}>{x.name}</Button>)}
           {CHORD_ORDER.map((id) => (
@@ -152,9 +153,9 @@ export function Shell(props: { children: ReactNode }): ReactNode {
               <Button small kind="quiet" onClick={() => go('/setup')}>Change</Button>
             </>
           ) : app.settings.input ? (
-            <Button small onClick={() => void actions.startInput()}>{status.state === 'starting' ? 'Starting…' : 'Start listening'}</Button>
+            <Button small onClick={() => void actions.startInput()}>{status.state === 'starting' ? 'Starting…' : 'Start Listening'}</Button>
           ) : (
-            <Button small onClick={() => go('/setup')}>Connect guitar</Button>
+            <Button small onClick={() => go('/setup')}>Connect Guitar</Button>
           )}
         </div>
       </header>
@@ -162,11 +163,11 @@ export function Shell(props: { children: ReactNode }): ReactNode {
         <div style={{ padding: '0.8rem 1.8rem 0' }}>
           <Notice kind="bad">
             <b>
-              {p.kind === 'denied' && 'Chrome isn’t allowed to use your audio input.'}
-              {p.kind === 'no-device' && 'That audio input can’t be found.'}
-              {p.kind === 'in-use' && 'Another program is holding on to your audio interface.'}
-              {p.kind === 'unplugged' && `${p.label || 'Your interface'} was unplugged.`}
-              {p.kind === 'failed' && 'The audio input didn’t start.'}
+              {p.kind === 'denied' && 'Chrome Isn’t Allowed to Use Your Audio Input.'}
+              {p.kind === 'no-device' && 'That Audio Input Can’t Be Found.'}
+              {p.kind === 'in-use' && 'Another Program Is Holding on to Your Audio Interface.'}
+              {p.kind === 'unplugged' && `${p.label || 'Your interface'} Was Unplugged.`}
+              {p.kind === 'failed' && 'The Audio Input Didn’t Start.'}
             </b>{' '}
             {p.kind === 'denied' && 'Click the icon left of the address, allow the microphone, then try again. (Chrome calls every audio input a microphone.)'}
             {p.kind === 'no-device' && 'Check the cable, or pick another input in setup.'}
@@ -174,8 +175,8 @@ export function Shell(props: { children: ReactNode }): ReactNode {
             {p.kind === 'unplugged' && 'Plug it back in and I’ll carry on by myself.'}
             {p.kind === 'failed' && p.message}
             <div className="row tight" style={{ marginTop: '0.6rem' }}>
-              <Button small onClick={() => void actions.startInput()}>Try again</Button>
-              <Button small kind="quiet" onClick={() => go('/setup')}>Input setup</Button>
+              <Button small onClick={() => void actions.startInput()}>Try Again</Button>
+              <Button small kind="quiet" onClick={() => go('/setup')}>Input Setup</Button>
             </div>
           </Notice>
         </div>

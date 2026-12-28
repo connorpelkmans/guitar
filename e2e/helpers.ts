@@ -16,9 +16,9 @@ export async function openWithSim(page: Page, path = '/', extra: Kv = {}): Promi
     throw e;
   });
   await page.goto('/');
-  await expect(page.getByRole('heading', { name: 'Play. I’ll listen.' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Play. I’ll Listen.' })).toBeVisible();
   const kv: Kv = {
-    settings: { input: { kind: 'sim', deviceId: 'sim', label: 'Simulated guitar', channel: 0 }, simAudible: false },
+    settings: { input: { kind: 'sim', deviceId: 'sim', label: 'Simulated Guitar', channel: 0 }, simAudible: false },
     'profile:sim': profile,
     'timing:sim': { offsetMs: 28, spreadMs: 5, taps: 12, at: new Date().toISOString() },
     ...extra,
@@ -36,11 +36,11 @@ export async function openWithSim(page: Page, path = '/', extra: Kv = {}): Promi
   }, kv);
   await page.reload();
   await page.locator('.brand').click();
-  await expect(page.locator('.source b')).toHaveText('Simulated guitar');
+  await expect(page.locator('.source b')).toHaveText('Simulated Guitar');
   if (path !== '/') await page.evaluate((p) => (location.hash = p), path);
 }
 
-export const dock = (page: Page) => page.getByLabel('Simulated guitar', { exact: true });
+export const dock = (page: Page) => page.getByLabel('Simulated Guitar', { exact: true });
 
 export async function setMute(page: Page, name: string): Promise<void> {
   await dock(page).getByLabel('Muted string').selectOption({ label: name });

@@ -184,7 +184,8 @@ function pickFeedback(r: Report, notes: readonly TimedNote[], judged: ReadonlyMa
   if (worst.bad >= 3 && worst.bad / worst.all > 0.4) {
     return { focus: 'chord-string', text: join(good, `your ${STRINGS[worst.s].name} string often isn't ringing`), tip: 'Take that chord to the Chord Doctor for a minute.' };
   }
-  if (r.accuracy < 0.8) {
+  // Off-beat notes cost points too. Talk about missing notes only when they, not the timing, are what costs most.
+  if (r.accuracy < 0.8 && failed.length * 2 > r.early + r.late) {
     const n = wrong[0];
     if (n && wrong.length * 2 >= failed.length) {
       const heard = judged.get(n.id)!.midi;

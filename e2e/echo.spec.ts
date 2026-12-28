@@ -8,16 +8,16 @@ test('echo mode answers with the note that was played', async ({ page }) => {
   await page.keyboard.press('Space');
   await page.keyboard.press('g');
   await expect(page.getByTestId('echo-note')).toHaveText('D3');
-  await expect(page.getByTestId('echo-lag')).toContainText(/\d+ ms after/);
+  await expect(page.getByTestId('echo-lag')).toContainText(/\d+ ms After/);
   await dock(page).getByRole('button', { name: 'Free play' }).click();
   await dock(page).getByRole('button', { name: 'low E' }).click();
   await expect(page.getByTestId('echo-note')).toHaveText('E2');
-  await page.getByLabel('Octave').selectOption({ label: 'one up' });
+  await page.getByLabel('Octave').selectOption({ label: 'One Up' });
   await dock(page).getByRole('button', { name: 'low E' }).click();
   await expect(page.getByTestId('echo-note')).toHaveText('E3');
   await page.getByRole('heading', { name: 'Echo mode' }).click();
   await page.keyboard.press('Space');
-  await expect(page.getByRole('button', { name: /Start echo/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: /Start Echo/ })).toBeVisible();
 });
 
 test('notes go to a MIDI instrument, and none is left hanging', async ({ page }) => {

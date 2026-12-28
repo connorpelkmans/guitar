@@ -20,14 +20,14 @@ export type SimPrompt =
 
 /** Ways the simulated player can get a piece wrong. */
 export const FLAWS = {
-  none: { name: 'no mistakes', flaws: {} },
-  late: { name: 'late', flaws: { shift: 0.1 } },
-  uneven: { name: 'uneven', flaws: { jitter: 0.045 } },
-  skips: { name: 'skips notes', flaws: { skip: 0.35 } },
-  wrong: { name: 'wrong frets', flaws: { wrongFret: 0.35 } },
-  plain: { name: 'techniques missing', flaws: { plain: true, bendCents: -90 } },
-  quiet: { name: 'melody too quiet', flaws: { melodyDb: -9, bassDb: 2 } },
-  short: { name: 'bass cut short', flaws: { cutShort: { voice: 'bass', share: 0.35 } } },
+  none: { name: 'No Mistakes', flaws: {} },
+  late: { name: 'Late', flaws: { shift: 0.1 } },
+  uneven: { name: 'Uneven', flaws: { jitter: 0.045 } },
+  skips: { name: 'Skips Notes', flaws: { skip: 0.35 } },
+  wrong: { name: 'Wrong Frets', flaws: { wrongFret: 0.35 } },
+  plain: { name: 'Techniques Missing', flaws: { plain: true, bendCents: -90 } },
+  quiet: { name: 'Melody Too Quiet', flaws: { melodyDb: -9, bassDb: 2 } },
+  short: { name: 'Bass Cut Short', flaws: { cutShort: { voice: 'bass', share: 0.35 } } },
 } as const satisfies Record<string, { name: string; flaws: Flaws }>;
 export type FlawName = keyof typeof FLAWS;
 

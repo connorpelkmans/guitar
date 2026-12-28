@@ -5,14 +5,14 @@ const song = { path: 'fingerstyle', kind: 'song', ring: true, fingers: true } as
 
 export const fingerstyle = [
   piece({
-    ...lesson, id: 'p1-thumb', title: 'Thumb on the bass strings', level: 1, bpm: 72, grid: 1, backing: 'click',
+    ...lesson, id: 'p1-thumb', title: 'Thumb on the Bass Strings', level: 1, bpm: 72, grid: 1, backing: 'click',
     bars: [
       b('Em', 'E0 E0 A0 A0'), b('Em', 'D0 D0 A0 A0'), b('Em', 'E0 A0 D0 A0'), b('Em', 'E0 A0 D0 A0'),
       b('Em', 'E0 D0 A0 D0'), b('Am', 'A0 D2 A0 D2'), b('G', 'E3 D0 E3 D0'), b('Em', 'E0*4'),
     ],
   }),
   piece({
-    ...lesson, id: 'p2-pima', title: 'p-i-m-a on open strings', level: 1, bpm: 60, grid: 0.5, backing: 'click',
+    ...lesson, id: 'p2-pima', title: 'p-i-m-a on Open Strings', level: 1, bpm: 60, grid: 0.5, backing: 'click',
     bars: [
       b('Em', 'D0*2 G0*2 B0*2 e0*2'), b('Em', 'D0*2 G0*2 B0*2 e0*2'), b('Em', 'A0*2 G0*2 B0*2 e0*2'), b('Em', 'E0*2 G0*2 B0*2 e0*2'),
       b('Em', 'D0 G0 B0 e0 B0 G0 B0 G0'), b('Em', 'A0 G0 B0 e0 B0 G0 B0 G0'), b('Em', 'E0 G0 B0 e0 B0 G0 B0 G0'), b('Em', 'E0*8'),
@@ -27,21 +27,21 @@ export const fingerstyle = [
     ],
   }),
   piece({
-    ...lesson, id: 'p4-alternating', title: 'Steady alternating bass', level: 2, bpm: 84, grid: 1, backing: 'click',
+    ...lesson, id: 'p4-alternating', title: 'Steady Alternating Bass', level: 2, bpm: 84, grid: 1, backing: 'click',
     bars: [
       b('C', 'A3 D2 A3 D2'), b('C', 'A3 D2 A3 D2'), b('Am', 'A0 D2 A0 D2'), b('Am', 'A0 D2 A0 D2'),
       b('G', 'E3 D0 E3 D0'), b('G', 'E3 D0 E3 D0'), b('Em', 'E0 D2 E0 D2'), b('C', 'A3 D2 A3*2'),
     ],
   }),
   piece({
-    ...lesson, id: 'p5-pinches', title: 'Pinches: bass and melody together', level: 2, bpm: 72, grid: 1, backing: 'click',
+    ...lesson, id: 'p5-pinches', title: 'Pinches: Bass and Melody Together', level: 2, bpm: 72, grid: 1, backing: 'click',
     bars: [
       b('C', 'A3+e0 D2 A3+B1 D2'), b('C', 'A3+B1 D2 A3+e0 D2'), b('Am', 'A0+e0 D2 A0+B1 D2'), b('Am', 'A0+B1 D2 A0+e0 D2'),
       b('G', 'E3+e3 D0 E3+B0 D0'), b('G', 'E3+B0 D0 E3+e3 D0'), b('Em', 'E0+B0 D2 E0+e0 D2'), b('C', 'A3+e0*4'),
     ],
   }),
   piece({
-    ...lesson, id: 'p6-travis', title: 'A Travis-picking pattern', level: 3, bpm: 76, grid: 0.5, backing: 'click',
+    ...lesson, id: 'p6-travis', title: 'A Travis-Picking Pattern', level: 3, bpm: 76, grid: 0.5, backing: 'click',
     about: 'The thumb never stops. Fingers fall between its beats.',
     bars: [
       b('C', 'A3+e0*2 D2 B1 A3 G0 D2*2'), b('C', 'A3+e0*2 D2 B1 A3 G0 D2*2'), b('Am', 'A0+e0*2 D2 B1 A0 G2 D2*2'), b('Am', 'A0+e0*2 D2 B1 A0 G2 D2*2'),
@@ -49,7 +49,7 @@ export const fingerstyle = [
     ],
   }),
   piece({
-    ...lesson, id: 'p7-melody-over-bass', title: 'Melody over bass', level: 3, bpm: 76, grid: 0.5, backing: 'click',
+    ...lesson, id: 'p7-melody-over-bass', title: 'Melody Over Bass', level: 3, bpm: 76, grid: 0.5, backing: 'click',
     bars: [
       v('C', 'A3*4 A3*4', 'e0*2 B3*2 B1*2 B3*2'), v('C', 'A3*4 D2*4', 'e0*2 e0*2 e0*4'), v('G', 'E3*4 D0*4', 'B3*2 B3*2 B3*4'), v('C', 'A3*4 D2*4', 'e0*2 e3*2 e3*4'),
       v('Am', 'A0*4 D2*4', 'e0*2 B1*2 G2*2 B1*2'), v('G', 'E3*4 D0*4', 'B0*2 B3*2 B0*2 G0*2'), v('G', 'E3*4 D0*4', 'G0*2 B0*2 B3*2 B0*2'), v('C', 'A3*8', 'B1*8'),

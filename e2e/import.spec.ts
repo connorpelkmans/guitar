@@ -3,14 +3,14 @@ import { autoPlay, guitarPro, openWithSim, profile, readKv } from './helpers';
 
 test('a Guitar Pro file: choose the track, read what is different, play it, remove it', async ({ page }) => {
   await openWithSim(page, '/path/riffs');
-  await page.getByRole('button', { name: /Add my own song/ }).click();
+  await page.getByRole('button', { name: /Add My Own Song/ }).click();
   await page.getByTestId('file').setInputFiles({ name: 'garage.gp', mimeType: 'application/octet-stream', buffer: guitarPro() });
   await expect(page.getByText('Standard · 11 notes')).toBeVisible({ timeout: 20_000 });
   await expect(page.getByText(/This track is tuned D A D G B E/)).toBeVisible();
   await expect(page.getByText('This is a drum track.')).toBeVisible();
   await expect(page.getByTestId('remarks')).toContainText('Harmonics are left out');
   await expect(page.getByTestId('remarks')).toContainText('(bar 3)');
-  await page.getByRole('button', { name: /Save and play/ }).click();
+  await page.getByRole('button', { name: /Save and Play/ }).click();
   await expect(page.getByRole('heading', { name: 'Garage Door' })).toBeVisible();
   await autoPlay(page);
   await page.keyboard.press('Space');
@@ -50,7 +50,7 @@ test('palm-mute calibration learns open and muted notes', async ({ page }) => {
   // Start from a profile that has never heard a palm mute.
   await openWithSim(page, '/calibrate/palm', { 'profile:sim': { ...profile, palmMute: undefined } });
   await autoPlay(page);
-  await expect(page.getByRole('heading', { name: 'I know your palm mute now.' })).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByRole('heading', { name: 'I Know Your Palm Mute Now' })).toBeVisible({ timeout: 60_000 });
   const p = await readKv<{ palmMute: { openDecay: number; mutedDecay: number } }>(page, 'profile:sim');
   expect(p.palmMute.mutedDecay).toBeGreaterThan(p.palmMute.openDecay * 1.6);
 });

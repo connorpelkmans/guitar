@@ -1,5 +1,5 @@
 /** A small one-voice synth for Echo mode. */
-export const SYNTH_SOUNDS = { lead: 'Soft lead', organ: 'Organ', bass: 'Synth bass' } as const;
+export const SYNTH_SOUNDS = { lead: 'Soft Lead', organ: 'Organ', bass: 'Synth Bass' } as const;
 export type SynthSound = keyof typeof SYNTH_SOUNDS;
 
 const RECIPES: Record<SynthSound, { waves: [type: OscillatorType, ratio: number, gain: number][]; cutoff: number; attack: number; release: number; level: number }> = {

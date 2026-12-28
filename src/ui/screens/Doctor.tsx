@@ -9,11 +9,12 @@ import type { StringState } from '../../engine/chord';
 import { CHORDS, CHORD_ORDER, STRINGS } from '../../engine/music';
 import { Button, ChordDiagram, Notice, useAudioEvents, useKeys } from '../bits';
 import { go } from '../route';
+import { headline } from '../title';
 
 const PHASES: { ids: DoctorState['phase'][]; name: string }[] = [
   { ids: ['strum'], name: 'Strum' },
-  { ids: ['pick'], name: 'Find it' },
-  { ids: ['fix'], name: 'Fix it' },
+  { ids: ['pick'], name: 'Find It' },
+  { ids: ['fix'], name: 'Fix It' },
   { ids: ['drill'], name: 'Drill' },
   { ids: ['retest', 'passed'], name: 'Retest' },
 ];
@@ -130,7 +131,7 @@ export function Doctor(props: { chord: string }): ReactNode {
       <main className="screen">
         <h1>Chord Doctor</h1>
         <Notice kind="warn">I need to hear your guitar first.</Notice>
-        <div><Button kind="main" onClick={() => (app.settings.input ? void actions.startInput() : go('/setup'))}>{app.settings.input ? 'Start listening' : 'Connect guitar'}</Button></div>
+        <div><Button kind="main" onClick={() => (app.settings.input ? void actions.startInput() : go('/setup'))}>{app.settings.input ? 'Start Listening' : 'Connect Guitar'}</Button></div>
       </main>
     );
   }
@@ -154,39 +155,39 @@ export function Doctor(props: { chord: string }): ReactNode {
       </div>
       {!app.profile && (
         <Notice kind="warn">
-          I haven’t learned your guitar yet, so I’ll make more mistakes. <Button small onClick={() => go('/calibrate')}>Calibrate, 3 minutes</Button>
+          I haven’t learned your guitar yet, so I’ll make more mistakes. <Button small onClick={() => go('/calibrate')}>Calibrate, 3 Minutes</Button>
         </Notice>
       )}
       <div className="doctor">
         <ChordDiagram chord={chord} marks={marks} asking={s.phase === 'pick' ? s.asking : s.phase === 'drill' || s.phase === 'fix' ? s.patient : null} label={`${chord.name}: ${chord.frets.map((f) => f ?? 'x').join(' ')}`} />
         <div className="side">
-          <div className={`say ${s.phase === 'passed' ? 'good' : ''}`} role="status" data-testid="say">{paused ? 'Paused.' : listening ? 'Listening…' : s.message}</div>
+          <div className={`say ${s.phase === 'passed' ? 'good' : ''}`} role="status" data-testid="say">{headline(paused ? 'Paused' : listening ? 'Listening…' : s.message)}</div>
           <div className="also" data-testid="also">{paused ? 'Press P to go on.' : s.detail}</div>
           {strumming && (
-            <div className="pips" aria-label={`${s.clean} of ${CLEAN_IN_A_ROW} clean strums`}>
+            <div className="pips" aria-label={`${s.clean} of ${CLEAN_IN_A_ROW} Clean Strums`}>
               {Array.from({ length: CLEAN_IN_A_ROW }, (_, i) => <span key={i} className={`pip ${s.clean > i ? 'on' : ''}`}>✓</span>)}
-              <span className="soft">clean in a row</span>
+              <span className="soft">Clean in a Row</span>
             </div>
           )}
           {s.phase === 'fix' && tips.length > 0 && (
             <>
-              <div className="tip"><div className="soft small">Something to try</div>{tips[s.tip].text}</div>
+              <div className="tip"><div className="soft small">Something to Try</div>{tips[s.tip].text}</div>
               <div className="row">
-                <Button kind="main" hotkey="N" onClick={next}>Drill the {STRINGS[s.patient!].name} string</Button>
-                <Button hotkey="T" onClick={() => send({ type: 'another-tip' })}>Another idea</Button>
+                <Button kind="main" hotkey="N" onClick={next}>Drill the {STRINGS[s.patient!].name} String</Button>
+                <Button hotkey="T" onClick={() => send({ type: 'another-tip' })}>Another Idea</Button>
               </div>
             </>
           )}
           {s.phase === 'drill' && (
             <>
-              <div className="pips" aria-label={`${s.drill} of ${DRILL_PICKS} good picks`}>
+              <div className="pips" aria-label={`${s.drill} of ${DRILL_PICKS} Good Picks`}>
                 {Array.from({ length: DRILL_PICKS }, (_, i) => <span key={i} className={`pip ${s.drill > i ? 'on' : ''}`}>✓</span>)}
               </div>
-              {!s.detail && <div className="tip"><div className="soft small">Something to try</div>{tips[s.tip].text}</div>}
+              {!s.detail && <div className="tip"><div className="soft small">Something to Try</div>{tips[s.tip].text}</div>}
             </>
           )}
           {s.phase === 'pick' && (
-            <div><Button hotkey="N" onClick={() => send({ type: 'silent' })}>It made no sound</Button></div>
+            <div><Button hotkey="N" onClick={() => send({ type: 'silent' })}>It Made No Sound</Button></div>
           )}
           {s.phase === 'passed' && (
             <div className="row">
@@ -194,10 +195,10 @@ export function Doctor(props: { chord: string }): ReactNode {
             </div>
           )}
           <div className="row tight" style={{ marginLeft: '-0.8rem' }}>
-            <Button small kind="quiet" hotkey="H" onClick={demo}>Hear it</Button>
-            <Button small kind="quiet" hotkey="R" onClick={retry}>Start over</Button>
-            <Button small kind="quiet" hotkey="P" onClick={() => setPaused(!paused)}>{paused ? 'Go on' : 'Pause'}</Button>
-            {s.phase === 'drill' && <Button small kind="quiet" hotkey="N" onClick={next}>Skip the drill</Button>}
+            <Button small kind="quiet" hotkey="H" onClick={demo}>Hear It</Button>
+            <Button small kind="quiet" hotkey="R" onClick={retry}>Start Over</Button>
+            <Button small kind="quiet" hotkey="P" onClick={() => setPaused(!paused)}>{paused ? 'Go On' : 'Pause'}</Button>
+            {s.phase === 'drill' && <Button small kind="quiet" hotkey="N" onClick={next}>Skip the Drill</Button>}
           </div>
           <p className="soft small">I hear notes, not fingers. When I name a string, I mean its note is missing from the sound.</p>
         </div>

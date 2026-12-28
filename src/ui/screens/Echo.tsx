@@ -90,15 +90,15 @@ export function Echo(): ReactNode {
 
   return (
     <main className="screen">
-      <div className="row"><h1>Echo mode</h1><span className="badge warn">experimental</span></div>
+      <div className="row"><h1>Echo Mode</h1><span className="badge warn">Experimental</span></div>
       <p className="big soft">Play single notes. A synth answers with the same ones.</p>
       <div className="echo" aria-live="off">
         <b data-testid="echo-note">{heard ? noteName(heard.midi) : '–'}</b>
-        <span className="soft" data-testid="echo-lag">{heard ? `${Math.round(heard.lag)} ms after you picked it` : on ? 'Play a note.' : 'Off'}</span>
+        <span className="soft" data-testid="echo-lag">{heard ? `${Math.round(heard.lag)} ms After You Picked It` : on ? 'Play a Note.' : 'Off'}</span>
         {lags.length > 4 && <span className="soft small">Typically {Math.round(quantile(lags, 0.5))} ms</span>}
       </div>
       <div className="row">
-        <Button kind="main" hotkey="Space" onClick={toggle}>{!ready ? 'Start listening' : on ? 'Stop' : 'Start echo'}</Button>
+        <Button kind="main" hotkey="Space" onClick={toggle}>{!ready ? 'Start Listening' : on ? 'Stop' : 'Start Echo'}</Button>
         <label className="check">Sound
           <select value={sound} onChange={(e) => setSound(e.target.value as SynthSound)} disabled={!!output}>
             {Object.entries(SYNTH_SOUNDS).map(([id, name]) => <option key={id} value={id}>{name}</option>)}
@@ -106,23 +106,23 @@ export function Echo(): ReactNode {
         </label>
         <label className="check">Octave
           <select value={shift} onChange={(e) => setShift(Number(e.target.value))}>
-            <option value={12}>one up</option><option value={0}>as played</option><option value={-12}>one down</option>
+            <option value={12}>One Up</option><option value={0}>As Played</option><option value={-12}>One Down</option>
           </select>
         </label>
         {midi.state === 'on' ? (
-          <label className="check">MIDI out
+          <label className="check">MIDI Out
             <select value={port} onChange={(e) => setPort(e.target.value)}>
-              <option value="">none, use the synth here</option>
+              <option value="">None, Use the Synth Here</option>
               {outputs.map((o) => <option key={o.id} value={o.id}>{o.name ?? o.id}</option>)}
             </select>
           </label>
-        ) : midi.state !== 'unsupported' && <Button onClick={() => void askMidi()} disabled={midi.state === 'asking'}>Send to a MIDI instrument</Button>}
+        ) : midi.state !== 'unsupported' && <Button onClick={() => void askMidi()} disabled={midi.state === 'asking'}>Send to a MIDI Instrument</Button>}
       </div>
       {midi.state === 'on' && outputs.length === 0 && <Notice kind="warn">No MIDI instrument found. Connect one and it will show up in the list.</Notice>}
       {midi.state === 'denied' && <Notice kind="warn">Chrome didn’t allow MIDI. You can change that under the icon left of the address, then try again. The synth here works without it.</Notice>}
       {midi.state === 'unsupported' && <Notice>This browser can’t send MIDI. The synth here works without it.</Notice>}
-      <Notice kind="warn"><b>Wear headphones.</b> Through speakers, the synth can get back into your guitar and set off new notes.</Notice>
-      <Notice><b>Low notes lag most.</b> A low E moves only 82 times a second, so it takes longer to tell which note it is than on the thin strings. Chords don’t work here: one note at a time ({noteName(fretMidi(0, 0))} and up).</Notice>
+      <Notice kind="warn"><b>Wear Headphones.</b> Through speakers, the synth can get back into your guitar and set off new notes.</Notice>
+      <Notice><b>Low Notes Lag Most.</b> A low E moves only 82 times a second, so it takes longer to tell which note it is than on the thin strings. Chords don’t work here: one note at a time ({noteName(fretMidi(0, 0))} and up).</Notice>
     </main>
   );
 }

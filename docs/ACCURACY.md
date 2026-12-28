@@ -60,7 +60,7 @@ while tuning. **None of this shows how well FretCoach hears a real guitar.** Rec
 | False alarm on a clean chord (n=240) | 2.9% | < 5 | met |
 | Clean chord with at least one "uncertain" | 2.5% |  |  |
 | Healthy string blamed when another is muted | 0.4% |  |  |
-| Compute time per strum | 16.1 ms |  |  |
+| Compute time per strum | 13.7 ms |  |  |
 
 Hardest: Em string 1 (2), Em string 2 (1), G string 3 (1), D string 2 (1).
 
@@ -74,7 +74,7 @@ Hardest: Em string 1 (2), Em string 2 (1), G string 3 (1), D string 2 (1).
 | False alarm on a clean chord (n=240) | 6.3% | < 5 | **not met** |
 | Clean chord with at least one "uncertain" | 3.8% |  |  |
 | Healthy string blamed when another is muted | 0.5% |  |  |
-| Compute time per strum | 19.2 ms |  |  |
+| Compute time per strum | 12.6 ms |  |  |
 
 Hardest: Em string 4 (4), Am string 3 (3), Em string 2 (3), Am string 1 (2).
 
@@ -88,7 +88,7 @@ Hardest: Em string 4 (4), Am string 3 (3), Em string 2 (3), Am string 1 (2).
 | False alarm on a clean chord (n=120) | 5.8% |  |  |
 | Clean chord with at least one "uncertain" | 8.3% |  |  |
 | Healthy string blamed when another is muted | 2.1% |  |  |
-| Compute time per strum | 17.2 ms |  |  |
+| Compute time per strum | 14.0 ms |  |  |
 
 Hardest: C string 2 (3), D string 2 (3), Em string 2 (3), Em string 1 (3).
 
@@ -99,3 +99,114 @@ Hardest: C string 2 (3), D string 2 (3), Em string 2 (3), Em string 1 (3).
 | Weak string flagged as weak or dead (n=156) | 85.9% |  |  |
 | Weak string "uncertain" | 9.0% |  |  |
 | Stray open low E noticed (Am, C, D) (n=18) | 100.0% |  |  |
+
+## Arpeggios over ringing strings (modal)
+
+| Measure | Result | Target | |
+| --- | ---: | ---: | --- |
+| notes recognised (n=960) | 99.9% | >= 95 | met |
+| uncertain | 0.0% |  |  |
+| missed | 0.0% |  |  |
+| called wrong | 0.1% |  |  |
+| skipped notes noticed (n=118) | 98.3% |  |  |
+| wrong frets noticed (n=89) | 94.4% |  |  |
+
+## Arpeggios over ringing strings (waveguide)
+
+| Measure | Result | Target | |
+| --- | ---: | ---: | --- |
+| notes recognised (n=960) | 100.0% | >= 95 | met |
+| uncertain | 0.0% |  |  |
+| missed | 0.0% |  |  |
+| called wrong | 0.0% |  |  |
+| skipped notes noticed (n=118) | 99.2% |  |  |
+| wrong frets noticed (n=89) | 94.4% |  |  |
+
+## Pinches: two notes at once (modal)
+
+| Measure | Result | Target | |
+| --- | ---: | ---: | --- |
+| both notes recognised (n=576) | 97.4% | >= 90 | met |
+| at least one uncertain | 1.2% |  |  |
+| at least one missed or called wrong | 1.4% |  |  |
+
+## Pinches: two notes at once (waveguide)
+
+| Measure | Result | Target | |
+| --- | ---: | ---: | --- |
+| both notes recognised (n=576) | 99.8% | >= 90 | met |
+| at least one uncertain | 0.2% |  |  |
+| at least one missed or called wrong | 0.0% |  |  |
+
+## Melodies, power chords and strums in time (modal)
+
+| Measure | Result | Target | |
+| --- | ---: | ---: | --- |
+| melody notes recognised (n=576) | 99.8% |  |  |
+| melody notes uncertain | 0.2% |  |  |
+| power-chord notes recognised (n=674) | 99.6% |  |  |
+| power-chord notes uncertain | 0.3% |  |  |
+| strummed-chord notes in time recognised (n=1504) | 94.0% |  |  |
+| strummed-chord notes in time uncertain | 3.9% |  |  |
+
+## Melodies, power chords and strums in time (waveguide)
+
+| Measure | Result | Target | |
+| --- | ---: | ---: | --- |
+| melody notes recognised (n=576) | 100.0% |  |  |
+| melody notes uncertain | 0.0% |  |  |
+| power-chord notes recognised (n=674) | 99.4% |  |  |
+| power-chord notes uncertain | 0.6% |  |  |
+| strummed-chord notes in time recognised (n=1504) | 93.0% |  |  |
+| strummed-chord notes in time uncertain | 5.7% |  |  |
+
+## Techniques: palm mutes, dead notes
+
+| Measure | Result | Target | |
+| --- | ---: | ---: | --- |
+| palm mutes: heard as such (n=954) | 94.8% | >= 85 | met |
+| palm mutes: uncertain | 5.2% |  |  |
+| palm mutes: note itself credited | 94.1% |  |  |
+| palm mutes: noticed when missing (n=954) | 97.4% | >= 85 | met |
+| dead notes: heard as such (n=471) | 94.9% | >= 85 | met |
+| dead notes: uncertain | 5.1% |  |  |
+| dead notes: note itself credited | 94.9% |  |  |
+
+## Techniques: hammer-ons, pull-offs
+
+| Measure | Result | Target | |
+| --- | ---: | ---: | --- |
+| hammer-ons: heard as such (n=432) | 95.6% | >= 85 | met |
+| hammer-ons: uncertain | 1.2% |  |  |
+| hammer-ons: note itself credited | 100.0% |  |  |
+| hammer-ons: noticed when missing (n=432) | 89.4% | >= 85 | met |
+| pull-offs: heard as such (n=432) | 91.9% | >= 85 | met |
+| pull-offs: uncertain | 2.3% |  |  |
+| pull-offs: note itself credited | 100.0% |  |  |
+| pull-offs: noticed when missing (n=432) | 79.9% | >= 85 | **not met** |
+
+## Techniques: slides, vibrato
+
+| Measure | Result | Target | |
+| --- | ---: | ---: | --- |
+| slides: heard as such (n=432) | 79.2% | >= 85 | **not met** |
+| slides: uncertain | 20.8% |  |  |
+| slides: note itself credited | 100.0% |  |  |
+| slides over two frets or more: heard as such (n=342) | 100.0% |  |  |
+| slides over one fret: heard as such (n=90) | 0.0% |  |  |
+| slides over one fret: uncertain (n=90) | 100.0% |  |  |
+| slides over one fret: wrongly called missing (n=90) | 0.0% |  |  |
+| slides: noticed when missing (n=432) | 97.0% | >= 85 | met |
+| vibrato: heard as such (n=432) | 99.8% | >= 85 | met |
+| vibrato: uncertain | 0.2% |  |  |
+| vibrato: note itself credited | 100.0% |  |  |
+| vibrato: noticed when missing (n=432) | 100.0% | >= 85 | met |
+
+## Bends: pitch reached, against what was really played
+
+| Measure | Result | Target | |
+| --- | ---: | ---: | --- |
+| within 20 cents of the truth (n=1080) | 99.6% | >= 95 | met |
+| typical error | 3.2 cents |  |  |
+| error, 95th percentile | 8.4 cents | <= 20 | met |
+| uncertain | 0.0% |  |  |

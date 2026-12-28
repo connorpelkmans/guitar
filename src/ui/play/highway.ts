@@ -161,7 +161,7 @@ export function drawHighway(g: CanvasRenderingContext2D, w: number, h: number, p
   const { count, last } = player.state;
   if (count !== null) text(String(count), cx, h * 0.45, h * 0.32, look.pilot);
   else if (last && now - last.at < 0.6 && player.state.mode === 'perform') {
-    const word = { hit: 'Hit', early: 'Early', late: 'Late', wrong: 'Wrong note', miss: 'Missed', uncertain: 'Unsure' }[last.verdict];
+    const word = { hit: 'Hit', early: 'Early', late: 'Late', wrong: 'Wrong Note', miss: 'Missed', uncertain: 'Unsure' }[last.verdict];
     text(word, cx + near / 2 + h * 0.05, strike, h * 0.075, last.verdict === 'hit' ? look.good : last.verdict === 'uncertain' ? look.unsure : last.verdict === 'miss' || last.verdict === 'wrong' ? look.bad : look.warn, 'left');
   }
 }

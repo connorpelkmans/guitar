@@ -175,7 +175,7 @@ export class AudioEngine {
     this.source = this.sim.output;
     this.capture!.port.postMessage({ channel: 0 });
     this.setStatus({
-      kind: 'sim', state: 'on', problem: null, label: 'Simulated guitar', deviceId: 'sim', channels: 1, channel: 0,
+      kind: 'sim', state: 'on', problem: null, label: 'Simulated Guitar', deviceId: 'sim', channels: 1, channel: 0,
       deviceRate: this.ctx!.sampleRate, processingStuck: [], inputLatency: null,
     });
   }

@@ -27,7 +27,7 @@ function Channels(): ReactNode {
   };
   return (
     <div className="stack tight">
-      <h2>Which input is the guitar on?</h2>
+      <h2>Which Input Is the Guitar On?</h2>
       <p className="soft">Play a string. Pick the row that moves. Inputs are never mixed together.</p>
       {Array.from({ length: count }, (_, c) => {
         const db = 20 * Math.log10((peaks[c] ?? 0) + 1e-6);
@@ -36,7 +36,7 @@ function Channels(): ReactNode {
           <div className="channel" key={c}>
             <b>Input {c + 1}</b>
             <div className="track"><i style={{ transform: `scaleX(${w})` }} /></div>
-            <Button small on={status.channel === c} onClick={() => pick(c)}>{status.channel === c ? 'Using this' : 'Use this'}</Button>
+            <Button small on={status.channel === c} onClick={() => pick(c)}>{status.channel === c ? 'Using This' : 'Use This'}</Button>
           </div>
         );
       })}
@@ -74,7 +74,7 @@ export function Setup(): ReactNode {
   };
   const useSim = async (): Promise<void> => {
     await audio.useSim();
-    await actions.updateSettings({ input: { kind: 'sim', deviceId: 'sim', label: 'Simulated guitar', channel: 0 } });
+    await actions.updateSettings({ input: { kind: 'sim', deviceId: 'sim', label: 'Simulated Guitar', channel: 0 } });
   };
   const on = status.state === 'on';
   const real = on && status.kind === 'device';
@@ -83,11 +83,11 @@ export function Setup(): ReactNode {
 
   return (
     <main className="screen">
-      <h1>Connect your guitar</h1>
+      <h1>Connect Your Guitar</h1>
       <div className="stack">
         {!labelled && (
           <div className="row">
-            <Button kind={on ? undefined : 'main'} onClick={() => void useDevice(undefined, '')}>Use my audio interface</Button>
+            <Button kind={on ? undefined : 'main'} onClick={() => void useDevice(undefined, '')}>Use My Audio Interface</Button>
             <span className="soft">Chrome will ask to use your microphone. That’s your interface.</span>
           </div>
         )}
@@ -101,7 +101,7 @@ export function Setup(): ReactNode {
         ))}
         <button className={`item ${on && status.kind === 'sim' ? 'next' : ''}`} onClick={() => void useSim()}>
           <span className="tick" aria-hidden>{on && status.kind === 'sim' ? '●' : '○'}</span>
-          <span><b>Simulated guitar</b><span className="soft">Try everything without an instrument. Its progress is saved separately.</span></span>
+          <span><b>Simulated Guitar</b><span className="soft">Try everything without an instrument. Its progress is saved separately.</span></span>
           <span className="soft">{on && status.kind === 'sim' ? 'Playing' : 'Use'}</span>
         </button>
         </div>
@@ -116,10 +116,10 @@ export function Setup(): ReactNode {
       {real && status.processingStuck.length === 0 && <Notice kind="good">Raw signal: echo cancellation, noise suppression and automatic gain are all off.</Notice>}
       {real && (
         <Notice>
-          <b>Listen through your interface, not through here.</b> Turn on “direct monitor” on the interface: it has no delay. Sound that goes through the browser always lags.
+          <b>Listen Through Your Interface, Not Through Here.</b> Turn on “direct monitor” on the interface: it has no delay. Sound that goes through the browser always lags.
           <label className="check" style={{ marginTop: '0.6rem' }}>
             <input type="checkbox" checked={app.settings.monitoring || amp !== 'off'} disabled={amp !== 'off'} onChange={(e) => void actions.updateSettings({ monitoring: e.target.checked })} />
-            Play my guitar through the browser anyway (delayed, and it can feed back through speakers)
+            Play My Guitar Through the Browser Anyway (Delayed, and It Can Feed Back Through Speakers)
           </label>
         </Notice>
       )}
@@ -127,14 +127,14 @@ export function Setup(): ReactNode {
         <div className={`notice ${amp === 'off' ? '' : 'warn'}`}>
           <span className="mark" aria-hidden>{amp === 'off' ? 'i' : '!'}</span>
           <div className="grow">
-            <b>Amp sound</b> <span className="soft">for your ears only. FretCoach always listens to the dry guitar.</span>
-            <div style={{ margin: '0.7rem 0 0.2rem' }}><div className="seg" role="group" aria-label="Amp sound">
+            <b>Amp Sound</b> <span className="soft">for your ears only. FretCoach always listens to the dry guitar.</span>
+            <div style={{ margin: '0.7rem 0 0.2rem' }}><div className="seg" role="group" aria-label="Amp Sound">
               {AMPS.map((a) => <Button key={a.id} small on={amp === a.id} onClick={() => void actions.updateSettings({ amp: a.id })}>{a.name}</Button>)}
             </div></div>
             {amp !== 'off' && real && (
               <span data-testid="amp-warning">
                 You’ll hear yourself about {Math.max(10, Math.round(((status.inputLatency ?? 0.01) + status.outputLatency) * 1000))} ms late, because this sound goes through the browser. Turn direct monitoring on your interface off while you use it.{' '}
-                <b>Wear headphones:</b> speakers near the guitar can start to howl, above all with crunch and distortion.
+                <b>Wear Headphones:</b> speakers near the guitar can start to howl, above all with crunch and distortion.
               </span>
             )}
             {amp !== 'off' && !real && <span data-testid="amp-warning">With a real guitar this sound lags a little and can howl through speakers. Wear headphones then.</span>}
@@ -148,9 +148,9 @@ export function Setup(): ReactNode {
       )}
       {on && (
         <div className="row">
-          <Button kind="main" hotkey="N" onClick={() => go(app.profile ? '/' : '/calibrate')}>{app.profile ? 'Done' : 'Next: calibrate'}</Button>
-          {app.profile && <Button onClick={() => go('/calibrate')}>Calibrate again</Button>}
-          {!app.profile && <Button kind="quiet" onClick={() => go('/')}>Skip for now</Button>}
+          <Button kind="main" hotkey="N" onClick={() => go(app.profile ? '/' : '/calibrate')}>{app.profile ? 'Done' : 'Next: Calibrate'}</Button>
+          {app.profile && <Button onClick={() => go('/calibrate')}>Calibrate Again</Button>}
+          {!app.profile && <Button kind="quiet" onClick={() => go('/')}>Skip for Now</Button>}
         </div>
       )}
     </main>

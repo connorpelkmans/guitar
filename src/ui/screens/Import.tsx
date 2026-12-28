@@ -64,7 +64,7 @@ export function Import(props: { path: PathId }): ReactNode {
 
   return (
     <main className="screen import">
-      <h1>Add my own song</h1>
+      <h1>Add My Own Song</h1>
       <p className="big soft">Guitar Pro and MusicXML files. They stay on this computer.</p>
       <div
         className={`drop ${over ? 'over' : ''} ${loaded ? 'small' : ''}`}
@@ -72,8 +72,8 @@ export function Import(props: { path: PathId }): ReactNode {
         onDragLeave={() => setOver(false)}
         onDrop={(e) => { e.preventDefault(); setOver(false); void read(e.dataTransfer.files[0]); }}
       >
-        <Button kind={loaded ? undefined : 'main'} onClick={() => input.current?.click()} disabled={busy}>{busy ? 'Reading…' : loaded ? 'Choose another file' : 'Choose a file'}</Button>
-        <span className="soft">{loaded ? loaded.file : 'or drop it here'}</span>
+        <Button kind={loaded ? undefined : 'main'} onClick={() => input.current?.click()} disabled={busy}>{busy ? 'Reading…' : loaded ? 'Choose Another File' : 'Choose a File'}</Button>
+        <span className="soft">{loaded ? loaded.file : 'Or Drop It Here'}</span>
         <input ref={input} type="file" accept={FILE_TYPES} hidden data-testid="file" onChange={(e) => { void read(e.target.files?.[0]); e.target.value = ''; }} />
       </div>
       {error && <Notice kind="bad">{error}</Notice>}
@@ -81,13 +81,13 @@ export function Import(props: { path: PathId }): ReactNode {
       <div className="columns">
       {loaded && (
         <fieldset className="tracks">
-          <legend>Which track do you want to play?</legend>
+          <legend>Which Track Do You Want to Play?</legend>
           {loaded.tracks.map((t, i) => (
             <label key={`${t.track}-${t.staff}`} className={t.blocked ? 'off' : chosen === i ? 'on' : ''}>
               <input type="radio" name="track" checked={chosen === i} disabled={!!t.blocked} onChange={() => setChosen(i)} />
               <span className="grow">
                 <b>{t.name}</b>
-                <span className="soft">{t.tuning} · {t.notes} notes</span>
+                <span className="soft">{t.tuning} · {t.notes} Notes</span>
                 {t.blocked && <span className="why">✕ {t.blocked}</span>}
               </span>
             </label>
@@ -104,17 +104,17 @@ export function Import(props: { path: PathId }): ReactNode {
             <b>{chart.title}</b>: {chart.bars.length} bars, {timeline(chart).notes.length} notes, {chart.bpm} beats per minute.
           </Notice>
           <label className="field">
-            <span>Put it in</span>
+            <span>Put It In</span>
             <select value={path} onChange={(e) => setPath(e.target.value as PathId)}>
               {PATHS.map((p) => <option key={p.id} value={p.id}>{p.title}</option>)}
             </select>
           </label>
-          <div className="row"><Button kind="main" hotkey="Enter" onClick={() => void save()}>Save and play</Button></div>
+          <div className="row"><Button kind="main" hotkey="Enter" onClick={() => void save()}>Save and Play</Button></div>
           {result!.remarks.length > 0 && (
             <div className="notice warn" data-testid="remarks">
               <span className="mark" aria-hidden>!</span>
               <div className="grow">
-                <b>What’s different from the file</b>
+                <b>What’s Different From the File</b>
                 <ul>{result!.remarks.map((r) => <li key={r.text}>{r.bars.length ? `${r.text.replace(/\.$/, "")}${barList(r.bars)}.` : r.text}</li>)}</ul>
               </div>
             </div>

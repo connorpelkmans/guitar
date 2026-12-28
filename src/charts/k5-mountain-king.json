@@ -1,0 +1,42 @@
+{
+  "format": "fretcoach-chart",
+  "version": 1,
+  "id": "k5-mountain-king",
+  "title": "In the Hall of the Mountain King",
+  "path": "riffs",
+  "kind": "song",
+  "level": 3,
+  "composer": "Edvard Grieg, 1875",
+  "rights": "Public domain tune. Own arrangement for FretCoach",
+  "source": "Mutopia Project, Peer Gynt Suite No. 1 (public domain), moved from B minor to E minor",
+  "about": "Grieg’s trolls on an electric guitar. It starts on tiptoe and ends in power chords.",
+  "bpm": 126,
+  "meter": [4, 4],
+  "backing": {
+    "style": "metal",
+    "bass": true,
+    "drums": true
+  },
+  "bars": [
+    {"section":"On Tiptoe","chord":"Em","notes":[{"at":0,"len":0.5,"string":6,"fret":0,"palmMute":true,"pick":"down"},{"at":0.5,"len":0.5,"string":6,"fret":2,"palmMute":true,"pick":"up"},{"at":1,"len":0.5,"string":6,"fret":3,"palmMute":true,"pick":"down"},{"at":1.5,"len":0.5,"string":5,"fret":0,"palmMute":true,"pick":"up"},{"at":2,"len":0.5,"string":5,"fret":2,"palmMute":true,"pick":"down"},{"at":2.5,"len":0.5,"string":6,"fret":3,"palmMute":true,"pick":"up"},{"at":3,"len":1,"string":5,"fret":2,"pick":"down"}]},
+    {"chord":"Em","notes":[{"at":0,"len":0.5,"string":5,"fret":1,"palmMute":true,"pick":"down"},{"at":0.5,"len":0.5,"string":6,"fret":2,"palmMute":true,"pick":"up"},{"at":1,"len":1,"string":5,"fret":1,"pick":"down"},{"at":2,"len":0.5,"string":5,"fret":0,"palmMute":true,"pick":"down"},{"at":2.5,"len":0.5,"string":6,"fret":1,"palmMute":true,"pick":"up"},{"at":3,"len":1,"string":5,"fret":0,"pick":"down"}]},
+    {"chord":"Em","notes":[{"at":0,"len":0.5,"string":6,"fret":0,"palmMute":true,"pick":"down"},{"at":0.5,"len":0.5,"string":6,"fret":2,"palmMute":true,"pick":"up"},{"at":1,"len":0.5,"string":6,"fret":3,"palmMute":true,"pick":"down"},{"at":1.5,"len":0.5,"string":5,"fret":0,"palmMute":true,"pick":"up"},{"at":2,"len":0.5,"string":5,"fret":2,"palmMute":true,"pick":"down"},{"at":2.5,"len":0.5,"string":6,"fret":3,"palmMute":true,"pick":"up"},{"at":3,"len":0.5,"string":5,"fret":2,"palmMute":true,"pick":"down"},{"at":3.5,"len":0.5,"string":4,"fret":2,"palmMute":true,"pick":"up"}]},
+    {"chord":"Em","notes":[{"at":0,"len":0.5,"string":4,"fret":0,"palmMute":true,"pick":"down"},{"at":0.5,"len":0.5,"string":5,"fret":2,"palmMute":true,"pick":"up"},{"at":1,"len":0.5,"string":6,"fret":3,"palmMute":true,"pick":"down"},{"at":1.5,"len":0.5,"string":5,"fret":2,"palmMute":true,"pick":"up"},{"at":2,"len":2,"string":4,"fret":0,"pick":"down"}]},
+    {"chord":"Em","notes":[{"at":0,"len":0.5,"string":6,"fret":0,"palmMute":true,"pick":"down"},{"at":0.5,"len":0.5,"string":6,"fret":2,"palmMute":true,"pick":"up"},{"at":1,"len":0.5,"string":6,"fret":3,"palmMute":true,"pick":"down"},{"at":1.5,"len":0.5,"string":5,"fret":0,"palmMute":true,"pick":"up"},{"at":2,"len":0.5,"string":5,"fret":2,"palmMute":true,"pick":"down"},{"at":2.5,"len":0.5,"string":6,"fret":3,"palmMute":true,"pick":"up"},{"at":3,"len":1,"string":5,"fret":2,"pick":"down"}]},
+    {"chord":"Em","notes":[{"at":0,"len":0.5,"string":5,"fret":1,"palmMute":true,"pick":"down"},{"at":0.5,"len":0.5,"string":6,"fret":2,"palmMute":true,"pick":"up"},{"at":1,"len":1,"string":5,"fret":1,"pick":"down"},{"at":2,"len":0.5,"string":5,"fret":0,"palmMute":true,"pick":"down"},{"at":2.5,"len":0.5,"string":6,"fret":1,"palmMute":true,"pick":"up"},{"at":3,"len":1,"string":5,"fret":0,"pick":"down"}]},
+    {"chord":"Em","notes":[{"at":0,"len":0.5,"string":6,"fret":0,"palmMute":true,"pick":"down"},{"at":0.5,"len":0.5,"string":6,"fret":2,"palmMute":true,"pick":"up"},{"at":1,"len":0.5,"string":6,"fret":3,"palmMute":true,"pick":"down"},{"at":1.5,"len":0.5,"string":5,"fret":0,"palmMute":true,"pick":"up"},{"at":2,"len":0.5,"string":5,"fret":2,"palmMute":true,"pick":"down"},{"at":2.5,"len":0.5,"string":6,"fret":3,"palmMute":true,"pick":"up"},{"at":3,"len":0.5,"string":5,"fret":2,"palmMute":true,"pick":"down"},{"at":3.5,"len":0.5,"string":4,"fret":2,"palmMute":true,"pick":"up"}]},
+    {"chord":"Em","notes":[{"at":0,"len":0.5,"string":4,"fret":0,"palmMute":true,"pick":"down"},{"at":0.5,"len":0.5,"string":5,"fret":2,"palmMute":true,"pick":"up"},{"at":1,"len":0.5,"string":6,"fret":3,"palmMute":true,"pick":"down"},{"at":1.5,"len":0.5,"string":5,"fret":2,"palmMute":true,"pick":"up"},{"at":2,"len":2,"string":4,"fret":0,"pick":"down"}]},
+    {"section":"Closer","chord":"B","notes":[{"at":0,"len":0.5,"string":5,"fret":2,"pick":"down"},{"at":0.5,"len":0.5,"string":5,"fret":4,"pick":"up"},{"at":1,"len":0.5,"string":4,"fret":1,"pick":"down"},{"at":1.5,"len":0.5,"string":4,"fret":2,"pick":"up"},{"at":2,"len":0.5,"string":4,"fret":4,"pick":"down"},{"at":2.5,"len":0.5,"string":4,"fret":1,"pick":"up"},{"at":3,"len":1,"string":4,"fret":4,"pick":"down"}]},
+    {"chord":"B","notes":[{"at":0,"len":0.5,"string":4,"fret":5,"pick":"down"},{"at":0.5,"len":0.5,"string":4,"fret":1,"pick":"up"},{"at":1,"len":1,"string":4,"fret":5,"pick":"down"},{"at":2,"len":0.5,"string":4,"fret":4,"pick":"down"},{"at":2.5,"len":0.5,"string":4,"fret":1,"pick":"up"},{"at":3,"len":1,"string":4,"fret":4,"pick":"down"}]},
+    {"chord":"B","notes":[{"at":0,"len":0.5,"string":5,"fret":2,"pick":"down"},{"at":0.5,"len":0.5,"string":5,"fret":4,"pick":"up"},{"at":1,"len":0.5,"string":4,"fret":1,"pick":"down"},{"at":1.5,"len":0.5,"string":4,"fret":2,"pick":"up"},{"at":2,"len":0.5,"string":4,"fret":4,"pick":"down"},{"at":2.5,"len":0.5,"string":4,"fret":1,"pick":"up"},{"at":3,"len":1,"string":4,"fret":4,"pick":"down"}]},
+    {"chord":"B","notes":[{"at":0,"len":0.5,"string":4,"fret":5,"pick":"down"},{"at":0.5,"len":0.5,"string":4,"fret":1,"pick":"up"},{"at":1,"len":1,"string":4,"fret":5,"pick":"down"},{"at":2,"len":2,"string":4,"fret":4,"pick":"down"}]},
+    {"section":"Running","chord":"Em","notes":[{"at":0,"len":0.5,"string":6,"fret":0,"pick":"down"},{"at":0.5,"len":0.5,"string":6,"fret":2,"pick":"up"},{"at":1,"len":0.5,"string":6,"fret":3,"pick":"down"},{"at":1.5,"len":0.5,"string":5,"fret":0,"pick":"up"},{"at":2,"len":0.5,"string":5,"fret":2,"pick":"down"},{"at":2.5,"len":0.5,"string":6,"fret":3,"pick":"up"},{"at":3,"len":1,"string":5,"fret":2,"pick":"down"}]},
+    {"chord":"Em","notes":[{"at":0,"len":0.5,"string":5,"fret":1,"pick":"down"},{"at":0.5,"len":0.5,"string":6,"fret":2,"pick":"up"},{"at":1,"len":1,"string":5,"fret":1,"pick":"down"},{"at":2,"len":0.5,"string":5,"fret":0,"pick":"down"},{"at":2.5,"len":0.5,"string":6,"fret":1,"pick":"up"},{"at":3,"len":1,"string":5,"fret":0,"pick":"down"}]},
+    {"chord":"Em","notes":[{"at":0,"len":0.5,"string":6,"fret":0,"pick":"down"},{"at":0.5,"len":0.5,"string":6,"fret":2,"pick":"up"},{"at":1,"len":0.5,"string":6,"fret":3,"pick":"down"},{"at":1.5,"len":0.5,"string":5,"fret":0,"pick":"up"},{"at":2,"len":0.5,"string":5,"fret":2,"pick":"down"},{"at":2.5,"len":0.5,"string":6,"fret":3,"pick":"up"},{"at":3,"len":0.5,"string":5,"fret":2,"pick":"down"},{"at":3.5,"len":0.5,"string":4,"fret":2,"pick":"up"}]},
+    {"chord":"Em","notes":[{"at":0,"len":0.5,"string":4,"fret":0,"pick":"down"},{"at":0.5,"len":0.5,"string":5,"fret":2,"pick":"up"},{"at":1,"len":0.5,"string":6,"fret":3,"pick":"down"},{"at":1.5,"len":0.5,"string":5,"fret":2,"pick":"up"},{"at":2,"len":2,"string":4,"fret":0,"pick":"down"}]},
+    {"section":"Caught","chord":"E5","notes":[{"at":0,"len":1,"string":6,"fret":0,"pick":"down"},{"at":0,"len":1,"string":5,"fret":2,"pick":"down"},{"at":2,"len":1,"string":6,"fret":0,"pick":"down"},{"at":2,"len":1,"string":5,"fret":2,"pick":"down"}]},
+    {"chord":"E5","notes":[{"at":0,"len":0.5,"string":6,"fret":0,"pick":"down"},{"at":0,"len":0.5,"string":5,"fret":2,"pick":"down"},{"at":0.5,"len":0.5,"string":6,"fret":0,"pick":"up"},{"at":0.5,"len":0.5,"string":5,"fret":2,"pick":"up"},{"at":1,"len":0.5,"string":6,"fret":0,"pick":"down"},{"at":1,"len":0.5,"string":5,"fret":2,"pick":"down"},{"at":1.5,"len":0.5,"string":6,"fret":0,"pick":"up"},{"at":1.5,"len":0.5,"string":5,"fret":2,"pick":"up"},{"at":2,"len":1,"string":6,"fret":0,"pick":"down"},{"at":2,"len":1,"string":5,"fret":2,"pick":"down"}]},
+    {"chord":"B5","notes":[{"at":0,"len":1,"string":5,"fret":2,"pick":"down"},{"at":0,"len":1,"string":4,"fret":4,"pick":"down"},{"at":2,"len":1,"string":5,"fret":2,"pick":"down"},{"at":2,"len":1,"string":4,"fret":4,"pick":"down"}]},
+    {"chord":"E5","notes":[{"at":0,"len":4,"string":6,"fret":0,"pick":"down"},{"at":0,"len":4,"string":5,"fret":2,"pick":"down"}]}
+  ]
+}

@@ -5,32 +5,32 @@ const riff = { path: 'riffs', kind: 'riff' } as const;
 
 export const riffs = [
   piece({
-    ...lesson, id: 'r1-one-string', title: 'A riff on one string', level: 1, bpm: 84, grid: 0.5, backing: 'rock',
+    ...lesson, id: 'r1-one-string', title: 'A Riff on One String', level: 1, bpm: 84, grid: 0.5, backing: 'rock',
     bars: [b('E5', 'E0*2 E0*2 E3*2 E0*2'), b('E5', 'E5*2 E3*2 E0*4'), b('E5', 'E0*2 E0*2 E3*2 E0*2'), b('E5', 'E5 E3 E2 E3 E0*4'), b('E5', 'E0*2 E0*2 E3*2 E0*2'), b('E5', 'E5*2 E3*2 E0*4'), b('E5', 'E0 E0 E3*2 E5 E5 E3*2'), b('E5', 'E0*8')],
   }),
   piece({
-    ...lesson, id: 'r2-alternate', title: 'Alternate picking', level: 2, bpm: 84, grid: 0.5, backing: 'rock', alternate: true,
+    ...lesson, id: 'r2-alternate', title: 'Alternate Picking', level: 2, bpm: 84, grid: 0.5, backing: 'rock', alternate: true,
     bars: [
       b('Am', 'A0 A0 A0 A0 A0 A0 A0 A0'), b('Am', 'A0 A0 A3 A3 A2 A2 A0 A0'), b('Am', 'A0 A2 A3 A2 A0 A2 A3 A2'), b('Am', 'A0 A3 D0 A3 A2 A3 A0*2'),
       b('Am', 'A0 A0 D2 D2 A3 A3 A0 A0'), b('Am', 'A0 A2 A3 D0 D2 D0 A3 A2'), b('Am', 'A0 A2 A3 D0 D2 D3 D2 D0'), b('Am', 'A0*8'),
     ],
   }),
   piece({
-    ...lesson, id: 'r3-power-chords', title: 'Power chords', level: 2, bpm: 88, grid: 1, backing: 'rock',
+    ...lesson, id: 'r3-power-chords', title: 'Power Chords', level: 2, bpm: 88, grid: 1, backing: 'rock',
     bars: [
       b('E5', 'E0+A2 E0+A2 E0+A2*2'), b('G5', 'E3+A5 E3+A5 E3+A5*2'), b('A5', 'E5+A7 E5+A7 E5+A7*2'), b('E5', 'E0+A2 E0+A2 E0+A2*2'),
       b('C5', 'A3+D5 A3+D5 A3+D5*2'), b('D5', 'A5+D7 A5+D7 A5+D7*2'), b('G5', 'E3+A5*2 E5+A7*2', { chord: 'G5' }), b('E5', 'E0+A2*4'),
     ],
   }),
   piece({
-    ...lesson, id: 'r4-palm-mute', title: 'Palm muting', level: 2, bpm: 92, grid: 0.5, backing: 'metal',
+    ...lesson, id: 'r4-palm-mute', title: 'Palm Muting', level: 2, bpm: 92, grid: 0.5, backing: 'metal',
     bars: [
       b('E5', 'E0m*2 E0m*2 E0m*2 E0m*2'), b('E5', 'E0*2 E0*2 E0*2 E0*2'), b('E5', 'E0m E0m E0m E0m E0m E0m E0m E0m'), b('E5', 'E0m E0m E0m E0m E3*4'),
       b('E5', 'E0m E0m E0m E0m E5*2 E3*2'), b('A5', 'A0m A0m A0m A0m A3*4'), b('A5', 'A0m A0m A0m A0m A2*2 A0*2'), b('E5', 'E0*8'),
     ],
   }),
   piece({
-    ...lesson, id: 'r5-legato', title: 'Hammer-ons and pull-offs', level: 3, bpm: 76, grid: 0.5, backing: 'rock',
+    ...lesson, id: 'r5-legato', title: 'Hammer-Ons and Pull-Offs', level: 3, bpm: 76, grid: 0.5, backing: 'rock',
     bars: [
       b('Am', 'A0*2 A2h*2 A0*2 A3h*2'), b('Am', 'D0*2 D2h*2 D0*2 D2h*2'), b('Am', 'A3*2 A0p*2 A2*2 A0p*2'), b('Am', 'D2*2 D0p*2 A3*4'),
       b('Am', 'G5 G7h*3 G7 G5p*3'), b('Am', 'B5 B8h*3 B8 B5p*3'), b('Am', 'G5 G7h G5p*2 D7*4'), b('Am', 'A0*8'),
@@ -44,14 +44,14 @@ export const riffs = [
     ],
   }),
   piece({
-    ...lesson, id: 'r7-bends', title: 'Bends and vibrato', level: 4, bpm: 72, grid: 0.5, backing: 'blues',
+    ...lesson, id: 'r7-bends', title: 'Bends and Vibrato', level: 4, bpm: 72, grid: 0.5, backing: 'blues',
     bars: [
       b('A5', 'G7*4 G9*4'), b('A5', 'G7b2*8'), b('A5', 'B8*4 B10*4'), b('A5', 'B8b2*8'),
       b('A5', 'G7b1*4 G5*4'), b('A5', 'G7v*8'), b('A5', 'B8b2*4 B5v*4'), b('A5', 'G7b2*4 D7v*4'),
     ],
   }),
   piece({
-    ...lesson, id: 'r8-full-speed', title: 'A full riff at speed', level: 4, bpm: 116, grid: 0.5, backing: 'rock',
+    ...lesson, id: 'r8-full-speed', title: 'A Full Riff at Speed', level: 4, bpm: 116, grid: 0.5, backing: 'rock',
     bars: [
       b('A5', 'A0m A0m D7*2 A0m A0m D5*2'), b('A5', 'A0m A0m D7 D5p A7*4'), b('G5', 'E3+A5*2 E0m E0m E3+A5*2 E5*2'), b('A5', 'A0m A0m A3 A5s*3 A3*2'),
       b('A5', 'A0m A0m D7*2 A0m A0m D5*2'), b('A5', 'A0m A0m D7 D5p A7*4'), b('D5', 'A5+D7*2 A0m A0m A5+D7*2 A3+D5*2'), b('A5', 'G7b2*4 D7v*4'),

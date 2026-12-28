@@ -1,6 +1,7 @@
 /** Small shared pieces: buttons with shortcuts, notices, the chord diagram. */
-import { useEffect, useRef, type ReactNode } from 'react';
+import { Children, useEffect, useRef, type ReactNode } from 'react';
 import { audio } from '../app/state';
+import { titleCase } from './title';
 import type { StringState } from '../engine/chord';
 import { STRINGS, type Chord } from '../engine/music';
 import type { SessionEvent } from '../engine/session';
@@ -33,6 +34,12 @@ export function useAudioEvents(handler: (e: SessionEvent) => void): void {
   useEffect(() => audio.on((e) => ref.current(e)), []);
 }
 
+/** Button text is always in title case, also when it is put together from a few pieces. */
+function label(children: ReactNode): ReactNode {
+  const parts = Children.toArray(children);
+  return parts.length > 0 && parts.every((c) => typeof c === 'string' || typeof c === 'number') ? titleCase(parts.join('')) : children;
+}
+
 export function Button(props: {
   children: ReactNode;
   onClick: () => void;
@@ -46,7 +53,7 @@ export function Button(props: {
   const cls = ['btn', props.kind, props.small && 'sm', props.on && 'on'].filter(Boolean).join(' ');
   return (
     <button className={cls} onClick={props.onClick} disabled={props.disabled} title={props.title} aria-pressed={props.on}>
-      {props.children}
+      {label(props.children)}
       {props.hotkey && <kbd>{props.hotkey}</kbd>}
     </button>
   );
@@ -63,10 +70,10 @@ export function Notice(props: { kind?: 'good' | 'warn' | 'bad'; children: ReactN
 }
 
 export const STATE_LOOK: Record<StringState, { word: string; mark: string; color: string }> = {
-  ringing: { word: 'rings', mark: '✓', color: 'var(--good)' },
-  weak: { word: 'weak', mark: '~', color: 'var(--warn)' },
-  dead: { word: 'silent', mark: '✕', color: 'var(--bad)' },
-  uncertain: { word: 'unsure', mark: '?', color: 'var(--unsure)' },
+  ringing: { word: 'Rings', mark: '✓', color: 'var(--good)' },
+  weak: { word: 'Weak', mark: '~', color: 'var(--warn)' },
+  dead: { word: 'Silent', mark: '✕', color: 'var(--bad)' },
+  uncertain: { word: 'Unsure', mark: '?', color: 'var(--unsure)' },
 };
 
 /** Chord box, low E on the left. State is shown by word, symbol, line style and colour together. */
@@ -83,7 +90,7 @@ export function ChordDiagram(props: {
   const frets = Math.max(4, ...chord.frets.map((f) => f ?? 0));
   const bottom = top + frets * fretH;
   return (
-    <svg className="diagram" viewBox={`0 0 440 ${bottom + 84}`} role="img" aria-label={props.label ?? 'Chord diagram'}>
+    <svg className="diagram" viewBox={`0 0 440 ${bottom + 84}`} role="img" aria-label={props.label ?? 'Chord Diagram'}>
       <rect x={x(0) - 22} y={top} width={x(5) - x(0) + 44} height={bottom - top + 14} rx={12} fill="var(--panel)" />
       {frets >= 3 && <circle cx={(x(2) + x(3)) / 2} cy={top + 2.5 * fretH} r={11} fill="var(--hover)" />}
       {Array.from({ length: frets }, (_, i) => (

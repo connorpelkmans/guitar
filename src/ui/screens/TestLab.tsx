@@ -9,6 +9,7 @@ import type { TakeScore, Verdict } from '../../engine/score';
 import { Button, ChordDiagram, Notice, useKeys } from '../bits';
 import { drawTab, readLook, type Look, type TabSource } from '../play/tab';
 import { go } from '../route';
+import { headline, titleCase } from '../title';
 
 type Phase = 'ready' | 'recording' | 'check' | 'kept';
 const MARKS: Record<Verdict, string> = { correct: '✓', wrong: '✕', missed: '✕', uncertain: '?' };
@@ -131,7 +132,7 @@ export function TestLab(): ReactNode {
       <main className="screen">
         <h1>Test Lab</h1>
         <Notice kind="warn">I need to hear your guitar first.</Notice>
-        <div><Button kind="main" onClick={() => (app.settings.input ? void actions.startInput() : go('/setup'))}>{app.settings.input ? 'Start listening' : 'Connect guitar'}</Button></div>
+        <div><Button kind="main" onClick={() => (app.settings.input ? void actions.startInput() : go('/setup'))}>{app.settings.input ? 'Start Listening' : 'Connect Guitar'}</Button></div>
       </main>
     );
   }
@@ -145,8 +146,8 @@ export function TestLab(): ReactNode {
         <div className="row">
           <Button onClick={() => void download()} disabled={takes.length === 0 || exporting}>{exporting ? 'Packing…' : `Export ${takes.length} ${takes.length === 1 ? 'take' : 'takes'}`}</Button>
           {takes.length > 0 && (clearing
-            ? <><Button small onClick={() => void lab.removeAll().then(() => { setTakes([]); setClearing(false); })}>Delete all {takes.length}</Button><Button small onClick={() => setClearing(false)}>Keep them</Button></>
-            : <Button small kind="quiet" onClick={() => setClearing(true)}>Delete all</Button>)}
+            ? <><Button small onClick={() => void lab.removeAll().then(() => { setTakes([]); setClearing(false); })}>Delete All {takes.length}</Button><Button small onClick={() => setClearing(false)}>Keep Them</Button></>
+            : <Button small kind="quiet" onClick={() => setClearing(true)}>Delete All</Button>)}
         </div>
       </div>
       {!app.profile && <Notice kind="warn">Calibrate your guitar first: your profile is saved with every take, and without it the chord checks are less reliable. <Button small onClick={() => go('/calibrate')}>Calibrate</Button></Notice>}
@@ -156,15 +157,15 @@ export function TestLab(): ReactNode {
         <section className={w.kind === 'strum' ? 'withchord' : undefined} aria-label="Prompt">
           <div className="stack">
           <div className="asked">
-            <span className="soft">{list.findIndex((p) => p.id === id) + 1} of {list.length} · {prompt.group} · take {Math.min(prompt.takes, count(prompt) + (phase === 'kept' ? 0 : 1))} of {prompt.takes}</span>
+            <span className="soft">{list.findIndex((p) => p.id === id) + 1} of {list.length} · {prompt.group} · Take {Math.min(prompt.takes, count(prompt) + (phase === 'kept' ? 0 : 1))} of {prompt.takes}</span>
             <h2 data-testid="prompt">{prompt.title}</h2>
             <p className="big soft">{prompt.tip}</p>
           </div>
           <div role="status" className="say" data-testid="say">
-            {phase === 'ready' ? (w.kind === 'timed' ? 'Four clicks, then play.' : w.kind === 'strum' ? 'Press record, then strum.' : 'Press record, then keep still.')
+            {headline(phase === 'ready' ? (w.kind === 'timed' ? 'Four clicks, then play.' : w.kind === 'strum' ? 'Press record, then strum.' : 'Press record, then keep still.')
               : phase === 'recording' ? (w.kind === 'strum' ? 'Strum now.' : w.kind === 'silence' ? 'Recording silence…' : 'Recording…')
               : phase === 'check' ? 'Did you play it like that?'
-              : `I heard ${right} of ${score!.checks.length} right.`}
+              : `I heard ${right} of ${score!.checks.length} right.`)}
           </div>
           {error && <Notice kind="bad">{error}</Notice>}
           {phase === 'check' && <p className="soft">Keep it if you played it right, even if you think I won’t get it. Those takes teach me most.</p>}
@@ -172,30 +173,30 @@ export function TestLab(): ReactNode {
             {phase === 'ready' && <Button kind="main" hotkey="Space" onClick={start}>Record</Button>}
             {phase === 'recording' && <Button kind="main" hotkey="Space" onClick={() => { cancel(); setPhase('ready'); }}>Stop</Button>}
             {phase === 'check' && <>
-              <Button kind="main" hotkey="K" onClick={() => void keep()}>Yes, keep it</Button>
-              <Button hotkey="R" onClick={start}>No, again</Button>
+              <Button kind="main" hotkey="K" onClick={() => void keep()}>Yes, Keep It</Button>
+              <Button hotkey="R" onClick={start}>No, Again</Button>
               <Button hotkey="L" onClick={() => { quiet.current?.(); quiet.current = listen(recorded!); }}>Listen</Button>
             </>}
             {phase === 'kept' && <>
               <Button kind="main" hotkey="N" onClick={next}>{count(prompt) < prompt.takes ? `Take ${count(prompt) + 1}` : 'Next'}</Button>
-              <Button hotkey="R" onClick={start}>One more take</Button>
+              <Button hotkey="R" onClick={start}>One More Take</Button>
             </>}
           </div>
           {!score && w.kind === 'timed' && <LabTab key={prompt.id} prompt={prompt} zero={phase === 'recording' ? zero : null} />}
           {score && (
             <ul className="checks" data-testid="checks">
-              {score.checks.map((c, i) => <li key={i} className={c.verdict}><b aria-label={c.verdict}>{MARKS[c.verdict]}</b> {c.what}: {c.heard}{c.verdict !== 'correct' && <span className="soft"> (played: {c.expected})</span>}</li>)}
+              {score.checks.map((c, i) => <li key={i} className={c.verdict}><b aria-label={c.verdict}>{MARKS[c.verdict]}</b> {titleCase(`${c.what}: ${c.heard}`)}{c.verdict !== 'correct' && <span className="soft"> (Played: {titleCase(c.expected)})</span>}</li>)}
             </ul>
           )}
           </div>
           {w.kind === 'strum' && <div className="labchord"><ChordDiagram chord={CHORDS[w.chord]} marks={CHORDS[w.chord].frets.map((_, s) => (w.dead.includes(s) ? 'dead' : null))} label={prompt.title} /></div>}
         </section>
 
-        <section className="stack tight" aria-label="All prompts">
+        <section className="stack tight" aria-label="All Prompts">
           <div className="row">
-            <div className="seg"><Button small on={!all} onClick={() => { setAll(false); if (!prompt.first) choose(LAB_PROMPTS[0].id); }}>First session</Button>
+            <div className="seg"><Button small on={!all} onClick={() => { setAll(false); if (!prompt.first) choose(LAB_PROMPTS[0].id); }}>First Session</Button>
             <Button small on={all} onClick={() => setAll(true)}>Everything</Button></div>
-            <span className="soft num" data-testid="finished">{finished} of {list.length} done</span>
+            <span className="soft num" data-testid="finished">{finished} of {list.length} Done</span>
           </div>
           <div className="prompts">
             {LAB_GROUPS.filter((g) => list.some((p) => p.group === g)).map((g) => (
@@ -203,7 +204,7 @@ export function TestLab(): ReactNode {
                 <h3>{g}</h3>
                 {list.filter((p) => p.group === g).map((p) => (
                   <button key={p.id} className={p.id === id ? 'on' : ''} aria-current={p.id === id} onClick={() => choose(p.id)}>
-                    <span className="num">{count(p) >= p.takes ? '✓' : `${count(p)}/${p.takes}`}</span> {p.title}{p.attack === 'fingers' ? ', fingers' : ''}
+                    <span className="num">{count(p) >= p.takes ? '✓' : `${count(p)}/${p.takes}`}</span> {p.title}{p.attack === 'fingers' ? ', Fingers' : ''}
                   </button>
                 ))}
               </div>
@@ -250,5 +251,5 @@ function LabTab(props: { prompt: LabPrompt; zero: number | null }): ReactNode {
     raf = requestAnimationFrame(draw);
     return () => cancelAnimationFrame(raf);
   }, [w]);
-  return <div className="stage labtab"><canvas ref={canvas} role="img" aria-label="What to play, as tab" /></div>;
+  return <div className="stage labtab"><canvas ref={canvas} role="img" aria-label="What to Play, as Tab" /></div>;
 }

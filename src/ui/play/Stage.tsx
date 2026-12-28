@@ -73,7 +73,7 @@ export function Stage(props: { player: Player; view: View; onSeek?: (bar: number
   return (
     <div className={`playarea ${hasChords ? '' : 'solo'}`}>
       <div className="stage" data-view={view}>
-        <canvas ref={canvas} role="img" aria-label={view === 'tab' ? 'Scrolling tab' : 'Note highway'} />
+        <canvas ref={canvas} role="img" aria-label={view === 'tab' ? 'Scrolling Tab' : 'Note Highway'} />
       </div>
       {hasChords && chord && <MiniChord name={chord} shape={shapeFor(chord)} />}
       <div className="progress" aria-hidden>

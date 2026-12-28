@@ -3,6 +3,7 @@ import { audio } from '../app/state';
 import { sim } from '../app/sim';
 import { STRINGS, centsBetween, midiToHz } from '../engine/music';
 import { useAudioEvents } from './bits';
+import { headline, titleCase } from './title';
 
 export const IN_TUNE_CENTS = 5;
 
@@ -72,13 +73,13 @@ export function TunerView(props: { onAllTuned?: () => void }): ReactNode {
         ))}
         {now && <line x1={x * 5.6} x2={x * 5.6} y1={8} y2={84} stroke={ok ? 'var(--good)' : 'var(--pilot)'} strokeWidth={9} strokeLinecap="round" />}
       </svg>
-      <div className="say" role="status">{text}</div>
+      <div className="say" role="status">{headline(text)}</div>
       <div className="also num">{now ? `${cents > 0 ? '+' : ''}${cents.toFixed(0)} cents` : ' '}</div>
       <div className="strings">
         {STRINGS.map((s) => (
           <div key={s.index} className={`stringcard ${done[s.index] ? 'ok' : ''} ${now?.string === s.index ? 'on' : ''}`}>
             {s.letter}
-            <small>{done[s.index] ? '✓ tuned' : now?.string === s.index ? 'tuning' : s.name.length > 1 ? s.name.split(' ')[0] : ''}</small>
+            <small>{done[s.index] ? '✓ Tuned' : now?.string === s.index ? 'Tuning' : s.name.length > 1 ? titleCase(s.name.split(' ')[0]) : ''}</small>
           </div>
         ))}
       </div>

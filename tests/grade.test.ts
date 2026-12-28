@@ -40,6 +40,11 @@ describe('grading', () => {
     expect(grade(travis, play(travis, () => ({ verdict: 'early', offset: -0.09 })), none).feedback.focus).toBe('early');
     expect(grade(travis, play(travis, (_, i) => ({ offset: i % 2 ? 0.045 : -0.045 })), none).feedback.focus).toBe('uneven');
   });
+  it('talks about timing when nearly everything is late, even if a few notes are missing', () => {
+    const late = (every: number): Map<number, JudgedNote> => play(travis, (_, i) => (i % every === 0 ? miss : { verdict: 'late', offset: 0.09 }));
+    expect(grade(travis, late(20), none).feedback.focus).toBe('late');
+    expect(grade(travis, late(3), none).feedback.focus).not.toBe('late');
+  });
   it('notices bass notes that stop too soon', () => {
     const d = new Map<number, NoteDetail>(travis.map((n) => [n.id, { id: n.id, techniques: [], held: n.voice === 'bass' ? 0.4 : 1 }]));
     const r = grade(travis, play(travis), d);

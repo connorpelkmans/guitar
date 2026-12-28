@@ -253,7 +253,7 @@ export function drawTab(g: CanvasRenderingContext2D, w: number, h: number, dpr: 
     g.fill();
     text(String(count), head, (top + bottom) / 2 + u * 0.3, u * 6, look.pilot, { align: 'center' });
   } else if (last && now - last.at < 0.7 && player.state.mode === 'perform') {
-    const word = { hit: 'Hit', early: 'Early', late: 'Late', wrong: 'Wrong note', miss: 'Missed', uncertain: 'Unsure' }[last.verdict];
+    const word = { hit: 'Hit', early: 'Early', late: 'Late', wrong: 'Wrong Note', miss: 'Missed', uncertain: 'Unsure' }[last.verdict];
     g.globalAlpha = 1 - Math.max(0, (now - last.at - 0.4) / 0.3);
     text(word, head, u * 1.35, u * 1.75, last.verdict === 'hit' ? look.good : last.verdict === 'uncertain' ? look.unsure : last.verdict === 'miss' || last.verdict === 'wrong' ? look.bad : look.warn, { align: 'center' });
     g.globalAlpha = 1;
