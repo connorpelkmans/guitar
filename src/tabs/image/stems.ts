@@ -175,18 +175,23 @@ export function beamOnLine(strip: Strip, x: number, tip: number, y0: number, thi
 
 interface Upright { x: number; from: number; to: number; up: boolean }
 
-/** Is there ink from the tip of one stem to the tip of the other that is clearly thicker than a line of the staff? */
-export function beamBetween(strip: Strip, a: Upright, b: Upright, thick: number): boolean {
+/**
+ * Is there ink from the tip of one stem to the tip of the other that is clearly thicker than a line of the staff?
+ * `after`: the same for a further beam, after this many others.
+ */
+export function beamBetween(strip: Strip, a: Upright, b: Upright, thick: number, after = 0): boolean {
   const { w, h, data } = strip;
   const tip = (s: Upright): number => (s.up ? s.from : s.to);
   if (b.x - a.x < GAP || Math.abs(tip(b) - tip(a)) > (b.x - a.x) * 0.6) return false;
+  const inner = after ? (a.up ? 1 : -1) * (after * PITCH + BEAM / 2) : 0;
+  const reach = after ? 6 : 9;
   let on = 0;
   let n = 0;
   for (let x = Math.round(a.x) + 4; x <= b.x - 4; x += 2) {
-    const y = tip(a) + ((tip(b) - tip(a)) * (x - a.x)) / (b.x - a.x);
+    const y = tip(a) + ((tip(b) - tip(a)) * (x - a.x)) / (b.x - a.x) + inner;
     let most = 0;
     let run = 0;
-    for (let r = Math.max(0, Math.round(y) - 9); r <= Math.min(h - 1, Math.round(y) + 9); r++) {
+    for (let r = Math.max(0, Math.round(y) - reach); r <= Math.min(h - 1, Math.round(y) + reach); r++) {
       run = data[r * w + x] > 95 ? run + 1 : 0;
       most = Math.max(most, run);
     }
@@ -224,6 +229,13 @@ export function flagsAt(strip: Strip, x: number, tip: number, dir: 1 | -1, room 
     if (v > first * 1.05) [first, off] = [v, o];
   }
   if (first < Math.max(40, (most / 39) * 0.4)) return 0;
+  // A flag grows out of the stem. The number of a finger stands beside it, with some paper in between.
+  let grown = false;
+  for (let k = 0; k <= 20 && !grown; k++) {
+    const far = Math.max(at(k, stem + 5), at(k, stem + 6));
+    grown = far > 60 && [1, 2, 3, 4].every((c) => at(k, stem + c) > far * 0.55);
+  }
+  if (!grown) return 0;
   let n = 1;
   while (n < 3 && off + 9 + n * GAP < room && swing(off + 6 + n * GAP, off + 11 + n * GAP) > first * 0.45) n++;
   return n;

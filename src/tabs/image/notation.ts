@@ -126,7 +126,7 @@ function cutOut(page: Ink, { staff, above = 8.5, below = 8.5, head = false }: As
 
 /** Clef, key and time signature, then where the music starts. */
 function headOf(staff: Staff, strip: Strip, shift: number, symbols: Sym[]): StaffNotes {
-  const left = strip.fromPageX(staff.x0);
+  const left = linesFrom(strip, strip.top + shift, strip.fromPageX(staff.x0));
   let clef: Clef | null = null;
   const at = symbols.filter((s) => isClef(s.kind) && s.x < left + GAP * 5).sort((a, b) => b.p - a.p)[0];
   let from = left + GAP * 0.3;
@@ -162,6 +162,23 @@ function headOf(staff: Staff, strip: Strip, shift: number, symbols: Sym[]): Staf
     return x === undefined ? [] : [{ x, start: false, end: false, double: false }];
   });
   return { staff, strip, shift, symbols, clef, key, meter: meter?.meter, from, lines };
+}
+
+/** Where the lines really begin. In the first row there is often a name or a number before them. */
+function linesFrom(strip: Strip, y0: number, left: number): number {
+  const { w, h, data } = strip;
+  const least = Math.min(80, lineDark(strip, y0 - strip.top) * 0.45);
+  const begin = Math.max(0, Math.round(left));
+  for (let x = begin; x < Math.min(w, begin + GAP * 24); x += 4) {
+    let full = 0;
+    for (let k = 0; k < 5; k++) {
+      let on = 0;
+      for (let c = x; c < x + 40; c += 2) if (c < w && [-2, -1, 0, 1, 2].some((d) => data[Math.max(0, Math.min(h - 1, y0 + k * GAP + d)) * w + c] > least)) on++;
+      if (on >= 18) full++;
+    }
+    if (full >= 4) return x - begin > GAP ? x : left;
+  }
+  return left;
 }
 
 /** A bar line runs from the top line to the bottom one, or on to the next staff. Stems and stacks of heads end elsewhere. */
@@ -237,7 +254,14 @@ export function readSpans(s: StaffNotes, lines: readonly BarLine[], pageNumber: 
     out.push(span);
     x0 = x1;
   };
-  for (const l of lines) if (l.x > s.from) close(l.x, l);
+  for (const l of lines) {
+    if (l.x <= s.from) continue;
+    // A repeat sign at the very beginning has no bar before it.
+    if (out.length === 0 && l.start && !l.end && l.x - s.from < GAP * 4 && !events.some((e) => e.x < l.x)) {
+      open = true;
+      x0 = l.x;
+    } else close(l.x, l);
+  }
   if (events.some((e) => e.x > x0) && end - x0 > GAP * 2) close(end, null);
   return out;
 }
@@ -478,6 +502,13 @@ function eventsIn(s: StaffNotes, lines: readonly BarLine[], pageNumber: number):
       joined.set(e, next);
     }
   });
+  // So can the second beam lie on a line of the staff.
+  for (const [a, b] of joined) for (let k = Math.min(a.stem!.strokes, b.stem!.strokes); k < 3 && beamBetween(strip, a.stem!, b.stem!, least, k); k++) {
+    for (const q of [a, b]) if (q.stem!.strokes === k) {
+      q.stem!.strokes = k + 1;
+      q.options = optionsFor(1 / 2 ** (k + 1), q.dots, true);
+    }
+  }
   // What looks like a hollow head without a stem in there is the gap between two beams.
   for (const [a, b] of joined) for (let i = out.length - 1; i >= 0; i--) {
     const e = out[i];
