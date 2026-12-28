@@ -1,7 +1,7 @@
 /** Take screenshots of the main screens with the simulated guitar: npx tsx e2e/shots/shots.ts <folder> [name...] */
 import { mkdirSync } from 'node:fs';
 import { chromium, type Page } from '@playwright/test';
-import { autoPlay, openWithSim, setMute } from '../helpers';
+import { guitarPro, autoPlay, openWithSim, setMute } from '../helpers';
 
 const [dir = 'shots', ...only] = process.argv.slice(2);
 mkdirSync(dir, { recursive: true });
@@ -29,6 +29,9 @@ const SHOTS: Shot[] = [
   { name: 'play-highway', path: '/play/s3-night-bus', prepare: async (p) => { await autoPlay(p); await p.keyboard.press('v'); await p.keyboard.press('Space'); await p.waitForTimeout(9000); } },
   { name: 'play-strum', path: '/play/f8-strumming', prepare: async (p) => { await autoPlay(p); await p.keyboard.press('Space'); await p.waitForTimeout(14500); } },
   { name: 'play-wait', path: '/play/f4-little-steps', prepare: async (p) => { await p.getByRole('button', { name: 'Wait for me' }).waitFor(); await p.keyboard.press('w'); await p.waitForTimeout(1200); await p.keyboard.press('g'); await p.waitForTimeout(1800); } },
+  { name: 'import', path: '/import/riffs', prepare: async (p) => { await p.getByTestId('file').setInputFiles({ name: 'garage.gp', mimeType: 'application/octet-stream', buffer: guitarPro() }); await p.getByTestId('remarks').waitFor(); } },
+  { name: 'setup-amp', path: '/setup', prepare: async (p) => { await p.getByRole('button', { name: 'Crunch' }).click(); } },
+  { name: 'calibrate-palm', path: '/calibrate/palm', prepare: async (p) => { await autoPlay(p); await p.waitForTimeout(3500); } },
   { name: 'play-done', path: '/play/r7-bends', prepare: async (p) => { await autoPlay(p); await p.keyboard.press('Space'); await p.getByTestId('score').waitFor({ timeout: 60_000 }); await p.waitForTimeout(1800); } },
 ];
 

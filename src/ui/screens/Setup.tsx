@@ -48,8 +48,11 @@ function Channels(): ReactNode {
   );
 }
 
+const AMPS = [{ id: 'off', name: 'Off' }, { id: 'clean', name: 'Clean' }, { id: 'crunch', name: 'Crunch' }, { id: 'distortion', name: 'Distortion' }] as const;
+
 export function Setup(): ReactNode {
   const app = useApp();
+  const amp = app.settings.amp;
   const status = useInputStatus();
   const [devices, setDevices] = useState<DeviceInfo[]>([]);
 
@@ -113,10 +116,28 @@ export function Setup(): ReactNode {
         <Notice>
           <b>Listen through your interface, not through here.</b> Turn on “direct monitor” on the interface: it has no delay. Sound that goes through the browser always lags.
           <label className="check" style={{ marginTop: '0.6rem' }}>
-            <input type="checkbox" checked={app.settings.monitoring} onChange={(e) => void actions.updateSettings({ monitoring: e.target.checked })} />
+            <input type="checkbox" checked={app.settings.monitoring || amp !== 'off'} disabled={amp !== 'off'} onChange={(e) => void actions.updateSettings({ monitoring: e.target.checked })} />
             Play my guitar through the browser anyway (delayed, and it can feed back through speakers)
           </label>
         </Notice>
+      )}
+      {on && (
+        <div className={`notice ${amp === 'off' ? '' : 'warn'}`}>
+          <span className="mark" aria-hidden>{amp === 'off' ? 'i' : '!'}</span>
+          <div className="grow">
+            <b>Amp sound</b> <span className="soft">for your ears only. FretCoach always listens to the dry guitar.</span>
+            <div className="row" role="group" aria-label="Amp sound" style={{ margin: '0.6rem 0' }}>
+              {AMPS.map((a) => <Button key={a.id} small on={amp === a.id} onClick={() => void actions.updateSettings({ amp: a.id })}>{a.name}</Button>)}
+            </div>
+            {amp !== 'off' && real && (
+              <span data-testid="amp-warning">
+                You’ll hear yourself about {Math.max(10, Math.round(((status.inputLatency ?? 0.01) + status.outputLatency) * 1000))} ms late, because this sound goes through the browser. Turn direct monitoring on your interface off while you use it.{' '}
+                <b>Wear headphones:</b> speakers near the guitar can start to howl, above all with crunch and distortion.
+              </span>
+            )}
+            {amp !== 'off' && !real && <span data-testid="amp-warning">With a real guitar this sound lags a little and can howl through speakers. Wear headphones then.</span>}
+          </div>
+        </div>
       )}
       {on && (
         <p className="soft small num">

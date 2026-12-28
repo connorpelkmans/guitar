@@ -114,7 +114,7 @@ function PlayChart(props: { chart: Chart; trainer: boolean }): ReactNode {
   const focus = busy && s.mode !== 'wait';
   const showMessage = !focus || (s.loop && (s.report !== null || s.trainer !== null)) || s.mode === 'demo';
   return (
-    <main className={`screen wide play ${focus ? 'focus' : ''}`}>
+    <main className={`screen wide play ${focus ? 'focus' : busy ? 'waiting' : ''}`}>
       <div className="row spread">
         <div className="row tight">
           <Button small kind="quiet" onClick={() => go(`/path/${item.path}`)}>‹ {path.title}</Button>
@@ -148,7 +148,7 @@ function PlayChart(props: { chart: Chart; trainer: boolean }): ReactNode {
           {focus && <Speed s={s} setSpeed={setSpeed} />}
           {trainer && trouble.length > 0 && <Button hotkey="M" onClick={() => player.loopTrouble()}>Loop the {trouble.length === 1 ? 'note' : `${trouble.length} notes`} I miss</Button>}
         </div>
-        {!focus && <div className="row tight controls">
+        {!focus && !busy && <div className="row tight controls">
           <Speed s={s} setSpeed={setSpeed} />
           <label className="check">Loop
             <select aria-label="Loop length" value={count} onChange={(e) => section(from, Number(e.target.value))}>

@@ -220,3 +220,18 @@ dialog::backdrop { background: rgb(0 0 0 / 0.7); }
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; animation: none !important; }
 }
+
+/* Import */
+.drop { display: flex; align-items: center; gap: var(--gap); padding: 1.6rem; border: 3px dashed var(--line); border-radius: var(--round); }
+.drop.small { padding: 0.7rem 1rem; }
+.drop.over { border-color: var(--accent); background: var(--panel); }
+.tracks { border: 0; padding: 0; margin: 0; display: grid; gap: 0.5rem; }
+.tracks legend { font: 700 1.6rem/1.2 var(--display); margin-bottom: 0.5rem; }
+.tracks label { display: flex; gap: 0.9rem; align-items: center; padding: 0.8rem 1.1rem; background: var(--panel); border: 2px solid var(--line); border-radius: var(--round); cursor: pointer; }
+.tracks label.on { border-color: var(--accent); }
+.tracks label.off { cursor: not-allowed; color: var(--soft); }
+.tracks input { width: 1.4rem; height: 1.4rem; accent-color: var(--accent); }
+.tracks b, .tracks .why { display: block; }
+.import ul { margin: 0.4rem 0 0; padding-left: 1.2rem; }
+.field { display: flex; gap: 0.8rem; align-items: center; }
+.own { display: grid; grid-template-columns: 1fr auto auto; gap: 0.5rem; align-items: center; }

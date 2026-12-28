@@ -147,7 +147,9 @@ export const actions = {
 
 export function applySound(s: Settings): void {
   audio.setSimAudible(s.simAudible);
-  audio.setMonitoring(s.monitoring);
+  // An amp can only be heard through the browser, so choosing one turns that on.
+  audio.setMonitoring(s.monitoring || s.amp !== 'off');
+  audio.setAmp(s.amp);
   if (audio.master && audio.ctx) audio.master.gain.setTargetAtTime(s.volume, audio.ctx.currentTime, 0.02);
 }
 

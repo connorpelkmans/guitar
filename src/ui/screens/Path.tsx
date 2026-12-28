@@ -13,6 +13,12 @@ export function Path(props: { id: string }): ReactNode {
   const path = PATHS.find((p) => p.id === props.id) ?? PATHS[0];
   const [own, setOwn] = useState<PathItem[]>([]);
   useEffect(() => void storage.imports().then((all) => setOwn(all.filter((i) => i.path === path.id).map((i) => itemFor(i.chart as Chart)))), [path.id]);
+  const [removing, setRemoving] = useState<string | null>(null);
+  const remove = async (id: string): Promise<void> => {
+    await storage.removeImport(id);
+    setOwn((all) => all.filter((i) => i.id !== id));
+    setRemoving(null);
+  };
   const items = itemsOf(path.id as PathId);
   const next = nextStep(path.id, app.progress.items);
   useKeys({ n: next ? () => go(routeOf(next)) : undefined });
@@ -34,7 +40,21 @@ export function Path(props: { id: string }): ReactNode {
         <div className="stack">
           {list('Riffs', items.filter((i) => i.kind === 'riff'))}
           {list('Songs', items.filter((i) => i.kind === 'song'))}
-          {list('My own songs', own)}
+          {own.length > 0 && (
+            <section className="stack tight">
+              <h2>My own songs</h2>
+              <div className="list">
+                {own.map((i) => (
+                  <div key={i.id} className="own">
+                    <Row item={i} next={false} n={null} />
+                    {removing === i.id
+                      ? <><Button small onClick={() => void remove(i.id)}>Remove it</Button><Button small onClick={() => setRemoving(null)}>Keep it</Button></>
+                      : <Button small kind="quiet" title={`Remove ${i.title}`} onClick={() => setRemoving(i.id)}>Remove</Button>}
+                  </div>
+                ))}
+              </div>
+            </section>
+          )}
           <div><Button onClick={() => go(`/import/${path.id}`)}>Add my own song (Guitar Pro, MusicXML)</Button></div>
         </div>
       </div>

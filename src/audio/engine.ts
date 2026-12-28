@@ -1,6 +1,7 @@
 /** Owns the AudioContext, the input (real or simulated), the capture worklet and the analysis worker. */
 import type { GuitarProfile } from '../engine/profile';
 import type { Command, SessionEvent } from '../engine/session';
+import { makeAmp, type Amp, type AmpKind } from './amp';
 import AnalysisWorker from './analysis.worker?worker';
 import { SimInput } from './simInput';
 
@@ -54,6 +55,11 @@ export class AudioEngine {
   private source: AudioNode | null = null;
   private monitorGain: GainNode | null = null;
   private simMonitor: GainNode | null = null;
+  /** The guitar as you hear it: the chosen channel only, then the amp if one is on. Detection never listens here. */
+  private listen: GainNode | null = null;
+  private amp: Amp | null = null;
+  private ampKind: AmpKind = 'off';
+  private splitter: ChannelSplitterNode | null = null;
   private readonly listeners = new Set<EventListener>();
   private readonly statusListeners = new Set<() => void>();
   private ready: Promise<void> | null = null;
@@ -122,9 +128,11 @@ export class AudioEngine {
     this.master.connect(ctx.destination);
     this.monitorGain = ctx.createGain();
     this.monitorGain.gain.value = 0;
-    this.monitorGain.connect(ctx.destination);
     this.simMonitor = ctx.createGain();
-    this.simMonitor.connect(ctx.destination);
+    this.listen = ctx.createGain();
+    this.monitorGain.connect(this.listen);
+    this.simMonitor.connect(this.listen);
+    this.wireAmp();
     this.setStatus({ contextRate: ctx.sampleRate, outputLatency: ctx.outputLatency || ctx.baseLatency });
     if (this.profile) this.command({ type: 'profile', profile: this.profile });
   }
@@ -146,6 +154,8 @@ export class AudioEngine {
   private disconnect(): void {
     this.source?.disconnect();
     this.source = null;
+    this.splitter?.disconnect();
+    this.splitter = null;
     this.stream?.getTracks().forEach((t) => {
       t.onended = null;
       t.stop();
@@ -191,7 +201,9 @@ export class AudioEngine {
       this.stream = stream;
       const node = this.ctx!.createMediaStreamSource(stream);
       node.connect(this.capture!);
-      if (this.monitorGain) node.connect(this.monitorGain);
+      this.splitter = this.ctx!.createChannelSplitter(Math.min(32, Math.max(1, s.channelCount ?? 2)));
+      node.connect(this.splitter);
+      this.routeMonitor(channel);
       this.source = node;
       this.capture!.port.postMessage({ channel });
       const stuck = (['echoCancellation', 'noiseSuppression', 'autoGainControl'] as const).filter((k) => {
@@ -232,7 +244,32 @@ export class AudioEngine {
     if (this.wanted?.kind === 'device') await this.openDevice(this.wanted.deviceId, this.wanted.channel);
   }
 
+  /** Only the guitar's own channel, so it sounds in both ears and nothing else on the interface is heard. */
+  private routeMonitor(channel: number): void {
+    if (!this.splitter || !this.monitorGain) return;
+    this.splitter.disconnect();
+    this.splitter.connect(this.monitorGain, Math.min(channel, this.splitter.numberOfOutputs - 1));
+  }
+
+  private wireAmp(): void {
+    if (!this.ctx || !this.listen) return;
+    this.listen.disconnect();
+    this.amp?.output.disconnect();
+    this.amp = this.ampKind === 'off' ? null : makeAmp(this.ctx, this.ampKind);
+    if (this.amp) {
+      this.listen.connect(this.amp.input);
+      this.amp.output.connect(this.ctx.destination);
+    } else this.listen.connect(this.ctx.destination);
+  }
+
+  setAmp(kind: AmpKind): void {
+    if (kind === this.ampKind) return;
+    this.ampKind = kind;
+    this.wireAmp();
+  }
+
   setChannel(channel: number): void {
+    this.routeMonitor(channel);
     this.capture?.port.postMessage({ channel });
     if (this.wanted) this.wanted.channel = channel;
     this.setStatus({ channel });

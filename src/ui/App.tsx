@@ -1,11 +1,13 @@
 import { useEffect, type ReactNode } from 'react';
 import { actions, useApp } from '../app/state';
+import { PATHS } from '../coach/lessons';
 import { Button } from './bits';
 import { go, useRoute } from './route';
 import { Calibrate } from './screens/Calibrate';
 import { Debug } from './screens/Debug';
 import { Doctor } from './screens/Doctor';
 import { Home } from './screens/Home';
+import { Import } from './screens/Import';
 import { Lesson } from './screens/Lesson';
 import { Path } from './screens/Path';
 import { Play } from './screens/Play';
@@ -41,6 +43,7 @@ function Screen(): ReactNode {
     case 'lesson': return <Lesson id={arg ?? 'tuning'} />;
     case 'play': return <Play id={arg ?? ''} trainer={false} />;
     case 'train': return <Play id={arg ?? ''} trainer />;
+    case 'import': return <Import path={(PATHS.find((p) => p.id === arg) ?? PATHS[0]).id} />;
     case 'debug': return <Debug />;
     default: return <Home />;
   }

@@ -108,7 +108,8 @@ export function drawHighway(g: CanvasRenderingContext2D, w: number, h: number, p
     g.stroke();
     g.globalAlpha = 1;
   }
-  for (const n of visible) {
+  // Notes already played go underneath: the number that matters is the next one.
+  for (const n of [...visible.filter((v) => depth(v.time) < 0), ...visible.filter((v) => depth(v.time) >= 0)]) {
     const { d, mark, good, held, y, x, color, size } = place(n);
     if (held && depth(n.time + Math.max(0.12, n.duration * 0.7)) < 0) continue;
     const tall = size * 0.72;

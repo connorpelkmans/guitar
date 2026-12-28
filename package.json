@@ -22,6 +22,7 @@
     "check": "npm run typecheck && npm run test && npm run build && npm run e2e"
   },
   "dependencies": {
+    "@coderline/alphatab": "^1.9.0",
     "@fontsource/barlow": "^6.0.1",
     "@fontsource/barlow-condensed": "^6.0.1",
     "idb": "^8.0.4",

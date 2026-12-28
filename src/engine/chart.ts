@@ -78,6 +78,8 @@ export interface ChartProblem {
   /** Position in the bar's note list. */
   note: number | null;
   message: string;
+  /** The chart is well formed, but this looks too hard for a human hand. Imported songs may keep such spots. */
+  hand?: boolean;
 }
 
 export const barBeats = (chart: Pick<Chart, 'meter'>, bar: Pick<ChartBar, 'meter'>): number => {
@@ -127,6 +129,7 @@ export function placeNotes(chart: Pick<Chart, 'meter' | 'bars'>): { notes: Place
 export function validateChart(value: unknown): ChartProblem[] {
   const out: ChartProblem[] = [];
   const bad = (message: string, bar: number | null = null, note: number | null = null): void => void out.push({ bar, note, message });
+  const hard = (message: string, bar: number, note: number): void => void out.push({ bar, note, message, hand: true });
   const c = value as Partial<Chart> | null;
   if (!c || typeof c !== 'object' || c.format !== CHART_FORMAT) return [{ bar: null, note: null, message: 'Not a FretCoach chart (missing "format": "fretcoach-chart")' }];
   if (c.version !== CHART_VERSION) return [{ bar: null, note: null, message: `Chart version ${String(c.version)} is not supported` }];
@@ -203,9 +206,9 @@ export function validateChart(value: unknown): ChartProblem[] {
     const span = stretch(fretted);
     if (span > MAX_STRETCH_MM) {
       const f = fretted.map((n) => n.fret);
-      bad(`Impossible stretch: frets ${Math.min(...f)} to ${Math.max(...f)} at once`, first.bar, first.index);
+      hard(`Impossible stretch: frets ${Math.min(...f)} to ${Math.max(...f)} at once`, first.bar, first.index);
     }
-    if (fingersNeeded(fretted) > 4) bad(`Needs ${fingersNeeded(fretted)} fingers at once`, first.bar, first.index);
+    if (fingersNeeded(fretted) > 4) hard(`Needs ${fingersNeeded(fretted)} fingers at once`, first.bar, first.index);
     const fingers = g.map((n) => n.finger).filter(Boolean);
     if (new Set(fingers).size !== fingers.length) bad('One picking finger can\'t pluck two strings at once', first.bar, first.index);
     if (new Set(g.map((n) => n.pick).filter(Boolean)).size > 1) bad('A strum goes one way at a time', first.bar, first.index);
@@ -216,13 +219,13 @@ export function validateChart(value: unknown): ChartProblem[] {
       if (lastHand && !g.some((n) => n.slide)) {
         const seconds = (start - lastHand.start) * secondsPerBeat;
         const jump = Math.max(high - lastHand.low, lastHand.high - low) - MAX_STRETCH_MM;
-        if (jump > 0 && jump / seconds > MAX_SHIFT_SPEED) bad('Hand can\'t jump that far that fast', first.bar, first.index);
+        if (jump > 0 && jump / seconds > MAX_SHIFT_SPEED) hard('Hand can\'t jump that far that fast', first.bar, first.index);
       }
       lastHand = { start, low, high };
     }
     if (g.some((n) => !n.hammerOn && !n.pullOff && !n.slide)) {
       const seconds = (start - lastPluck) * secondsPerBeat;
-      if (seconds < 1 / MAX_PLUCKS_PER_SECOND - EPS) bad('Notes come faster than anyone can pick', first.bar, first.index);
+      if (seconds < 1 / MAX_PLUCKS_PER_SECOND - EPS) hard('Notes come faster than anyone can pick', first.bar, first.index);
       lastPluck = start;
     }
   }

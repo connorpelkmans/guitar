@@ -1,3 +1,4 @@
+import * as alphaTab from '@coderline/alphatab/core';
 import { expect, type Page } from '@playwright/test';
 import { calibrateSim } from '../src/engine/sim/corpus';
 import { makeGuitar } from '../src/engine/sim/guitar';
@@ -5,7 +6,7 @@ import { makeGuitar } from '../src/engine/sim/guitar';
 /** Profile of the app's own simulated guitar, built with the same code the calibration screen uses. */
 const simGuitar = makeGuitar(2024);
 simGuitar.gainDb = -3;
-const profile = calibrateSim('modal', simGuitar, 48000);
+export const profile = calibrateSim('modal', simGuitar, 48000);
 
 type Kv = Record<string, unknown>;
 
@@ -62,3 +63,13 @@ export const readKv = <T>(page: Page, key: string): Promise<T> =>
     db.close();
     return v;
   }, key) as Promise<T>;
+
+/** A Guitar Pro 7 file written on the spot, so no one's song is in the repository. */
+export function guitarPro(): Buffer {
+  const tex = `\\title "Garage Door" \\tempo 100
+.
+\\track "Rhythm" \\staff {tabs} \\tuning (E4 B3 G3 D3 A2 E2) \\section "Riff" 0.6{pm}.4 3.6.4 0.6{pm}.4 5.6.4 | 7.5{h}.4 9.5.4 7.5.2 | 12.6{nh}.1 | (0.6 2.5 2.4).1
+\\track "Low" \\staff {tabs} \\tuning (E4 B3 G3 D3 A2 D2) 0.6.1 | 0.6.1 | 0.6.1 | 0.6.1
+\\track "Kit" \\instrument percussion \\articulation defaults KickHit.1 | KickHit.1 | KickHit.1 | KickHit.1`;
+  return Buffer.from(new alphaTab.exporter.Gp7Exporter().export(alphaTab.importer.ScoreLoader.loadAlphaTex(tex), null as never));
+}
