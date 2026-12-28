@@ -32,10 +32,10 @@ export function shapeGuitar(m: GuitarModel, choice: Pick<GuitarChoice, 'guard'>)
   const line = outlineOf(m);
   const xs = line.map((p) => p[0]);
   const ys = line.map((p) => p[1]);
-  const x0 = Math.min(...xs) - 2;
-  const y0 = Math.min(...ys) - 2;
-  const w = Math.max(...xs) + 2 - x0;
-  const h = Math.max(...ys) + 2 - y0;
+  const x0 = Math.min(...xs) - 12;
+  const y0 = Math.min(...ys) - 12;
+  const w = Math.max(...xs) + 12 - x0;
+  const h = Math.max(...ys) + 12 - y0;
 
   // ----- Body
   const curved = m.arch || m.contour || m.holes;
@@ -358,7 +358,7 @@ function headstock(m: GuitarModel, parts: Parts, nutX: number, flat: boolean): (
   }
   if (h.angle > 0 && n === 6 && m.head !== 'slotted') {
     join(parts.black, moved(plate(trace([[9, 11, 'c', 3], [12, 11], [26, 8], [36, 0], [26, -8], [12, -11], [9, -11, 'c', 3]]), 0, 1.4, 0.4), at));
-    if (m.headFace !== 'neck') join(parts.inlay, moved(plate([[h.posts[1].u + 34, 0], [h.posts[1].u + 40, 8], [h.posts[1].u + 60, 0], [h.posts[1].u + 40, -8]], 0, 0.15, 0.05), at));
+    if (m.headFace !== 'neck' && !flat && h.posts.some((p) => p.side < 0)) join(parts.inlay, moved(plate([[h.posts[1].u + 34, 0], [h.posts[1].u + 40, 8], [h.posts[1].u + 60, 0], [h.posts[1].u + 40, -8]], 0, 0.15, 0.05), at));
   }
   if (flat) join(parts.metal, moved(turned(n === 4 ? 116 : 96, n === 4 ? -24 : -14, 0, [[2, 0], [2, 3.4], [6, 3.6], [5.4, 5], [0, 5.2]], 12), at));
   return (s) => {

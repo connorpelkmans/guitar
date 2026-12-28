@@ -125,9 +125,15 @@ export function body(outline: readonly Point[], top: Slab, bottom: Slab, uv: (x:
     const j = (i + 1) % n;
     const ni = [out[i][0], out[i][1], 0];
     const nj = [out[j][0], out[j][1], 0];
-    const ui = uv(line[i][0], line[i][1]);
-    const uj = uv(line[j][0], line[j][1]);
-    side.quad(b.rim[i], b.rim[j], a.rim[j], a.rim[i], ni, nj, nj, ni, ui, uj, uj, ui);
+    // The paint picture goes on a little outside the outline; the sides take their colour from there, so nothing at the edge is drawn out into stripes.
+    const at = (k: number, off: number): [number, number] => uv(line[k][0] + out[k][0] * off, line[k][1] + out[k][1] * off);
+    const up = (k: number, t: number): [number, number, number] => [a.rim[k][0], a.rim[k][1], b.rim[k][2] + (a.rim[k][2] - b.rim[k][2]) * t];
+    const rows = [[0, 0], [0.16, 8], [0.84, 8], [1, 0]];
+    for (let r = 0; r < 3; r++) {
+      const [t0, o0] = rows[r];
+      const [t1, o1] = rows[r + 1];
+      side.quad(up(i, t0), up(j, t0), up(j, t1), up(i, t1), ni, nj, nj, ni, at(i, o0), at(j, o0), at(j, o1), at(i, o1));
+    }
   }
   return { top: a.mesh, side, bottom: b.mesh };
 }

@@ -128,7 +128,8 @@ export function paintBody(paint: Paint, shape: Shape, w: number, h: number, back
       const gx = ((i + 0.5) / w) * (gw - 1);
       const i0 = Math.min(gw - 2, Math.floor(gx));
       const g = j0 * gw + i0;
-      const d = Math.max(0, mix(mix(grid[g], grid[g + 1], gx - i0), mix(grid[g + gw], grid[g + gw + 1], gx - i0), gy - j0));
+      const far = mix(mix(grid[g], grid[g + 1], gx - i0), mix(grid[g + gw], grid[g + gw + 1], gx - i0), gy - j0);
+      const d = Math.max(0, far);
       let c: RGB;
       if (other) {
         c = paint.back!.wood ? wood(paint.back!.wood, x, y) : [1, 1, 1];
@@ -178,7 +179,7 @@ export function paintBody(paint: Paint, shape: Shape, w: number, h: number, back
         }
         if (paint.worn) {
           // Lacquer goes first where arms and belts rub: the edges and the forearm spot.
-          const rub = Math.min(1, paint.worn * (smooth(24, 0, d) * 0.85 + smooth(64, 8, Math.hypot(x + 55, (y - 140) * 0.8)) * 0.6));
+          const rub = Math.min(1, paint.worn * (smooth(24, 0, d) * smooth(-7, 1, far) * 0.85 + smooth(64, 8, Math.hypot(x + 55, (y - 140) * 0.8)) * 0.6));
           const v = fbm(x * 0.045 + seed, y * 0.06) * 0.72 + noise(x * 0.32, y * 0.4) * 0.28;
           const bare = smooth(0.8 - rub * 0.4, 0.84 - rub * 0.4, v);
           const edge = smooth(0.76 - rub * 0.4, 0.79 - rub * 0.4, v);
