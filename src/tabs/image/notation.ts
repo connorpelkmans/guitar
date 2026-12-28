@@ -57,6 +57,8 @@ export interface Span {
   key?: number;
   box: Box;
   repeatStart?: boolean;
+  /** How many grace notes there are. They aren't read any further. */
+  small?: number;
 }
 
 export type ClefKind = 'G' | 'F' | 'C' | 'P';
@@ -246,6 +248,8 @@ export function readSpans(s: StaffNotes, lines: readonly BarLine[], pageNumber: 
     const b = strip.toPage(x1, y0 + 5 * GAP);
     const span: Span = { x0: time ? time.to : x0, x1, line, events: own, box: { page: pageNumber, x: a.x, y: Math.min(a.y, b.y - 1), w: b.x - a.x, h: Math.abs(b.y - a.y) } };
     if (time) span.meter = time.meter;
+    const small = symbols.filter((q) => q.kind === 'g' && q.p > 0.8 && q.x >= x0 && q.x < x1).length;
+    if (small) span.small = small;
     const firstNote = Math.min(Infinity, ...own.filter((e) => !e.whole).map((e) => e.x));
     const alone = symbols.filter((q) => isSign(q.kind) && q.x > x0 && q.x < Math.min(x0 + GAP * 9, time ? time.to : Infinity, firstNote - GAP * 1.9));
     if (out.length && alone.length >= 2 && alone[0].x < x0 + GAP * 2.4 && alone.every((q, i) => i === 0 || q.x - alone[i - 1].x < GAP * 1.9)) span.key = keyFrom(alone.filter((q) => q.kind !== 'n'), s.clef);

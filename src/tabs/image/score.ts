@@ -19,6 +19,7 @@ export interface BarNotes {
   x0: number;
   x1: number;
   key?: number;
+  small?: number;
 }
 export interface PartStaff {
   clef: Clef | null;
@@ -123,7 +124,7 @@ export function* readNotes(page: Ink, staves: readonly Staff[], pageNumber: numb
     const parts = read.map((r, i): PartStaff => {
       const spans = spansOf[i];
       const label = labelOf(page, r.staff, pageNumber);
-      return { clef: r.clef, drums: r.drums, key: r.key, label: label?.thumb ?? null, labelBox: label?.box ?? null, bars: spans.map((s) => ({ events: s.events, box: s.box, x0: s.x0, x1: s.x1, key: s.key })) };
+      return { clef: r.clef, drums: r.drums, key: r.key, label: label?.thumb ?? null, labelBox: label?.box ?? null, bars: spans.map((s) => ({ events: s.events, box: s.box, x0: s.x0, x1: s.x1, key: s.key, small: s.small })) };
     });
     const count = Math.max(0, ...parts.map((p) => p.bars.length));
     const bars = Array.from({ length: count }, (_, b): SystemNotes['bars'][number] => {
@@ -536,6 +537,8 @@ function partOf(systems: readonly SystemNotes[], staves: readonly (PartStaff | n
   if (shift !== base) remarks.add(`This part lies ${shift > base ? 'below' : 'above'} what a guitar can play, so I moved it ${Math.abs(shift - base) === 12 ? 'an octave' : 'two octaves'} ${shift > base ? 'up' : 'down'}.`);
   const chart = bars.map((_, b): ChartBar => ({ notes: played.filter((p) => p.bar === b).map((p) => ({ at: p.at, len: p.len, string: 0, fret: p.midi + shift, from: p }) as ChartBar['notes'][number] & { from: Played }) }));
   const lost = placeOnNeck(chart);
+  const small = systems.reduce((sum, _, k) => sum + (staves[k]?.bars.reduce((n, b) => n + (b.small ?? 0), 0) ?? 0), 0);
+  if (small) remarks.add(`Small grace notes aren't played. I left out ${small === 1 ? 'one' : small}.`);
   if (lost.size) remarks.add(`Some chords were too wide for one hand, so I left out notes in ${lost.size === 1 ? 'one bar' : `${lost.size} bars`}.`);
   chart.forEach((bar, b) => {
     const notes = (bar.notes as (ChartBar['notes'][number] & { from: Played })[]).map((n): SheetNote & { at: number } => ({

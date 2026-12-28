@@ -1,4 +1,4 @@
-% Our own exercise. Heads with two stems, a sextuplet, numbers of fingers, rests outside the staff, a pickup and a short last bar.
+% Our own exercise. Heads with two stems, a sextuplet, numbers of fingers, rests outside the staff, a pickup, a grace note and a short last bar.
 \version "2.24.0"
 \header { tagline = ##f }
 \paper { indent = 0 paper-width = 190\mm paper-height = 48\mm }
@@ -10,7 +10,7 @@ up = \relative c' { \global \voiceOne
   r8 a-3 e'-4 a, cis a |
   \override TupletBracket.bracket-visibility = ##f
   \tuplet 6/4 { f'16 e d c bes a } g8. a16 bes8 a |
-  f4 r \bar "|."
+  \acciaccatura g8 f4 r \bar "|."
 }
 down = \relative c { \global \voiceTwo
   r4 |

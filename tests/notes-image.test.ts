@@ -42,6 +42,8 @@ describe('pictures of ordinary notes', () => {
       [...run(0, 1 / 6, [65, 64, 62, 60, 58, 57]), { at: 1, midi: 55 }, { at: 1.75, midi: 57 }, ...run(2, 0.5, [58, 57]), { at: 0, midi: 46 }, ...run(1, 1, [48, 48])],
       [{ at: 0, midi: 53 }, { at: 0, midi: 41 }],
     ].map(line));
+    // The grace note in the last bar.
+    expect(part.sheet.remarks).toEqual(['Small grace notes aren\'t played. I left out one.']);
     expect(part.sheet.meter).toEqual([3, 4]);
     expect(part.sheet.bars.map((b) => b.meter)).toEqual([[1, 4], undefined, undefined, undefined, undefined, [2, 4]]);
   });
