@@ -1,5 +1,5 @@
 /** Take screenshots of the main screens with the simulated guitar: npx tsx e2e/shots/shots.ts <folder> [name...] */
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, readFileSync } from 'node:fs';
 import { chromium, type Page } from '@playwright/test';
 import { guitarPro, autoPlay, openWithSim, setMute } from '../helpers';
 
@@ -9,6 +9,11 @@ const base = 'http://localhost:4173';
 
 type Shot = { name: string; path?: string; sim?: boolean; prepare?: (page: Page) => Promise<void> };
 const say = (page: Page, text: string | RegExp) => page.getByTestId('say').filter({ hasText: text }).waitFor({ timeout: 60_000 });
+
+const sheet = async (page: Page, name: string): Promise<void> => {
+  await page.getByTestId('file').setInputFiles({ name: `${name}.png`, mimeType: 'image/png', buffer: readFileSync(new URL(`../../tests/fixtures/sheets/${name}.png`, import.meta.url)) });
+  await page.getByTestId('read-count').waitFor({ timeout: 60_000 });
+};
 
 const SHOTS: Shot[] = [
   { name: 'welcome', sim: false },
@@ -30,6 +35,10 @@ const SHOTS: Shot[] = [
   { name: 'play-strum', path: '/play/f8-strumming', prepare: async (p) => { await autoPlay(p); await p.keyboard.press('Space'); await p.waitForTimeout(14500); } },
   { name: 'play-wait', path: '/play/f4-little-steps', prepare: async (p) => { await p.getByRole('button', { name: 'Wait for me' }).waitFor(); await p.keyboard.press('w'); await p.waitForTimeout(1200); await p.keyboard.press('g'); await p.waitForTimeout(1800); } },
   { name: 'import', path: '/add/riffs', prepare: async (p) => { await p.getByTestId('file').setInputFiles({ name: 'garage.gp', mimeType: 'application/octet-stream', buffer: guitarPro() }); await p.getByTestId('remarks').waitFor(); } },
+  { name: 'add-song', path: '/add/riffs' },
+  { name: 'add-review', path: '/add/riffs', prepare: async (p) => { await sheet(p, 'g3-iron-stairs.gp-stems'); } },
+  { name: 'add-fix', path: '/add/riffs', prepare: async (p) => { await sheet(p, 'r7-bends.muse-both'); await p.locator('#bar-1 .readbar .note').first().click(); await p.waitForTimeout(500); } },
+  { name: 'add-bass', path: '/add/riffs', prepare: async (p) => { await sheet(p, 'g3-iron-stairs.gp-bass'); } },
   { name: 'setup-amp', path: '/setup', prepare: async (p) => { await p.getByRole('group', { name: 'Amp Sound' }).getByRole('button', { name: 'On' }).click(); } },
   { name: 'tone', path: '/tone' },
   { name: 'tone-pedal', path: '/tone', prepare: async (p) => { await p.keyboard.press('o'); await p.keyboard.press('p'); await p.getByRole('dialog').getByRole('button', { name: 'Jade Drive' }).click(); } },

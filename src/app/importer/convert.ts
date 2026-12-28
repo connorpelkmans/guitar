@@ -5,15 +5,16 @@
 import type { model } from '@coderline/alphatab';
 import { CHART_FORMAT, CHART_VERSION, barBeats, validateChart, type Chart, type ChartBar, type ChartNote, type PathId } from '../../engine/chart';
 import { fretMidi, noteName } from '../../engine/music';
+import { tuningName } from '../../engine/tuning';
+import { MAX_FRET } from '../../engine/chart';
 import { placeOnNeck } from './neck';
+import { placeAll, planStrings, type TuneAs } from './strings';
 
 type Score = model.Score;
 type Staff = model.Staff;
 type Note = model.Note;
 type Beat = model.Beat;
 
-/** High string first, the way tab is read. */
-export const STANDARD = [64, 59, 55, 50, 45, 40];
 const TICKS = 960;
 const MAX_BARS = 600;
 
@@ -46,6 +47,8 @@ export interface Conversion {
   chart: Chart | null;
   blocked: string | null;
   remarks: Remark[];
+  /** How the recording is tuned, when the chart leaves that out to spare you the retuning. */
+  written?: string;
 }
 
 const tuningOf = (staff: Staff): number[] => [...(staff.tuning ?? [])];
@@ -57,27 +60,11 @@ function* notesOf(staff: Staff): Generator<{ note: Note; beat: Beat; bar: number
   for (const bar of staff.bars) for (const voice of bar.voices) for (const beat of voice.beats) for (const note of beat.notes) yield { note, beat, bar: bar.index };
 }
 
-/** How the track's tuning relates to standard: every string moved alike, and which strings differ from that. */
-export function compareTuning(tuning: readonly number[]): { shift: number; odd: number[] } {
-  const diff = STANDARD.map((m, i) => (tuning[i] ?? NaN) - m);
-  const count = new Map<number, number>();
-  for (const d of diff) count.set(d, (count.get(d) ?? 0) + 1);
-  const shift = [...count].sort((a, b) => b[1] - a[1])[0][0];
-  return { shift, odd: diff.flatMap((d, i) => (d === shift ? [] : [i + 1])) };
-}
+export const NO_ROOM = 'Some notes don’t fit on your guitar’s six strings and are left out.';
 
 function whyNot(staff: Staff, notes: number): string | null {
   if (staff.isPercussion || staff.track.isPercussion) return 'This is a drum track.';
   if (notes === 0) return 'This track has no notes.';
-  const tuning = tuningOf(staff);
-  if (tuning.length === 0) return null;
-  if (tuning.length < 6) return tuning.length === 4 || tuning.length === 5 ? `This track is for a ${tuning.length}-string instrument, probably a bass. FretCoach listens to a six-string guitar.` : `This track is for a ${tuning.length}-string instrument.`;
-  const used = new Set<number>();
-  for (const { note } of notesOf(staff)) used.add(stringOf(note, tuning.length));
-  if ([...used].some((s) => s > 6)) return `This track uses ${tuning.length} strings. FretCoach listens to a six-string guitar.`;
-  const { odd } = compareTuning(tuning);
-  const wrong = odd.filter((s) => used.has(s));
-  if (wrong.length) return `This track is tuned ${letters(tuning)}. FretCoach only knows standard tuning (E A D G B E), so the frets would sound wrong.`;
   return null;
 }
 
@@ -86,10 +73,9 @@ export function listTracks(score: Score): TrackInfo[] {
     let notes = 0;
     for (const { note } of notesOf(staff)) if (!note.isTieDestination) notes++;
     const tuning = tuningOf(staff);
-    const same = tuning.length === 6 && tuning.every((m, i) => m === STANDARD[i]);
     return {
       track: t.index, staff: staff.index, name: (t.name || `Track ${t.index + 1}`) + (t.staves.length > 1 ? `, staff ${staff.index + 1}` : ''), notes,
-      tuning: staff.isPercussion || t.isPercussion ? 'Drums' : tuning.length === 0 ? 'No tab, notes only' : same ? 'Standard' : letters(tuning),
+      tuning: staff.isPercussion || t.isPercussion ? 'Drums' : tuning.length === 0 ? 'No tab, notes only' : tuning.length === 6 ? [tuningName([...tuning].reverse()), staff.capo > 0 ? `Capo ${staff.capo}` : ''].filter(Boolean).join(', ') : `${tuning.length} Strings, ${letters(tuning)}`,
       blocked: whyNot(staff, notes),
     };
   }));
@@ -133,7 +119,7 @@ export function unfold(bars: readonly Pick<model.MasterBar, 'isRepeatStart' | 'r
 
 const tidy = (n: number): number => Math.round(n * 1e4) / 1e4;
 
-export function convert(score: Score, track: number, staffIndex: number, options: { id: string; path: PathId }): Conversion {
+export function convert(score: Score, track: number, staffIndex: number, options: { id: string; path: PathId; tuneAs?: TuneAs }): Conversion {
   const staff = score.tracks[track]?.staves[staffIndex];
   if (!staff) return { chart: null, blocked: 'That track isn’t in the file.', remarks: [] };
   let count = 0;
@@ -150,11 +136,11 @@ export function convert(score: Score, track: number, staffIndex: number, options
 
   const tuning = tuningOf(staff);
   const tabbed = tuning.length > 0;
-  if (tabbed) {
-    const { shift } = compareTuning(tuning);
-    const steps = Math.abs(shift);
-    if (shift !== 0) remark(`Written for a guitar tuned ${letters(tuning)}. Stay in standard tuning here: the frets are the same, it just sounds ${steps} semitone${steps === 1 ? '' : 's'} ${shift < 0 ? 'higher' : 'lower'} than the recording.`);
-    if (staff.capo > 0) remark(`Written with a capo on fret ${staff.capo}. Play it without one: the frets are the same, it just sounds lower than the recording.`);
+  const used = new Map<number, number>();
+  if (tabbed) for (const { note } of notesOf(staff)) used.set(stringOf(note, tuning.length), (used.get(stringOf(note, tuning.length)) ?? 0) + 1);
+  const strings = tabbed ? planStrings({ tuning, capo: staff.capo }, used, options.tuneAs) : null;
+  if (strings) {
+    for (const r of strings.remarks) remark(r);
   } else remark('The file has no tab for this track, only notes. I worked out the frets myself, so some may not be the most comfortable choice.');
 
   const masters = score.masterBars;
@@ -222,6 +208,11 @@ export function convert(score: Score, track: number, staffIndex: number, options
       for (const note of beat.notes) placed.push({ note, beat, at: tidy(at), len: tidy(len) });
     }
     placed.sort((a, b) => a.at - b.at);
+    const spots = new Map<Note, { string: number; fret: number } | null>();
+    if (strings) for (const at of new Set(placed.map((p) => p.at))) {
+      const together = placed.filter((p) => p.at === at && !p.note.isTieDestination).map((p) => ({ line: stringOf(p.note, tuning.length), fret: p.note.fret, source: p.note }));
+      for (const { note, spot } of placeAll(together, strings)) spots.set(note.source, spot);
+    }
 
     for (const { note, beat, at, len } of placed) {
       if (at >= beats - 1e-3) continue;
@@ -241,17 +232,17 @@ export function convert(score: Score, track: number, staffIndex: number, options
       }
       let string: number;
       let fret: number;
-      if (tabbed) {
-        string = stringOf(note, tuning.length);
-        fret = note.fret;
+      if (strings) {
+        const spot = spots.get(note);
+        if (!spot) {
+          remark(note.fret > MAX_FRET ? `Notes above fret ${MAX_FRET} are left out.` : NO_ROOM, index);
+          continue;
+        }
+        ({ string, fret } = spot);
       } else {
         // Real place comes later, once the whole bar is known.
         string = 0;
         fret = note.realValue;
-      }
-      if (tabbed && fret > 22) {
-        remark('Notes above fret 22 are left out.', index);
-        continue;
       }
       const n: ChartNote = { at, len: tidy(Math.min(len, room)), string, fret };
       if (note.isDead) n.dead = true;
@@ -296,6 +287,7 @@ export function convert(score: Score, track: number, staffIndex: number, options
     format: CHART_FORMAT, version: CHART_VERSION, id: options.id, title: score.title?.trim() || 'Untitled', path: options.path, kind: 'song', level: 3,
     composer: [score.artist, score.music].map((x) => x?.trim()).find(Boolean) ?? '', rights: 'Imported by you, stays on this computer',
     bpm: Math.round(Math.min(320, Math.max(20, score.tempo || 120))), meter, bars, backing: { style: 'click' },
+    ...(strings?.tuning ? { tuning: strings.tuning } : {}), ...(strings?.capo ? { capo: strings.capo } : {}),
   };
   repair(chart, (text, bar) => remark(text, order[bar]));
   const problems = validateChart(chart);
@@ -304,7 +296,7 @@ export function convert(score: Score, track: number, staffIndex: number, options
   const remarks = [...found].map(([text, set]) => ({ text, bars: [...set].sort((a, b) => a - b) }));
   if (chart.bars.every((b) => b.notes.length === 0)) return { chart: null, blocked: 'Nothing playable is left in this track.', remarks };
   if (broken.length) return { chart: null, blocked: `I couldn’t turn this track into a playable chart: ${broken[0].message}${broken[0].bar === null ? '' : ` (bar ${order[broken[0].bar] + 1})`}.`, remarks };
-  return { chart, blocked: null, remarks };
+  return { chart, blocked: null, remarks, written: strings?.written };
 }
 
 /** Fix what real files get wrong, or write differently: overlaps on a string, slurs from nowhere, clashing marks. */

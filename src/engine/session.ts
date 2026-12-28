@@ -25,7 +25,8 @@ export type Command =
   | { type: 'calibrate-pluck'; id: string; string: number }
   | { type: 'measure-noise'; id: string; seconds: number }
   /** Follow the player through expected notes. `run` comes back on every event, so late ones can be told apart. */
-  | { type: 'judge-start'; run: number; options?: Partial<JudgeOptions> }
+  /** `lowestHz`: how far down to look for pitches, for guitars tuned lower than usual. */
+  | { type: 'judge-start'; run: number; options?: Partial<JudgeOptions>; lowestHz?: number }
   | { type: 'judge-add'; notes: ExpectedNote[] }
   | { type: 'judge-stop' };
 
@@ -131,12 +132,14 @@ export class AnalysisSession {
         break;
       case 'judge-start':
         this.judge.start(c.run, c.options ?? {});
+        this.tracker.setLowest(c.lowestHz);
         break;
       case 'judge-add':
         this.judge.add(c.notes);
         break;
       case 'judge-stop':
         this.judge.stop();
+        this.tracker.setLowest(undefined);
         break;
       case 'cancel-capture':
         this.captures = this.captures.filter((x) => x.id !== c.id);

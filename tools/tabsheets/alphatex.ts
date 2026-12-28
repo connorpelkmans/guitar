@@ -2,7 +2,7 @@
 import type { Chart, ChartNote } from '../../src/engine/chart';
 import { eventsOf } from './events';
 
-export function alphaTex(chart: Chart): string | null {
+export function alphaTex(chart: Chart, strings = 'E4 B3 G3 D3 A2 E2'): string | null {
   const bars = eventsOf(chart);
   if (!bars) return null;
   const flat = bars.flat().flatMap((e) => e.notes);
@@ -33,5 +33,6 @@ export function alphaTex(chart: Chart): string | null {
     }
     return out;
   }).join('| ');
-  return `\\title "${chart.title}" \\artist "${chart.composer}" \\tempo ${chart.bpm} \\tuning (E4 B3 G3 D3 A2 E2)\n.\n${body}`;
+  const quote = (text: string): string => `"${text.replace(/"/g, "'")}"`;
+  return `\\title ${quote(chart.title)} \\artist ${quote(chart.composer)} \\tempo ${chart.bpm} \\tuning (${strings})\n.\n${body}`;
 }

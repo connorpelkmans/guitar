@@ -58,11 +58,14 @@ const TYPED: Record<string, { style: keyof typeof STYLES; css: string }> = {
   'typed-courier': { style: 'wide', css: 'font:13px \'Liberation Mono\';background:#fdf6e3;color:#333;line-height:1.15' },
   'typed-small': { style: 'tight', css: 'font:12px \'FreeMono\';font-weight:600;background:#fff;color:#000' },
 };
-const GP: Record<string, { stave: string; scale: number; font: string; rhythm?: string }> = {
+/** `strings`: written for a bass or a seven-string guitar instead, by moving the piece `down` this many strings. */
+const GP: Record<string, { stave: string; scale: number; font: string; rhythm?: string; strings?: string; down?: number }> = {
   'gp-tab': { stave: 'Tab', scale: 1, font: 'Arial, "Liberation Sans"' },
   'gp-stems': { stave: 'Tab', scale: 1, font: '"DejaVu Sans"', rhythm: 'ShowWithBars' },
   'gp-both': { stave: 'ScoreTab', scale: 0.9, font: 'Arial, "Liberation Sans"' },
   'gp-serif': { stave: 'Tab', scale: 1.2, font: '"Liberation Serif"' },
+  'gp-bass': { stave: 'Tab', scale: 1, font: 'Arial, "Liberation Sans"', rhythm: 'ShowWithBars', strings: 'G2 D2 A1 E1', down: -2 },
+  'gp-seven': { stave: 'ScoreTab', scale: 0.9, font: 'Arial, "Liberation Sans"', strings: 'E4 B3 G3 D3 A2 E2 B1', down: 1 },
 };
 
 const browser = await chromium.launch();
@@ -82,8 +85,10 @@ async function guitarPro(page: Page): Promise<void> {
     if (path === '/') return route.fulfill({ contentType: 'text/html; charset=utf-8', body: '<body style="margin:0;background:#fff"><div id="a" style="width:1100px"></div><script src="/alphaTab.js"></script>' });
     await route.fulfill({ path: join(dist, path) });
   });
-  for (const [kind, { stave, scale, font, rhythm }] of Object.entries(GP)) for (const p of list) {
-    const tex = alphaTex(p);
+  for (const [kind, { stave, scale, font, rhythm, strings, down = 0 }] of Object.entries(GP)) for (const own of list) {
+    const p = down ? { ...own, bars: own.bars.map((b) => ({ ...b, notes: b.notes.map((n) => ({ ...n, string: n.string + down })) })) } : own;
+    if (p.bars.some((b) => b.notes.some((n) => n.string < 1))) continue;
+    const tex = alphaTex(p, strings);
     if (!tex) continue;
     await page.goto('http://sheets.test/');
     await page.evaluate(async ([source, profile, size, family, mode]) => {
@@ -102,7 +107,7 @@ async function guitarPro(page: Page): Promise<void> {
     await page.waitForTimeout(150);
     const file = `${p.id}.${kind}.png`;
     await page.locator('#a').screenshot({ path: join(folder, file) });
-    note(file, p.id, kind);
+    note(file, p.id, kind, down ? p.bars.map((b) => b.notes) : undefined);
   }
 }
 await typed(await browser.newPage({ viewport: { width: 1500, height: 900 } }));

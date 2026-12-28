@@ -2,7 +2,9 @@ import { useRef, useState, type ReactNode } from 'react';
 import { convert, type Conversion } from '../../app/importer/convert';
 import type { Opened } from '../../app/importer/open';
 import { PATHS } from '../../coach/lessons';
-import { timeline, type PathId } from '../../engine/chart';
+import type { TuneAs } from '../../app/importer/strings';
+import { timeline, type Chart, type PathId } from '../../engine/chart';
+import { tuningName } from '../../engine/tuning';
 import { Button, Notice, useKeys } from '../bits';
 import { Remarks } from './Remarks';
 import { newId, saveAndPlay } from './save';
@@ -15,11 +17,12 @@ export function Tracks(props: { opened: Extract<Opened, { kind: 'score' }>; path
     const first = tracks.findIndex((t) => !t.blocked);
     return first < 0 ? null : first;
   });
+  const [tuneAs, setTuneAs] = useState<TuneAs>('easy');
   const [error, setError] = useState('');
   const id = useRef(newId());
 
   const track = chosen !== null ? tracks[chosen] : null;
-  const result: Conversion | null = track ? convert(score, track.track, track.staff, { id: id.current, path }) : null;
+  const result: Conversion | null = track ? convert(score, track.track, track.staff, { id: id.current, path, tuneAs }) : null;
   const chart = result?.chart ?? null;
   const save = async (): Promise<void> => {
     if (!chart) return;
@@ -58,6 +61,7 @@ export function Tracks(props: { opened: Extract<Opened, { kind: 'score' }>; path
           {chart && (
             <>
               <Notice kind="good">{chart.bars.length} bars, {timeline(chart).notes.length} notes, {chart.bpm} beats per minute.</Notice>
+              <TuneField chart={chart} written={result!.written} as={tuneAs} onChange={setTuneAs} />
               <PathField path={path} onChange={setPath} />
               <div className="row"><Button kind="main" hotkey="Enter" onClick={() => void save()}>Save and Play</Button></div>
               <Remarks title="What’s Different From the File" remarks={result!.remarks} />
@@ -66,6 +70,22 @@ export function Tracks(props: { opened: Extract<Opened, { kind: 'score' }>; path
         </div>
       </div>
     </main>
+  );
+}
+
+/** Only for songs that aren't in standard tuning: retune as little as possible, or play along with the recording. */
+export function TuneField(props: { chart: Chart | null; written?: string; as: TuneAs; onChange: (t: TuneAs) => void }): ReactNode {
+  const { chart, written } = props;
+  const now = chart ? tuningName([...(chart.tuning ?? [])].reverse()) : '';
+  if (!written) return chart?.tuning ? <label className="field"><span>Tuning</span><output>{now}</output></label> : null;
+  return (
+    <label className="field">
+      <span>Tuning</span>
+      <select value={props.as} onChange={(e) => props.onChange(e.target.value as TuneAs)}>
+        <option value="easy">{props.as === 'easy' ? (chart?.tuning ? now : 'Standard') : 'Closest to Standard'}, Easiest</option>
+        <option value="written">{written}, Like the Recording</option>
+      </select>
+    </label>
   );
 }
 

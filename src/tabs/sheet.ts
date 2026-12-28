@@ -2,6 +2,7 @@
  * A tab sheet as it was read, before it becomes a playable chart. Text files, PDFs and photos all end up here.
  * Positions are in whatever the source counts in (characters or pixels); only their proportions matter.
  */
+import type { TuneAs } from '../app/importer/strings';
 import type { PathId } from '../engine/chart';
 
 export interface NoteMarks {
@@ -59,6 +60,8 @@ export interface SheetBar {
   lyric?: string;
   meter?: [number, number];
   rhythm?: RhythmHint[];
+  /** First bar of a printed line: the clef pushes its notes to the right. */
+  head?: boolean;
   repeatStart?: boolean;
   /** Times played in all, where the repeat ends. */
   repeatEnd?: number;
@@ -94,9 +97,16 @@ export interface ChartOptions {
   title?: string;
   bpm?: number;
   meter?: [number, number];
+  /** Retune as little as possible (the default), or like the recording. */
+  tuneAs?: TuneAs;
 }
 
 /** Nothing usable was found; the message says why and what to do. */
 export class SheetError extends Error {}
 
-export const STANDARD_LINES = [64, 59, 55, 50, 45, 40];
+export { STANDARD_LINES } from '../engine/tuning';
+
+/** What an instrument with this many strings is usually tuned to, thinnest string first. */
+export const USUAL: Record<number, readonly number[]> = {
+  4: [43, 38, 33, 28], 5: [43, 38, 33, 28, 23], 6: [64, 59, 55, 50, 45, 40], 7: [64, 59, 55, 50, 45, 40, 35], 8: [64, 59, 55, 50, 45, 40, 35, 30],
+};

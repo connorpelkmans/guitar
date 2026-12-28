@@ -100,7 +100,61 @@ export function findGlyphs(strip: Strip, net: Net): Glyph[] {
     }
     flush();
   }
-  return interrupted(suppress(out));
+  return interrupted(standAlone(strip, shift, suppress(out)).filter((g) => (g.char !== '1' && g.char !== '7') || !passesThrough(strip, strip.top + (g.line - 1) * GAP + shift, g.x)));
+}
+
+/** Fret numbers have paper above and below, or a thin stem. Parts of beams, clefs and time signatures don't. */
+function standAlone(strip: Strip, shift: number, glyphs: Glyph[]): Glyph[] {
+  const { w, h, data } = strip;
+  const free = (g: Glyph): boolean => {
+    const y = strip.top + (g.line - 1) * GAP + shift;
+    const x = Math.round(g.x);
+    // Beams go on sideways, much further than a digit is wide.
+    for (const d of [-5, -4, -3, 3, 4, 5]) for (const dir of [-1, 1]) {
+      let k = 2;
+      while (k < 15 && (data[(y + d) * w + x + dir * k] ?? 0) > 110) k++;
+      if (k >= 15) return false;
+    }
+    return [-1, 1].every((dir) => {
+      let least = 99;
+      for (let d = 7; d <= 10; d++) {
+        const r = y + dir * d;
+        if (r < 0 || r >= h) return true;
+        let n = 0;
+        for (let px = Math.max(0, x - 5); px <= Math.min(w - 1, x + 5); px++) if (data[r * w + px] > 90) n++;
+        least = Math.min(least, n);
+      }
+      return least <= 4;
+    });
+  };
+  const clear = glyphs.map(free);
+  const good = glyphs.filter((g) => g.sure > 0.9);
+  // Some sheets print the numbers so large that they touch. Then this says nothing.
+  if (good.filter((g) => clear[glyphs.indexOf(g)]).length < good.length * 0.75) return glyphs;
+  return glyphs.filter((_, i) => clear[i]);
+}
+
+/** Stems, bend arrows and bar lines go on above or below; a "1" or "7" ends within its line. */
+function passesThrough(strip: Strip, y: number, x: number): boolean {
+  const { w, h, data } = strip;
+  const follow = (from: number, dir: number): number => {
+    let px = from;
+    let n = 0;
+    for (let r = y + dir; r >= 0 && r < h && n < GAP * 2; r += dir, n++) {
+      let next = -1;
+      for (const d of [0, -1, 1]) if (next < 0 && px + d > 0 && px + d < w && data[r * w + px + d] > 60) next = px + d;
+      if (next < 0) break;
+      px = next;
+    }
+    return n;
+  };
+  for (let start = Math.round(x) - 4; start <= x + 4; start++) {
+    if ((data[y * w + start] ?? 0) <= 60) continue;
+    const up = follow(start, -1);
+    const down = follow(start, 1);
+    if (Math.min(up, down) >= 6 && up + down >= GAP * 1.12) return true;
+  }
+  return false;
 }
 
 /** Darkness of the line next to a symbol, compared with the rest of it: the lighter side counts. */
@@ -120,11 +174,15 @@ function beside(strip: Strip, y: number, x: number, level: number): number {
   return Math.min(1, side(-1), side(1));
 }
 
-/** On a sheet that interrupts its lines for numbers, a "1" with the line running through it is a stem or an arrow. */
+/**
+ * On a sheet that interrupts its lines for numbers, a "1" or "7" with the line running through it is a stem, an arrow or
+ * a rest. Round digits nearly touch the line even then, so only narrow ones are judged, and only they tell what kind of
+ * sheet this is.
+ */
 function interrupted(glyphs: Glyph[]): Glyph[] {
-  const good = glyphs.filter((g) => g.sure > 0.9 && g.char !== '1' && g.char !== '7');
-  if (good.length < 4 || good.filter((g) => g.line0 < 0.55).length < good.length * 0.85) return glyphs;
-  return glyphs.filter((g) => g.line0 < 0.7);
+  const good = glyphs.filter((g) => g.sure > 0.9 && /[2345]/.test(g.char));
+  if (good.length < 4 || good.filter((g) => g.line0 < 0.62).length < good.length * 0.8) return glyphs;
+  return glyphs.filter((g) => g.line0 < 0.85 || !/[123457]/.test(g.char));
 }
 
 /** How dark each line is, so that a gap in it stands out. */

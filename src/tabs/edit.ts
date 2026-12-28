@@ -57,7 +57,7 @@ export function moveNote(sheet: Sheet, timed: TimedBar, spot: Spot, by: 1 | -1):
   const moment = timed.moments[spot.moment];
   let line = spot.line + by;
   while (moment?.notes.some(onLine(line))) line += by;
-  if (!moment || line < 1 || line > 6) return { sheet, spot };
+  if (!moment || line < 1 || line > linesOf(sheet)) return { sheet, spot };
   const next = change(sheet, spot.bar, timed, (all) => all.map((m, i) => (i === spot.moment ? { ...m, notes: m.notes.map((n) => (n.line === spot.line ? { ...n, line, doubt: undefined } : n)) } : m)));
   return { sheet: next, spot: { ...spot, line } };
 }
@@ -90,6 +90,9 @@ export function addNote(sheet: Sheet, timed: TimedBar, bar: number, line: number
   const note: SheetNote = { line, fret, x: timed.moments[moment]?.x ?? b.x1, w: timed.moments[0]?.notes[0].w ?? 1 };
   return { sheet: change(sheet, bar, timed, (all) => [...all.slice(0, moment), { at: place, notes: [note] }, ...all.slice(moment)]), spot: { bar, moment, line } };
 }
+
+/** How many strings this sheet is written for. */
+export const linesOf = (sheet: Sheet): number => sheet.tuning?.length ?? 6;
 
 export interface Doubt {
   spot: Spot;

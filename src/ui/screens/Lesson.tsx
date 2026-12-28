@@ -9,6 +9,7 @@ import { recordFailure } from '../../coach/weakspots';
 import type { StringState } from '../../engine/chord';
 import { CHORDS } from '../../engine/music';
 import { Button, ChordDiagram, Notice, useAudioEvents, useKeys } from '../bits';
+import { TuneFirst } from '../TuneFirst';
 import { go } from '../route';
 import { headline as titled } from '../title';
 import { TunerView } from '../Tuning';
@@ -161,6 +162,7 @@ function ChordLesson(props: { item: PathItem }): ReactNode {
 
   return (
     <main className="screen">
+      <TuneFirst />
       <Head item={item} pass={`Pass: ${CLEAN_IN_A_ROW} clean strums in a row for ${joinNames(chords)}.`} />
       <div className="doctor">
         <ChordDiagram chord={chord} marks={marks} label={`${chord.name}: ${chord.frets.map((f) => f ?? 'x').join(' ')}`} />

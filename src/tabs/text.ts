@@ -1,5 +1,5 @@
 /** Reads tabs typed as text: six lines of dashes with fret numbers on them, in all the ways people write them. */
-import { STANDARD_LINES, SheetError, type RhythmHint, type Sheet, type SheetBar, type SheetNote } from './sheet';
+import { STANDARD_LINES, SheetError, USUAL, type RhythmHint, type Sheet, type SheetBar, type SheetNote } from './sheet';
 
 const PITCH: Record<string, number> = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
 export const CHORD = /^\(?[A-G][#b]?(?:maj|min|dim|aug|sus|add|m|M|°|ø|\+)?\d{0,2}(?:(?:maj|sus|add|no|b|#|-|\+)\d{0,2})*(?:\/[A-G][#b]?)?\)?\*?$/;
@@ -61,12 +61,15 @@ function tabLine(text: string, row: number): TabLine | null {
   return { row, label, start, text: body };
 }
 
-/** Six lines that belong together, plus the rows around them. */
+/** Instruments that share a number of strings with those, told apart by the names of the lines. */
+const OTHERS: Record<string, readonly number[]> = { AECG: [69, 64, 60, 67], EADG: [76, 69, 62, 55], DBGDG: [62, 59, 55, 50, 67], CGDAE: [48, 43, 38, 33, 28] };
+
+/** Lines that belong together, plus the rows around them. */
 interface Block {
   lines: TabLine[];
 }
 
-function findBlocks(rows: string[]): { blocks: Block[]; odd: Map<number, number> } {
+function findBlocks(rows: string[]): { blocks: Block[]; odd: Map<number, number>; size: number } {
   const lines = rows.map((t, i) => tabLine(t, i));
   const blocks: Block[] = [];
   const odd = new Map<number, number>();
@@ -74,17 +77,9 @@ function findBlocks(rows: string[]): { blocks: Block[]; odd: Map<number, number>
   const found = lines.filter((l): l is TabLine => l !== null);
   const doubled = found.length >= 6 && found.filter((l, i) => i > 0 && l.row - found[i - 1].row === 2 && rows[l.row - 1].trim() === '').length > found.length * 0.6;
   let group: TabLine[] = [];
+  const groups: TabLine[][] = [];
   const flush = (): void => {
-    if (group.length === 0) return;
-    const tops = group.map((l) => /^(e|E4|1)$/.test(l.label));
-    const names = group.map((l) => l.label).join('');
-    const some = group.length < 6 && group.length >= 2 && group.every((l) => /^[eBGDAE]$/.test(l.label)) && !/^B?G?DAE$/.test(names);
-    if (group.length === 6 || some) blocks.push({ lines: group });
-    else if (group.length > 6 && group.length % 6 === 0) for (let i = 0; i < group.length; i += 6) blocks.push({ lines: group.slice(i, i + 6) });
-    else if (group.length > 7 && tops.some(Boolean)) {
-      // Six lines after every "e", whatever got in between.
-      tops.forEach((top, i) => top && i + 6 <= group.length && blocks.push({ lines: group.slice(i, i + 6) }));
-    } else odd.set(group.length, (odd.get(group.length) ?? 0) + 1);
+    if (group.length) groups.push(group);
     group = [];
   };
   let lastRow = -9;
@@ -95,15 +90,31 @@ function findBlocks(rows: string[]): { blocks: Block[]; odd: Map<number, number>
     lastRow = l.row;
   }
   flush();
-  return { blocks, odd };
+  const partial = (g: TabLine[]): boolean => g.length < 6 && g.length >= 2 && g.every((l) => /^[eBGDAE]$/.test(l.label)) && !/^B?G?DAE$/.test(g.map((l) => l.label).join(''));
+  // Six strings, unless nothing in the text has six and another number comes up all the time.
+  const count = new Map<number, number>();
+  for (const g of groups) if (!partial(g)) count.set(g.length, (count.get(g.length) ?? 0) + 1);
+  const other = [4, 5, 7, 8].filter((n) => count.has(n)).sort((a, b) => count.get(b)! - count.get(a)!)[0];
+  const size = other && !groups.some((g) => g.length % 6 === 0 || partial(g)) && count.get(other)! >= groups.length * 0.5 ? other : 6;
+  for (const group of groups) {
+    const tops = group.map((l) => /^(e|E4|1)$/.test(l.label));
+    if (group.length === size || (size === 6 && partial(group))) blocks.push({ lines: group });
+    else if (group.length > size && group.length % size === 0) for (let i = 0; i < group.length; i += size) blocks.push({ lines: group.slice(i, i + size) });
+    else if (size === 6 && group.length > 7 && tops.some(Boolean)) {
+      // Six lines after every "e", whatever got in between.
+      tops.forEach((top, i) => top && i + 6 <= group.length && blocks.push({ lines: group.slice(i, i + 6) }));
+    } else odd.set(group.length, (odd.get(group.length) ?? 0) + 1);
+  }
+  return { blocks, odd, size };
 }
 
 /** Pitches of the lines from their names, choosing the octave nearest to standard tuning. */
 export function tuningFromNames(names: readonly string[]): number[] | null {
-  if (names.length !== 6 || names.some((n) => !/^[A-Ga-g][#b]?\d?$/.test(n))) return null;
+  const usual = OTHERS[names.map((n) => n[0].toUpperCase()).join('')] ?? USUAL[names.length];
+  if (!usual || names.some((n) => !/^[A-Ga-g][#b]?\d?$/.test(n))) return null;
   return names.map((n, i) => {
     const pc = PITCH[n[0].toUpperCase()] + (n[1] === '#' ? 1 : n[1] === 'b' ? -1 : 0);
-    const base = STANDARD_LINES[i];
+    const base = usual[i];
     let best = pc;
     for (let m = pc; m < 90; m += 12) if (Math.abs(m - base) < Math.abs(best - base)) best = m;
     return best;
@@ -120,10 +131,17 @@ function tuningFromText(text: string): number[] | null {
   if (/drop(ped)?[\s-]*c\b/.test(t)) return [62, 57, 53, 48, 43, 36];
   if (/dadgad/.test(t.replace(/[\s-]/g, ''))) return [62, 57, 55, 50, 45, 38];
   if (/open[\s-]*g\b/.test(t)) return [62, 59, 55, 50, 43, 38];
-  if (/open[\s-]*d\b/.test(t)) return [62, 57, 54, 50, 45, 38];
+  if (/open[\s-]*d\b(?!\s*m)/.test(t)) return [62, 57, 54, 50, 45, 38];
   if (/open[\s-]*e\b/.test(t)) return [64, 59, 56, 52, 47, 40];
+  if (/open[\s-]*a\b/.test(t)) return [64, 61, 57, 52, 45, 40];
+  if (/open[\s-]*c\b/.test(t)) return [64, 60, 55, 48, 43, 36];
+  if (/open[\s-]*d ?m/.test(t)) return [62, 57, 53, 50, 45, 38];
+  if (/drop(ped)?[\s-]*b\b/.test(t)) return [61, 56, 52, 47, 42, 35];
+  if (/drop(ped)?[\s-]*a\b/.test(t)) return [59, 54, 50, 45, 40, 33];
+  const all = /^([a-g][#b]?) standard/.exec(t);
+  if (all) return STANDARD_LINES.map((m) => m - ((((40 - PITCH[all[1][0].toUpperCase()] - (all[1][1] === '#' ? 1 : all[1][1] === 'b' ? -1 : 0)) % 12) + 12) % 12));
   const names = text.match(/[A-Ga-g][#b]?/g);
-  if (names?.length === 6 && /^[\sA-Ga-g#b,\-/|]+$/.test(text.trim())) return tuningFromNames([...names].reverse());
+  if (names && USUAL[names.length] && /^[\sA-Ga-g#b,\-/|]+$/.test(text.trim())) return tuningFromNames([...names].reverse());
   return null;
 }
 
@@ -312,15 +330,14 @@ const repeatIn = (t: string): number => {
 
 export function readTextTab(raw: string): Sheet {
   const rows = cleanText(raw);
-  const { blocks, odd } = findBlocks(rows);
+  const { blocks, odd, size } = findBlocks(rows);
   if (blocks.length === 0) {
-    if (odd.has(4) || odd.has(5)) throw new SheetError(`This tab has ${odd.has(4) ? 'four' : 'five'} lines, so it’s for a bass or another instrument. FretCoach listens to a six-string guitar.`);
     if (rows.some((r) => chordLine(r)) && !rows.some((r) => tabLine(r, 0))) throw new SheetError('I see chord names and words, but no tab: six lines of dashes with fret numbers on them.');
     throw new SheetError('I can’t find a tab in this text. I need six lines of dashes with fret numbers on them, like “e|--0--3--|”.');
   }
   const remarks = new Set<string>();
   const say = (s: string): void => void remarks.add(s);
-  if (odd.size) say('Some groups of lines don’t have six strings. I left those out.');
+  if (odd.size) say('Some groups of lines don’t have as many strings as the rest. I left those out.');
   const sheet: Sheet = { spacing: 'even', bars: [], remarks: [], text: rows };
   readHeader(rows, blocks[0].lines[0].row, sheet);
 
@@ -334,9 +351,9 @@ export function readTextTab(raw: string): Sheet {
     const { cells, spans, crooked, marks } = splitBars(lines);
     // Columns in the rows around the tab are counted from the left edge of the page.
     const shift = lines[0].start;
-    const lineOf = (k: number): number => (lines.length === 6 ? k + 1 : ['e', 'B', 'G', 'D', 'A', 'E'].indexOf(lines[k].label) + 1 || k + 1);
-    if (lines.length < 6) say('Some lines were left out of the tab. I took those strings as silent.');
-    if (!firstNames && lines.length === 6 && lines.every((l) => /^[A-Ga-g]/.test(l.label))) firstNames = lines.map((l) => l.label);
+    const lineOf = (k: number): number => (lines.length === size ? k + 1 : ['e', 'B', 'G', 'D', 'A', 'E'].indexOf(lines[k].label) + 1 || k + 1);
+    if (lines.length < size) say('Some lines were left out of the tab. I took those strings as silent.');
+    if (!firstNames && lines.length === size && lines.every((l) => /^[A-Ga-g]/.test(l.label))) firstNames = lines.map((l) => l.label);
 
     const bars: SheetBar[] = cells.map((row, b) => {
       const { from, to } = spans[b];
@@ -419,7 +436,13 @@ export function readTextTab(raw: string): Sheet {
     sheet.bars.push(...bars);
     lastRow = bottom;
   }
+  if (sheet.tuning && sheet.tuning.length !== size) {
+    // "Drop D" on a bass means its thickest string too.
+    if (size === 4) sheet.tuning = sheet.tuning.slice(2).map((m) => m - 12);
+    else delete sheet.tuning;
+  }
   if (!sheet.tuning && firstNames) sheet.tuning = tuningFromNames(firstNames) ?? undefined;
+  if (!sheet.tuning && size !== 6) sheet.tuning = [...USUAL[size]];
   if (!sheet.bars.some((b) => b.notes.length)) throw new SheetError('This tab has strings, but no fret numbers on them.');
   sheet.remarks = [...remarks];
   return sheet;
@@ -446,7 +469,7 @@ function readHeader(rows: string[], firstTab: number, sheet: Sheet): void {
     }
     const time = /(?:time(?: sig(?:nature)?)?\s*[:=]?\s*|^|\s)(\d{1,2})\/(2|4|8|16)\b(?!\d)/i.exec(t);
     if (time && !sheet.meter && Number(time[1]) >= 2 && Number(time[1]) <= 12 && (r < firstTab || /time/i.test(t)) && !/step|bend/i.test(t)) sheet.meter = [Number(time[1]), Number(time[2])];
-    if (!sheet.tuning && /drop(ped)?[\s-]*d\b|half[\s-]step down|dadgad/i.test(t) && r < firstTab) sheet.tuning = tuningFromText(t) ?? undefined;
+    if (!sheet.tuning && /drop(ped)?[\s-]*(?:[abd]|c#?|db)\b|(half|whole|full|1\/2)[\s-]step (?:down|lower)|\bopen[\s-][acdeg]\b|dadgad|[a-g][#b]? standard tuning/i.test(t) && r < firstTab) sheet.tuning = tuningFromText(t) ?? undefined;
   });
   const split = /^(.{1,70}?)\s+(?:-|by)\s+(.+?)(?:\s+(?:tab|chords|guitar tab).*)?$/i.exec(plain[0] ?? '');
   if (!sheet.title && plain[0] && (split || plain[0].length <= 70) && !/^(https?:|www\.)/.test(plain[0])) {

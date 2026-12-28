@@ -3,7 +3,7 @@ import * as alphaTab from '@coderline/alphatab/core';
 import { describe, expect, it } from 'vitest';
 import { convert, listTracks, soundsAt, unfold, type Conversion } from '../src/app/importer/convert';
 import { readScore } from '../src/app/importer/load';
-import { validateChart } from '../src/engine/chart';
+import { timeline, validateChart } from '../src/engine/chart';
 
 /** alphaTex -> Guitar Pro 7 bytes -> read back, so the importer sees what a file gives it. */
 async function gp(tex: string): Promise<alphaTab.model.Score> {
@@ -55,19 +55,47 @@ describe('Guitar Pro import', () => {
     const { chart } = await run(`${HEAD}(0.6 0.1).4 0.3.4 0.4.4 0.2.4`, 'fingerstyle');
     expect(chart!.bars[0].notes.map((n) => [n.string, n.voice])).toEqual(expect.arrayContaining([[6, 'bass'], [1, 'melody'], [4, 'bass'], [2, 'melody']]));
   });
-  it('refuses tunings it can\'t listen to, and says which', async () => {
-    const dropD = `\\tuning (E4 B3 G3 D3 A2 D2)\n.\n`;
-    const r = await run(`${dropD}0.6.1`);
-    expect(r.chart).toBeNull();
-    expect(r.blocked).toContain('D A D G B E');
-    // The dropped string is never played: nothing is wrong then.
-    expect((await run(`${dropD}0.1.1`)).chart).not.toBeNull();
-    expect((await run('\\tuning (G2 D2 A1 E1)\n.\n0.4.1')).blocked).toContain('4-string');
+  it('keeps other tunings, and asks for as little retuning as it can', async () => {
+    const dropD = await run('\\tuning (E4 B3 G3 D3 A2 D2)\n.\n(0.6 0.5 0.4).1');
+    expect(dropD.blocked).toBeNull();
+    expect(dropD.chart!.tuning).toEqual([64, 59, 55, 50, 45, 38]);
+    expect(timeline(dropD.chart!).notes.map((n) => n.midi)).toEqual([38, 45, 50]);
+    expect(dropD.remarks).toEqual([]);
+    // Drop C is drop D, two semitones lower.
+    const dropC = '\\tuning (D4 A3 F3 C3 G2 C2)\n.\n3.6.1';
+    const easy = await run(dropC);
+    expect(easy.chart!.tuning).toEqual([64, 59, 55, 50, 45, 38]);
+    expect(easy.remarks[0].text).toBe('Written for a guitar tuned Drop C. Tune to Drop D here: the frets are the same, it just sounds 2 semitones higher than the recording.');
+    expect(easy.written).toBe('Drop C');
+    const like = convert(await gp(dropC), 0, 0, { id: 'own-1', path: 'riffs', tuneAs: 'written' });
+    expect(like.chart!.tuning).toEqual([62, 57, 53, 48, 43, 36]);
+    expect(timeline(like.chart!).notes[0].midi).toBe(39);
   });
   it('keeps the frets of a guitar tuned half a step down, and explains the difference', async () => {
     const r = await run('\\tuning (Eb4 Bb3 Gb3 Db3 Ab2 Eb2)\n.\n3.6.1');
     expect(r.chart!.bars[0].notes[0]).toMatchObject({ string: 6, fret: 3 });
+    expect(r.chart!.tuning).toBeUndefined();
     expect(r.remarks[0].text).toContain('1 semitone higher');
+  });
+  it('puts bass parts on the thick strings', async () => {
+    const r = await run('\\tuning (G2 D2 A1 E1)\n.\n0.4.4 3.3.4 5.2.4 7.1.4');
+    expect(r.chart!.bars[0].notes.map((n) => [n.string, n.fret])).toEqual([[6, 0], [5, 3], [4, 5], [3, 7]]);
+    expect(r.chart!.tuning).toBeUndefined();
+    expect(r.remarks[0].text).toContain('bass');
+    // The low B string has no place of its own, so those notes move to another string, an octave up.
+    const five = await run('\\tuning (G2 D2 A1 E1 B0)\n.\n3.5.2 0.4.2');
+    expect(timeline(five.chart!).notes.map((n) => n.midi % 12)).toEqual([2, 4]);
+    expect(five.chart!.bars[0].notes[1]).toMatchObject({ string: 6, fret: 0 });
+  });
+  it('fits seven strings onto six', async () => {
+    const seven = '\\tuning (E4 B3 G3 D3 A2 E2 B1)\n.\n';
+    // Everything on the low strings: they become the guitar's six.
+    const low = await run(`${seven}(0.7 2.6 2.5).2 (3.7 5.6 5.5).2`);
+    expect(low.chart!.bars[0].notes.map((n) => [n.string, n.fret])).toEqual(expect.arrayContaining([[6, 0], [5, 2], [4, 2], [6, 3], [5, 5], [4, 5]]));
+    expect(timeline(low.chart!).notes.map((n) => n.midi)).toEqual([40, 47, 52, 43, 50, 55]);
+    // All seven in use: the odd one out finds a place on the others.
+    const all = await run(`${seven}0.1.4 0.2.4 0.6.4 1.7.4 | 0.1.1`);
+    expect(all.chart!.bars[0].notes.map((n) => [n.string, n.fret])).toEqual([[1, 0], [2, 0], [6, 0], [5, 3]]);
   });
   it('reports what it leaves out, with the bars', async () => {
     const r = await run(`${HEAD}0.6.1 | 12.6{nh}.2 3.6.2 | 3.6{tr 5}.1`);

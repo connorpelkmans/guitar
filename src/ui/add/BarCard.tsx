@@ -8,6 +8,8 @@ export interface CardProps {
   bar: SheetBar;
   timed: TimedBar;
   beats: number;
+  /** Strings on the sheet. */
+  lines: number;
   /** Rhythm that was mostly guesswork. */
   loose: boolean;
   text?: readonly string[];
@@ -32,7 +34,7 @@ export const BarCard = memo(function BarCard(props: CardProps): ReactNode {
         {bar.repeatEnd && <span className="badge">Play {bar.repeatEnd} Times</span>}
         {open ? <span className="badge warn">? Check</span> : props.loose && <span className="badge warn">? Rhythm</span>}
       </header>
-      {props.page && bar.box ? <Crop page={props.page} bar={bar} /> : props.text && bar.row !== undefined ? <Snippet text={props.text} bar={bar} /> : null}
+      {props.page && bar.box ? <Crop page={props.page} bar={bar} /> : props.text && bar.row !== undefined ? <Snippet text={props.text} bar={bar} lines={props.lines} /> : null}
       <ReadBar {...props} />
     </section>
   );
@@ -65,11 +67,11 @@ function Crop(props: { page: HTMLCanvasElement; bar: SheetBar }): ReactNode {
 }
 
 /** The characters this bar was read from. */
-function Snippet(props: { text: readonly string[]; bar: SheetBar }): ReactNode {
+function Snippet(props: { text: readonly string[]; bar: SheetBar; lines: number }): ReactNode {
   const { text, bar } = props;
   const from = Math.max(0, Math.floor(bar.x0) - 1);
   const to = Math.ceil(bar.x1) + 1;
-  const rows = [0, 1, 2, 3, 4, 5].map((k) => (text[bar.row! + k] ?? '').padEnd(to).slice(from, to));
+  const rows = Array.from({ length: props.lines }, (_, k) => (text[bar.row! + k] ?? '').padEnd(to).slice(from, to));
   const doubtful = new Set(bar.notes.filter((n) => n.doubt && n.row !== undefined).map((n) => `${n.row! - bar.row!}/${n.x - from}`));
   return (
     <pre className="snippet" aria-label="This Bar in Your Text">
@@ -89,27 +91,28 @@ const markOf = (n: SheetNote): string => [n.hammer && 'h', n.pull && 'p', n.slid
 
 /** What was read, spaced by time: beat one on the left, the bar line on the right. */
 function ReadBar(props: CardProps): ReactNode {
-  const { timed, beats, selected, n: bar } = props;
+  const { timed, beats, lines, selected, n: bar } = props;
+  const height = TOP + GAP * (lines - 1) + 22;
   const y = (line: number): number => TOP + (line - 1) * GAP;
   const click = (e: MouseEvent<SVGSVGElement>): void => {
     const r = e.currentTarget.getBoundingClientRect();
     const px = ((e.clientX - r.left) / r.width) * W;
-    const py = ((e.clientY - r.top) / r.height) * (TOP + GAP * 5 + 22);
+    const py = ((e.clientY - r.top) / r.height) * height;
     const line = Math.round((py - TOP) / GAP) + 1;
     const at = ((px - LEFT - 10) / (W - LEFT * 2 - 8)) * beats;
-    if (line >= 1 && line <= 6 && at > -0.2 && at < beats) props.onAdd(line, Math.max(0, at));
+    if (line >= 1 && line <= lines && at > -0.2 && at < beats) props.onAdd(line, Math.max(0, at));
   };
   return (
-    <svg className="readbar" viewBox={`0 0 ${W} ${TOP + GAP * 5 + 22}`} onClick={click}>
+    <svg className="readbar" viewBox={`0 0 ${W} ${height}`} onClick={click}>
       {Array.from({ length: Math.ceil(beats) }, (_, i) => (
         <g key={i}>
-          <line x1={xOf(i, beats)} x2={xOf(i, beats)} y1={y(1) - 6} y2={y(6) + 6} className="beat" />
-          <text x={xOf(i, beats)} y={y(6) + 20} className="count">{i + 1}</text>
+          <line x1={xOf(i, beats)} x2={xOf(i, beats)} y1={y(1) - 6} y2={y(lines) + 6} className="beat" />
+          <text x={xOf(i, beats)} y={y(lines) + 20} className="count">{i + 1}</text>
         </g>
       ))}
-      {[1, 2, 3, 4, 5, 6].map((l) => <line key={l} x1={LEFT - 8} x2={W - LEFT + 8} y1={y(l)} y2={y(l)} className="string" />)}
-      <line x1={LEFT - 8} x2={LEFT - 8} y1={y(1)} y2={y(6)} className="edge" />
-      <line x1={W - LEFT + 8} x2={W - LEFT + 8} y1={y(1)} y2={y(6)} className="edge" />
+      {Array.from({ length: lines }, (_, i) => i + 1).map((l) => <line key={l} x1={LEFT - 8} x2={W - LEFT + 8} y1={y(l)} y2={y(l)} className="string" />)}
+      <line x1={LEFT - 8} x2={LEFT - 8} y1={y(1)} y2={y(lines)} className="edge" />
+      <line x1={W - LEFT + 8} x2={W - LEFT + 8} y1={y(1)} y2={y(lines)} className="edge" />
       {timed.moments.map((m, i) => m.notes.map((n) => {
         const on = selected?.bar === bar && selected.moment === i && selected.line === n.line;
         const label = n.dead ? '×' : String(n.fret);
@@ -129,7 +132,7 @@ function ReadBar(props: CardProps): ReactNode {
           </g>
         );
       }))}
-      {timed.moments.length === 0 && <text x={W / 2} y={y(3.5) + 5} className="rest">Rest</text>}
+      {timed.moments.length === 0 && <text x={W / 2} y={y((lines + 1) / 2) + 5} className="rest">Rest</text>}
     </svg>
   );
 }

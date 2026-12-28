@@ -93,7 +93,10 @@ export function writtenLength(bar: SheetBar): number | null {
   for (const m of moments) {
     const options = hintFor(bar, m, 'engraved')?.options;
     if (!options) return null;
-    sum += [...options].sort((a, b) => a[1] - b[1])[0][0];
+    const [first, second] = [...options].sort((a, b) => a[1] - b[1]);
+    // Under a tab, half notes often look just like quarters.
+    if (second && second[1] - first[1] < 0.3) return null;
+    sum += first[0];
   }
   return round(sum);
 }
@@ -136,7 +139,15 @@ export function timeBar(bar: SheetBar, o: RhythmOptions): TimedBar {
     const maxStart = xs[0] - lead > 1e-6 || hints[0]?.at ? total - 1 : 0;
     for (let p = 0; p <= maxStart; p++) {
       if (p % 6 !== 0 && p % 8 !== 0) continue;
-      const early = p === 0 ? 0 : o.spacing === 'engraved' ? 1.2 : 0.15;
+      let early = p === 0 ? 0 : 0.15;
+      if (o.spacing === 'engraved') {
+        // Music that starts well behind where other bars start: there is a rest before it.
+        const room = Math.max(0, xs[0] - lead);
+        // A note alone in its bar often stands in the middle, so its place says little.
+        const written = hints[0]?.options?.[0][0];
+        const alone = n === 1 && hints[0]?.at === undefined && (written === undefined || written * PER_BEAT >= total);
+        early = alone ? (p === 0 ? 0 : 2 + p / PER_BEAT) : p === 0 ? Math.min(3, (room / (scale * 0.35)) ** 2 * 0.5) : 0.7 + Math.min(4, (Math.log(Math.max(1e-3, room) / (scale * Math.pow(p / PER_BEAT, 0.6))) / 0.35) ** 2 * 0.5);
+      }
       best[0][p] = place(0, p) + early;
     }
     for (let i = 0; i < n; i++) for (let p = 0; p < total; p++) {

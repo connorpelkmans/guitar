@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { Opened } from '../../app/importer/open';
-import { barBeats, type PathId } from '../../engine/chart';
-import { STRINGS } from '../../engine/music';
-import { STEP, addNote, confirmNote, doubts, moveNote, removeNote, setNote, shiftMoment, type Spot } from '../../tabs/edit';
+import type { TuneAs } from '../../app/importer/strings';
+import { MAX_FRET, barBeats, type PathId } from '../../engine/chart';
+import { pitchClassName } from '../../engine/music';
+import { STANDARD_LINES } from '../../engine/tuning';
+import { STEP, addNote, confirmNote, doubts, linesOf, moveNote, removeNote, setNote, shiftMoment, type Spot } from '../../tabs/edit';
 import type { NoteMarks, Sheet, SheetNote } from '../../tabs/sheet';
 import { UNSURE, addBarLines, sheetToChart } from '../../tabs/tochart';
 import { Button, Notice, useKeys } from '../bits';
@@ -10,7 +12,7 @@ import { BarCard } from './BarCard';
 import { useListen } from './listen';
 import { Remarks } from './Remarks';
 import { newId, saveAndPlay, titleFromName } from './save';
-import { PathField } from './Tracks';
+import { PathField, TuneField } from './Tracks';
 
 const METERS: [number, number][] = [[4, 4], [3, 4], [2, 4], [6, 8], [12, 8], [5, 4], [7, 8], [2, 2]];
 const HOW: { name: string; marks: NoteMarks }[] = [
@@ -30,13 +32,16 @@ export function Review(props: { opened: Extract<Opened, { kind: 'sheet' }>; path
   const [title, setTitle] = useState(opened.sheet.title ?? (opened.name === 'Pasted Tab' ? '' : titleFromName(opened.name)));
   const [bpm, setBpm] = useState<string>(opened.sheet.bpm ? String(opened.sheet.bpm) : '');
   const [meter, setMeter] = useState<[number, number] | undefined>(opened.sheet.meter);
+  const [tuneAs, setTuneAs] = useState<TuneAs>('easy');
   const [spot, setSpot] = useState<Spot | null>(null);
   const [error, setError] = useState('');
   const typed = useRef({ at: 0, digits: '' });
   const listen = useListen();
 
   const tempo = Number(bpm) >= 20 && Number(bpm) <= 320 ? Number(bpm) : undefined;
-  const result = useMemo(() => sheetToChart(sheet, { id: id.current, path, title: title || undefined, bpm: tempo, meter }), [sheet, path, title, tempo, meter]);
+  const result = useMemo(() => sheetToChart(sheet, { id: id.current, path, title: title || undefined, bpm: tempo, meter, tuneAs }), [sheet, path, title, tempo, meter, tuneAs]);
+  const lines = linesOf(sheet);
+  const lineName = (line: number): string => `${pitchClassName((sheet.tuning ?? STANDARD_LINES)[line - 1]).replace('#', '♯')}${line === 1 ? ', Thinnest' : line === lines ? ', Thickest' : ''}`;
   const { timed, chart } = result;
   const open = useMemo(() => doubts(timed), [timed]);
   const loose = useMemo(() => timed.map((t) => t.misfit > UNSURE), [timed]);
@@ -61,7 +66,7 @@ export function Review(props: { opened: Extract<Opened, { kind: 'sheet' }>; path
   const note = spot ? timed[spot.bar]?.moments[spot.moment]?.notes.find((n) => n.line === spot.line) : undefined;
   const here = spot && note ? timed[spot.bar] : null;
   const act = {
-    fret: (f: number) => here && f >= 0 && f <= 22 && edit(setNote(sheet, here, spot!, { fret: f, dead: undefined })),
+    fret: (f: number) => here && f >= 0 && f <= MAX_FRET && edit(setNote(sheet, here, spot!, { fret: f, dead: undefined })),
     dead: () => here && edit(setNote(sheet, here, spot!, note!.dead ? { dead: undefined, fret: 0 } : { dead: true })),
     how: (k: number) => here && edit(setNote(sheet, here, spot!, { marks: HOW[k].marks })),
     right: () => {
@@ -93,7 +98,7 @@ export function Review(props: { opened: Extract<Opened, { kind: 'sheet' }>; path
     if (!here) return;
     const now = performance.now();
     const both = now - typed.current.at < 900 ? typed.current.digits + d : d;
-    const use = Number(both) <= 22 ? both : d;
+    const use = Number(both) <= MAX_FRET ? both : d;
     typed.current = { at: now, digits: use };
     act.fret(Number(use));
   };
@@ -118,7 +123,7 @@ export function Review(props: { opened: Extract<Opened, { kind: 'sheet' }>; path
 
   useKeys({
     n: open.length ? () => nextDoubt() : undefined, space: chart ? hear : undefined, u: past.length ? undo : undefined,
-    enter: note ? act.right : chart ? () => void save() : undefined, escape: spot ? () => setSpot(null) : undefined,
+    enter: note ? act.right : chart ? () => void save() : undefined, escape: () => setSpot(null),
     ...(note ? {
       ...Object.fromEntries([...'0123456789'].map((d) => [d, () => digit(d)])), x: act.dead, delete: act.remove, backspace: act.remove,
       arrowup: () => act.string(-1), arrowdown: () => act.string(1), arrowleft: () => act.step(-1), arrowright: () => act.step(1), ',': () => act.time(-STEP), '.': () => act.time(STEP),
@@ -156,6 +161,7 @@ export function Review(props: { opened: Extract<Opened, { kind: 'sheet' }>; path
             {[...METERS, ...(METERS.some((m) => m.join() === result.meter.join()) ? [] : [result.meter])].map((m) => <option key={m.join()} value={m.join('/')}>{m.join('/')}</option>)}
           </select>
         </label>
+        <TuneField chart={chart} written={result.written} as={tuneAs} onChange={setTuneAs} />
         <PathField path={path} onChange={setPath} />
       </div>
       {error && <Notice kind="bad">{error}</Notice>}
@@ -189,7 +195,7 @@ export function Review(props: { opened: Extract<Opened, { kind: 'sheet' }>; path
       <div className="barcards">
         {sheet.bars.map((bar, i) => (
           <BarCard
-            key={i} n={i} bar={bar} timed={timed[i]} beats={beatsOf(i)} loose={loose[i]} text={sheet.text} page={bar.box ? opened.pages[bar.box.page]?.canvas : undefined}
+            key={i} n={i} bar={bar} timed={timed[i]} beats={beatsOf(i)} lines={lines} loose={loose[i]} text={sheet.text} page={bar.box ? opened.pages[bar.box.page]?.canvas : undefined}
             selected={spot?.bar === i ? spot : null} playing={heardBar === i} onSelect={show}
             onAdd={(line, at) => {
               const r = addNote(sheet, timed[i], i, line, at);
@@ -202,13 +208,13 @@ export function Review(props: { opened: Extract<Opened, { kind: 'sheet' }>; path
       {note && spot && (
         <div className="fixbar" role="group" aria-label="Fix This Note">
           <div className="what">
-            <b>Bar {spot.bar + 1}, {STRINGS[6 - spot.line].name} String</b>
+            <b>Bar {spot.bar + 1}, String {spot.line} ({lineName(spot.line)})</b>
             <span className="soft small">{note.doubt ?? `Beat ${(timed[spot.bar].moments[spot.moment].at + 1).toFixed(2).replace(/\.?0+$/, '')}`}</span>
           </div>
           <div className="fret">
             <Button small onClick={() => act.fret(note.fret - 1)} disabled={note.dead || note.fret <= 0} title="One Fret Lower">−</Button>
             <output aria-label="Fret">{note.dead ? '×' : note.fret}</output>
-            <Button small onClick={() => act.fret(note.fret + 1)} disabled={note.dead || note.fret >= 22} title="One Fret Higher">+</Button>
+            <Button small onClick={() => act.fret(note.fret + 1)} disabled={note.dead || note.fret >= MAX_FRET} title="One Fret Higher">+</Button>
           </div>
           <Button small hotkey="X" on={note.dead} onClick={act.dead}>Dead</Button>
           <select aria-label="How It’s Played" value={howOf(note)} onChange={(e) => act.how(Number(e.target.value))} disabled={note.dead}>

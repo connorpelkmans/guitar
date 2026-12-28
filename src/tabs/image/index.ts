@@ -1,10 +1,10 @@
 /** One picture in, a tab sheet out. */
-import { SheetError, type Sheet } from '../sheet';
+import { SheetError, USUAL, type Sheet } from '../sheet';
 import { readTextTab } from '../text';
 import { quarter, turn, type Ink } from './bitmap';
 import type { TextPiece } from '../pdftext';
 import type { Net } from './net';
-import { readPrinted, type PrintedStaff } from './printed';
+import { holds, readPrinted, type PrintedStaff } from './printed';
 import { dropLedgers, findStaves, leanOf, type Staff } from './staves';
 import { isTyped, readTyped } from './typed';
 
@@ -54,23 +54,53 @@ export function readPicture(source: Ink, nets: Nets, page = 0, pieces: readonly 
 
 function readUpright(ink: Ink, nets: Nets, page: number): { sheet: Sheet; kind: 'typed' | 'printed'; score: number } {
   const all = findStaves(ink).map((s) => dropLedgers(ink, s));
-  const tabs = all.filter((s) => s.lines === 6);
+  // Six lines first. Bass and seven-string tabs only when there is nothing with six.
+  let failure: Error | null = null;
+  for (const lines of [6, 4, 7, 8, 5]) {
+    const tabs = all.filter((s) => s.lines === lines);
+    if (tabs.length === 0) continue;
+    try {
+      return readTabs(ink, tabs, all, nets, page);
+    } catch (e) {
+      failure ??= e as Error;
+    }
+  }
+  if (failure && all.some((s) => s.lines === 6)) throw failure;
+  if (all.some((s) => s.lines === 5)) throw new SheetError('I only see notes on five lines, no tab. A MusicXML or Guitar Pro file of this piece would work.');
+  throw failure ?? new SheetError('I can’t find the lines of a tab in this picture. Try a sharper or closer one, taken straight from above.');
+}
+
+function readTabs(ink: Ink, tabs: Staff[], all: readonly Staff[], nets: Nets, page: number): { sheet: Sheet; kind: 'typed' | 'printed'; score: number } {
+  const { lines } = tabs[0];
   const typedOnes = tabs.filter((s) => isTyped(ink, s));
   if (typedOnes.length > 0 && typedOnes.length >= tabs.length * 0.5) return readTypedPage(ink, tabs, nets, page);
 
-  if (tabs.length === 0) {
-    if (all.some((s) => s.lines === 4)) throw new SheetError('This looks like a tab with four lines, so it’s for a bass. FretCoach listens to a six-string guitar.');
-    if (all.some((s) => s.lines === 7 || s.lines === 8)) throw new SheetError('This tab has more than six lines. FretCoach listens to a six-string guitar.');
-    if (all.some((s) => s.lines === 5)) throw new SheetError('I only see notes on five lines, no tab. A MusicXML or Guitar Pro file of this piece would work.');
-    throw new SheetError('I can’t find the six lines of a tab in this picture. Try a sharper or closer one, taken straight from above.');
-  }
   const read = tabs.map((s): PrintedStaff & { staff: Staff } => ({ ...readPrinted(ink, s, notesAbove(s, all), nets.print, page), staff: s }));
   // Notes on six ledger-heavy lines, tables and forms can look like a tab. Real ones are full of clear numbers.
-  const good = read.filter((r) => r.numbers === 0 || r.quality > 0.45);
+  const good = read.filter((r) => r.numbers === 0 || r.quality > (lines === 5 ? 0.75 : 0.45));
   const numbers = good.reduce((a, r) => a + r.numbers, 0);
-  if (numbers === 0) throw new SheetError('I found the lines of a tab, but no fret numbers I can read. A sharper picture may help.');
-  const sheet: Sheet = { spacing: 'engraved', bars: good.flatMap((r) => r.bars), remarks: [], meter: good.find((r) => r.meter)?.meter };
+  if (numbers < (lines === 6 ? 1 : 4)) throw new SheetError('I found the lines of a tab, but no fret numbers I can read. A sharper picture may help.');
+  const sheet: Sheet = { spacing: 'engraved', bars: good.flatMap((r) => r.bars), remarks: [] };
+  if (lines !== 6) sheet.tuning = [...USUAL[lines]];
+  carryMeters(sheet);
   return { sheet, kind: 'printed', score: good.reduce((a, r) => a + r.numbers * r.quality, 0) };
+}
+
+/** A time signature holds until the next one. The most common becomes the sheet's own, the rest stays with the bars. */
+export function carryMeters(sheet: Sheet): void {
+  let now: [number, number] | undefined;
+  const count = new Map<string, number>();
+  for (const bar of sheet.bars) {
+    now = bar.meter ?? now;
+    // More notes than fit: the time must have changed without my seeing it.
+    if (now && !bar.meter && !holds(now, bar.notes)) now = undefined;
+    bar.meter = now;
+    if (now) count.set(now.join('/'), (count.get(now.join('/')) ?? 0) + 1);
+  }
+  const usual = [...count].sort((a, b) => b[1] - a[1])[0]?.[0];
+  if (!usual) return;
+  sheet.meter = usual.split('/').map(Number) as [number, number];
+  for (const bar of sheet.bars) if (!bar.meter || bar.meter.join('/') === usual) delete bar.meter;
 }
 
 /** The staff of notes that belongs to a tab: right above it, same width. */
@@ -78,7 +108,7 @@ function notesAbove(tab: Staff, all: readonly Staff[]): Staff | null {
   const gap = tab.gap[0];
   const near = all.filter((s) => s !== tab && s.top[0] < tab.top[0] && tab.top[0] - (s.top[0] + (s.lines - 1) * s.gap[0]) < gap * 14 && Math.min(s.x1, tab.x1) - Math.max(s.x0, tab.x0) > (tab.x1 - tab.x0) * 0.6);
   const closest = near.sort((a, b) => b.top[0] - a.top[0])[0];
-  return closest && closest.lines !== 6 ? closest : closest && closest.gap[0] < gap * 0.85 ? closest : null;
+  return closest && closest.lines !== tab.lines ? closest : closest && closest.gap[0] < gap * 0.85 ? closest : null;
 }
 
 function readTypedPage(ink: Ink, staves: Staff[], nets: Nets, page: number): { sheet: Sheet; kind: 'typed'; score: number } {

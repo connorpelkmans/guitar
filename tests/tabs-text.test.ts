@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { pieces } from '../content/pieces';
-import { validateChart, type Chart, type ChartNote } from '../src/engine/chart';
+import { timeline, validateChart, type Chart, type ChartNote } from '../src/engine/chart';
 import { SheetError } from '../src/tabs/sheet';
 import { readTextTab } from '../src/tabs/text';
 import { sheetToChart, type TabConversion } from '../src/tabs/tochart';
@@ -160,21 +160,36 @@ E|-----------------|-----------------|`).bars[0].notes[0].doubt).toMatch(/don’
     expect(c.meter).toEqual([3, 4]);
     expect(brief(c.bars[0].notes)).toBe('0:5/3 1:3/0 1:2/1 2:3/0 2:2/1');
   });
-  it('explains half-step tunings and capos, and refuses mixed ones', () => {
+  it('explains half-step tunings and capos, and keeps the others', () => {
     const body = (names: string[], last: string): string => names.map((n, i) => `${n}|-${(i === 5 ? last : i === 3 ? '2' : '-').padEnd(8, '-')}|`).join('\n');
     const half = read(`Capo: 2nd fret\n${body(['Eb', 'Bb', 'Gb', 'Db', 'Ab', 'Eb'], '0')}`);
-    expect(half.chart).not.toBeNull();
-    expect(half.remarks.map((r) => r.text).join(' ')).toMatch(/tuned Eb|tuned D#/);
-    expect(half.remarks.map((r) => r.text).join(' ')).toMatch(/capo on fret 2/);
-    expect(read(body(['e', 'B', 'G', 'D', 'A', 'D'], '0')).blocked).toMatch(/standard tuning/);
-    // Drop D is fine as long as the low string isn't used.
-    expect(read(body(['e', 'B', 'G', 'D', 'A', 'D'], '-')).chart).not.toBeNull();
+    expect(half.chart!.tuning).toBeUndefined();
+    expect(half.remarks.map((r) => r.text).join(' ')).toMatch(/tuned a half step down and with a capo on fret 2.*1 semitone lower/);
+    const dropD = read(body(['e', 'B', 'G', 'D', 'A', 'D'], '0'));
+    expect(dropD.chart!.tuning).toEqual([64, 59, 55, 50, 45, 38]);
+    expect(timeline(dropD.chart!).notes.map((n) => n.midi)).toEqual([38, 52]);
+    // A tuning written above the tab counts as well.
+    const words = (t: string): number[] | undefined => read(`${t}\n\n${body(['', '', '', '', '', ''], '0')}`).chart!.tuning;
+    expect(words('Tuning: DADGAD')).toEqual([62, 57, 55, 50, 45, 38]);
+    expect(words('Tuning: Open G')).toEqual([62, 59, 55, 50, 43, 38]);
+    expect(words('Tuning: D standard')).toBeUndefined();
   });
   it('flags what it is not sure about', () => {
     const doubts = (g: string): (string | undefined)[] => readTextTab(['e', 'B', 'G', 'D', 'A', 'E'].map((n) => `${n}|-${(n === 'G' ? g : '').padEnd(16, '-')}|`).join('\n')).bars[0].notes.map((n) => n.doubt);
     expect(doubts('7---57')).toEqual([undefined, expect.stringContaining('right next to each other'), expect.stringContaining('right next to each other')]);
     expect(doubts('(7)')).toEqual([expect.stringContaining('brackets')]);
     expect(doubts('7b')).toEqual([expect.stringContaining('without a target')]);
+  });
+  it('reads bass, seven strings and ukulele', () => {
+    const lines = (names: string[], at: Record<number, string>): string => names.map((n, i) => `${n}|-${(at[i] ?? '').padEnd(12, '-')}|`).join('\n');
+    const bass = read(lines(['G', 'D', 'A', 'E'], { 1: '---7', 2: '5', 3: '------3' }));
+    expect(bass.chart!.bars[0].notes.map((n) => [n.string, n.fret])).toEqual([[5, 5], [4, 7], [6, 3]]);
+    expect(bass.remarks[0].text).toMatch(/bass/);
+    const seven = read(lines(['e', 'B', 'G', 'D', 'A', 'E', 'B'], { 4: '2', 5: '2', 6: '0--0--3' }));
+    expect(seven.chart!.bars[0].notes.map((n) => [n.string, n.fret])).toEqual([[4, 2], [5, 2], [6, 0], [6, 0], [6, 3]].sort(() => 0));
+    const uke = read(lines(['A', 'E', 'C', 'G'], { 0: '3', 1: '---3', 2: '------0' }));
+    expect(uke.chart!.bars[0].notes.map((n) => [n.string, n.fret])).toEqual([[1, 3], [2, 3], [3, 0]]);
+    expect(uke.chart!.tuning).toBeUndefined();
   });
   it('says what is wrong with things that are no guitar tab', () => {
     const fail = (t: string): string => {
@@ -187,7 +202,6 @@ E|-----------------|-----------------|`).bars[0].notes[0].doubt).toMatch(/don’
       return 'read';
     };
     expect(fail('Dear diary, today I practised.')).toMatch(/can’t find a tab/);
-    expect(fail('G|-----------|\nD|--5--7--5--|\nA|-----------|\nE|-----------|')).toMatch(/four lines/);
     expect(fail('G      D      Em     C\nHere are some words to sing')).toMatch(/chord names and words/);
     expect(fail(['e', 'B', 'G', 'D', 'A', 'E'].map((n) => `${n}|-----------|`).join('\n'))).toMatch(/no fret numbers/);
   });

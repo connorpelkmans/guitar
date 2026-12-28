@@ -129,7 +129,7 @@ function SimDock(): ReactNode {
 export function Shell(props: { children: ReactNode }): ReactNode {
   const status = useInputStatus();
   const app = useApp();
-  useKeys({ escape: () => go('/') });
+  useKeys({ escape: () => go('/') }, true);
   // A clicked button would show a focus ring at the next shortcut key. Tab still starts from where the click was.
   useEffect(() => {
     const drop = (e: MouseEvent): void => {

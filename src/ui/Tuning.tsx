@@ -1,20 +1,28 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { audio } from '../app/state';
 import { sim } from '../app/sim';
-import { STRINGS, centsBetween, midiToHz } from '../engine/music';
+import { STRINGS, centsBetween, midiToHz, noteName, pitchClassName } from '../engine/music';
+import { isStandard } from '../engine/tuning';
 import { useAudioEvents } from './bits';
 import { headline, titleCase } from './title';
+import { setTuned } from './tuned';
 
 export const IN_TUNE_CENTS = 5;
 
 /** Which open string is being tuned: the nearest one, within a couple of frets. */
-function nearestString(hz: number): { string: number; cents: number } | null {
-  const all = STRINGS.map((s) => ({ string: s.index as number, cents: centsBetween(hz, midiToHz(s.midi)) }));
+function nearestString(hz: number, open: readonly number[]): { string: number; cents: number } | null {
+  const all = open.map((m, string) => ({ string, cents: centsBetween(hz, midiToHz(m)) }));
   const best = all.reduce((a, b) => (Math.abs(b.cents) < Math.abs(a.cents) ? b : a));
   return Math.abs(best.cents) < 260 ? best : null;
 }
 
-export function TunerView(props: { onAllTuned?: () => void }): ReactNode {
+const STANDARD: readonly number[] = STRINGS.map((s) => s.midi);
+
+/** `open`: what the strings should sound like, thickest first. Standard tuning when left out. */
+export function TunerView(props: { open?: readonly number[]; onAllTuned?: () => void }): ReactNode {
+  const open = props.open ?? STANDARD;
+  const usual = isStandard(open);
+  const letter = (s: number): string => (usual ? STRINGS[s].letter : pitchClassName(open[s]).replace('#', '♯'));
   const [now, setNow] = useState<{ string: number; cents: number } | null>(null);
   const [done, setDone] = useState<boolean[]>(Array<boolean>(6).fill(false));
   const hold = useRef<{ string: number; since: number; cents: number; last: number } | null>(null);
@@ -29,7 +37,7 @@ export function TunerView(props: { onAllTuned?: () => void }): ReactNode {
   // The simulated guitar plays whichever string is still missing.
   const missing = done.indexOf(false);
   useEffect(() => {
-    sim.ask(missing >= 0 ? { kind: 'pluck', string: missing, fret: 0 } : null);
+    sim.ask(missing >= 0 ? { kind: 'pluck', string: missing, fret: open[missing] - STANDARD[missing] } : null);
   }, [missing]);
   useEffect(() => () => sim.ask(null), []);
 
@@ -39,7 +47,7 @@ export function TunerView(props: { onAllTuned?: () => void }): ReactNode {
       return;
     }
     if (e.type !== 'pitch') return;
-    const n = nearestString(e.hz);
+    const n = nearestString(e.hz, open);
     if (!n) return;
     seen.current = e.time;
     const h = hold.current;
@@ -55,9 +63,10 @@ export function TunerView(props: { onAllTuned?: () => void }): ReactNode {
   useEffect(() => {
     if (done.every(Boolean) && !told.current) {
       told.current = true;
+      setTuned(open);
       props.onAllTuned?.();
     }
-  }, [done, props]);
+  }, [done, props, open]);
 
   const cents = now?.cents ?? 0;
   const ok = now !== null && Math.abs(cents) <= IN_TUNE_CENTS;
@@ -65,7 +74,7 @@ export function TunerView(props: { onAllTuned?: () => void }): ReactNode {
   const x = Math.max(-50, Math.min(50, cents));
   return (
     <div className="tuner">
-      <div className="note" style={{ color: ok ? 'var(--good)' : 'var(--cream)' }}>{now ? STRINGS[now.string].letter : '–'}</div>
+      <div className="note" style={{ color: ok ? 'var(--good)' : 'var(--cream)' }}>{now ? letter(now.string) : '–'}</div>
       <svg className="needle" viewBox="-300 0 600 92" role="img" aria-label={text}>
         <rect x={-IN_TUNE_CENTS * 5.6} y={10} width={IN_TUNE_CENTS * 11.2} height={72} rx={10} fill="var(--good)" fillOpacity={ok ? 0.34 : 0.16} />
         {Array.from({ length: 21 }, (_, i) => (i - 10) * 5).map((c) => (
@@ -78,8 +87,8 @@ export function TunerView(props: { onAllTuned?: () => void }): ReactNode {
       <div className="strings">
         {STRINGS.map((s) => (
           <div key={s.index} className={`stringcard ${done[s.index] ? 'ok' : ''} ${now?.string === s.index ? 'on' : ''}`}>
-            {s.letter}
-            <small>{done[s.index] ? '✓ Tuned' : now?.string === s.index ? 'Tuning' : s.name.length > 1 ? titleCase(s.name.split(' ')[0]) : ''}</small>
+            {letter(s.index)}
+            <small>{done[s.index] ? '✓ Tuned' : now?.string === s.index ? 'Tuning' : !usual ? noteName(open[s.index]).replace('#', '♯') : s.name.length > 1 ? titleCase(s.name.split(' ')[0]) : ''}</small>
           </div>
         ))}
       </div>

@@ -10,6 +10,7 @@ import { placeName } from '../../engine/chart';
 import { noteName } from '../../engine/music';
 import { Button, Notice, PauseIcon, PlayIcon, useKeys } from '../bits';
 import { Stage, type View } from '../play/Stage';
+import { TuneFirst } from '../TuneFirst';
 import { go } from '../route';
 import { headline, titleCase } from '../title';
 
@@ -134,6 +135,7 @@ function PlayChart(props: { chart: Chart; trainer: boolean }): ReactNode {
         </div>
       </div>
 
+      {!busy && <TuneFirst chart={chart} id={chart.id} />}
       <Stage player={player} view={view} />
 
       <div className="under">

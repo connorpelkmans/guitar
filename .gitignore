@@ -8,3 +8,4 @@ playwright-report
 /tmp
 *.tsbuildinfo
 __pycache__/
+.claude/worktrees
