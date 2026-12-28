@@ -221,29 +221,29 @@ export class StageScene {
     if (this.who.setting === 'small') {
       const alone = !this.who.singer && this.who.drums === 'none';
       this.shots = {
-        wide: shot(v(0.5, 1.25, 5.4), v(0.1, 1.2, 4.9), v(alone ? 0.1 : 0.35, 0.84, 0), 19, undefined, alone ? 5 : 5.6),
-        you: shot(near(you, -0.85, 1.15, 2.1), near(you, -0.45, 1.1, 2.0), near(you, 0.16, 0.92, 0.1), 28),
+        wide: shot(v(0.5, 1.25, 5.4), v(0.1, 1.2, 5), v(alone ? 0.15 : 0.4, 0.86, 0), 16.5, undefined, alone ? 4 : 4.6),
+        you: shot(near(you, -0.85, 1.15, 2.1), near(you, -0.45, 1.1, 2.0), near(you, 0.16, 0.98, 0.1), 29),
         youLow: shot(near(you, 1.35, 0.75, 1.75), near(you, 1.0, 0.7, 1.9), near(you, 0.12, 0.9, 0.1), 28),
         hands: shot(near(you, -0.45, 1.0, 1.25), near(you, -0.25, 0.98, 1.3), near(you, -0.05, 0.8, 0.25), 25),
-        neck: shot(near(you, 1.15, 1.12, 1.0), near(you, 0.95, 1.05, 1.15), near(you, 0.2, 0.9, 0.25), 26),
-        ...(this.who.singer ? { singer: shot(near(singer, 0.7, 1.25, 1.9), near(singer, 0.4, 1.2, 1.9), near(singer, 0.1, 1.08, 0), 24) } : {}),
-        ...(this.who.drums !== 'none' ? { drums: shot(near(drums, -0.9, 1.1, 2.1), near(drums, -0.6, 1.05, 2.2), near(drums, -0.1, 0.78, 0.1), 28) } : {}),
+        neck: shot(near(you, 1.15, 1.12, 1.0), near(you, 0.95, 1.05, 1.15), near(you, 0.2, 0.98, 0.25), 30),
+        ...(this.who.singer ? { singer: shot(near(singer, 0.7, 1.25, 1.9), near(singer, 0.4, 1.2, 1.9), near(singer, 0.1, 1.05, 0), 27) } : {}),
+        ...(this.who.drums !== 'none' ? { drums: shot(near(drums, -0.9, 1.1, 2.1), near(drums, -0.6, 1.05, 2.2), near(drums, -0.1, 0.88, 0.1), 31) } : {}),
       };
       return;
     }
     this.shots = {
-      wide: shot(v(0.7, 1.5, 8.4), v(0.2, 1.42, 7.8), v(0.45, 1.14, 0), 17.6, undefined, 8.2),
-      you: shot(near(you, -0.75, 1.42, 2.5), near(you, -0.35, 1.38, 2.4), near(you, 0.18, 1.2, 0), 27),
+      wide: shot(v(0.75, 1.62, 8.3), v(0.25, 1.55, 7.9), v(0.48, 1.22, 0), 13.6, undefined, 7.4),
+      you: shot(near(you, -0.75, 1.42, 2.5), near(you, -0.35, 1.38, 2.4), near(you, 0.2, 1.23, 0), 28),
       youLow: shot(near(you, 0.95, 0.5, 2.0), near(you, 0.55, 0.46, 2.1), near(you, 0.12, 1.16, 0), 33),
-      neck: shot(near(you, 1.35, 1.46, 0.95), near(you, 1.15, 1.42, 1.15), near(you, 0.14, 1.16, 0.15), 28),
+      neck: shot(near(you, 1.5, 1.5, 1.15), near(you, 1.25, 1.46, 1.35), near(you, 0.12, 1.3, 0.1), 31),
       hands: shot(near(you, -0.4, 1.28, 1.35), near(you, -0.12, 1.24, 1.4), near(you, 0.06, 1.08, 0.2), 25),
       balcony: shot(v(-3.6, 3.0, 5.6), v(-2.9, 2.9, 5.7), v(0.35, 0.95, -0.2), 21),
       back: shot(v(-1.5, 2.05, -2.95), v(-0.9, 1.95, -2.95), v(0.5, 1.0, 2.2), 38),
       ...(this.who.drums === 'kit' ? {
-        drums: shot(near(drums, -0.75, 1.5, 2.9), near(drums, -0.3, 1.45, 2.8), near(drums, -0.02, 0.88, 0.35), 24),
-        drumsSide: shot(near(drums, -1.45, 1.5, 0.05), near(drums, -1.35, 1.42, 0.4), near(drums, 0.12, 0.88, 0.45), 30),
+        drums: shot(near(drums, -0.95, 1.75, 2.7), near(drums, -0.55, 1.7, 2.7), near(drums, 0, 0.97, 0.3), 26),
+        drumsSide: shot(near(drums, -1.75, 1.55, -0.1), near(drums, -1.7, 1.5, 0.3), near(drums, 0.1, 0.94, 0.35), 33),
       } : {}),
-      ...(this.who.bass ? { bass: shot(near(bass, 0.95, 1.35, 2.3), near(bass, 0.6, 1.3, 2.35), near(bass, 0.22, 1.16, 0), 27) } : {}),
+      ...(this.who.bass ? { bass: shot(near(bass, -0.55, 1.4, 2.5), near(bass, -0.2, 1.35, 2.45), near(bass, 0.24, 1.2, 0), 28) } : {}),
       ...(this.who.singer ? { singer: shot(near(singer, -0.85, 1.5, 1.95), near(singer, -0.6, 1.5, 1.85), near(singer, 0.08, 1.42, 0), 22) } : {}),
       ...(this.who.second ? { second: shot(near(second, -1.1, 1.35, 2.3), near(second, -0.8, 1.3, 2.3), near(second, 0.12, 1.2, 0), 27) } : {}),
     };

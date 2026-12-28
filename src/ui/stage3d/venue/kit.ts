@@ -39,13 +39,13 @@ export class Kit {
     const chrome = new MeshStandardMaterial({ color: '#d6d8da', roughness: 0.18, metalness: 1 });
     const head = new MeshStandardMaterial({ color: '#dcdad2', roughness: 0.75 });
     const black = new MeshStandardMaterial({ color: '#131314', roughness: 0.55 });
-    const bronze = new MeshStandardMaterial({ color: '#c79c46', roughness: 0.32, metalness: 1, side: DoubleSide });
+    const bronze = new MeshStandardMaterial({ color: '#dcb765', roughness: 0.27, metalness: 1, side: DoubleSide });
     const b = new Batch();
     const drum = (at: P3, r: number, h: number, m = place(...at), lugs = 8, skin = head): void => {
       const d = b.at(m);
-      d.lathe(shell, [[r, -h + 0.016], [r, -0.016]], undefined, 40);
-      d.lathe(skin, [[r * 0.985, 0], [r * 0.6, 0.001], [0.0001, 0.001]].map(([x, y]) => [x, y] as const), undefined, 40);
-      for (const y of [0, -h]) d.lathe(chrome, [[r + 0.004, y - 0.022], [r + 0.012, y - 0.02], [r + 0.012, y + 0.012], [r + 0.006, y + 0.014], [r, y + 0.006]], undefined, 40);
+      d.lathe(shell, [[r, -h + 0.016], [r, -0.016]], undefined, 32);
+      d.lathe(skin, [[r * 0.985, 0], [r * 0.6, 0.001], [0.0001, 0.001]].map(([x, y]) => [x, y] as const), undefined, 32);
+      for (const y of [0, -h]) d.lathe(chrome, [[r + 0.004, y - 0.022], [r + 0.012, y - 0.02], [r + 0.012, y + 0.012], [r + 0.006, y + 0.014], [r, y + 0.006]], undefined, 32);
       for (let i = 0; i < lugs; i++) {
         const a = (i / lugs) * Math.PI * 2 + 0.2;
         const [x, z] = [Math.cos(a) * (r + 0.012), Math.sin(a) * (r + 0.012)];
@@ -65,24 +65,24 @@ export class Kit {
     // Snare, toms, bass drum.
     drum(SNARE, 0.178, 0.14, place(...SNARE, 0.04), 10);
     tripod(SNARE[0], SNARE[2], 0.5, 0.2, 0.4);
-    drum([0.16, 0.95, 0.88], 0.152, 0.2, place(0.16, 0.95, 0.86, 0.34, 0, 0), 6);
-    drum([-0.19, 0.94, 0.88], 0.165, 0.22, place(-0.2, 0.94, 0.86, 0.34, 0, 0), 6);
+    drum([0.17, 0.87, 0.88], 0.152, 0.18, place(0.17, 0.87, 0.86, -0.24, 0, 0), 6);
+    drum([-0.2, 0.86, 0.88], 0.165, 0.2, place(-0.2, 0.86, 0.86, -0.24, 0, 0), 6);
     drum([-0.52, 0.65, 0.3], 0.203, 0.4, place(-0.53, 0.65, 0.28, 0.05, 0, 0.04));
     for (const a of [0.4, 2.5, 4.6]) b.rod(chrome, [-0.53 + Math.cos(a) * 0.222, 0, 0.28 + Math.sin(a) * 0.222], [-0.53 + Math.cos(a) * 0.22, 0.5, 0.28 + Math.sin(a) * 0.22], 0.006, 8);
     const R = 0.28;
     const kick = b.at(place(-0.02, R + 0.02, 0.78, Math.PI / 2));
-    kick.lathe(shell, [[R, 0.02], [R, 0.42]], undefined, 48);
+    kick.lathe(shell, [[R, 0.02], [R, 0.42]], undefined, 36);
     kick.lathe(head, [[R * 0.98, 0.001], [0.0001, 0.001]], place(0, 0, 0, Math.PI), 48);
-    kick.lathe(black, [[0.0001, 0.441], [R * 0.6, 0.441], [R * 0.98, 0.438]].reverse() as [number, number][], undefined, 48);
-    kick.lathe(head, [[R * 0.8, 0.4435], [R * 0.765, 0.4435]], undefined, 48);
-    for (const y of [0.0, 0.44]) kick.lathe(shell, [[R - 0.008, y - 0.022], [R + 0.018, y - 0.02], [R + 0.018, y + 0.02], [R - 0.008, y + 0.022]], undefined, 48);
+    kick.lathe(black, [[0.0001, 0.441], [R * 0.6, 0.441], [R * 0.98, 0.438]].reverse() as [number, number][], undefined, 36);
+    kick.lathe(head, [[R * 0.8, 0.4435], [R * 0.765, 0.4435]], undefined, 36);
+    for (const y of [0.0, 0.44]) kick.lathe(shell, [[R - 0.008, y - 0.022], [R + 0.018, y - 0.02], [R + 0.018, y + 0.02], [R - 0.008, y + 0.022]], undefined, 36);
     for (let i = 0; i < 8; i++) {
       const a = (i / 8) * Math.PI * 2 + 0.39;
       kick.rod(chrome, [Math.cos(a) * (R + 0.02), 0, Math.sin(a) * (R + 0.02)], [Math.cos(a) * (R + 0.02), 0.44, Math.sin(a) * (R + 0.02)], 0.004, 6);
     }
     for (const s of [1, -1]) b.rod(chrome, [-0.02 + s * 0.26, 0.24, 1.1], [-0.02 + s * 0.42, 0.01, 1.2], 0.008, 8);
-    b.rod(chrome, [-0.02, 0.58, 1.0], [-0.02, 0.92, 0.98], 0.014);
-    for (const s of [1, -1]) b.rod(chrome, [-0.02, 0.86, 0.98], [-0.02 + s * 0.13, 0.85, 0.9], 0.01, 8);
+    b.rod(chrome, [-0.02, 0.58, 1.0], [-0.02, 0.84, 0.98], 0.014);
+    for (const s of [1, -1]) b.rod(chrome, [-0.02, 0.8, 0.98], [-0.02 + s * 0.13, 0.79, 0.92], 0.01, 8);
     // Pedals.
     for (const p of [POINTS.kickPedal, POINTS.hatPedal]) {
       b.box(chrome, 0.09, 0.008, 0.29, place(p.x, 0.045, p.z - 0.02, -0.12), 0.003);
@@ -104,8 +104,8 @@ export class Kit {
     const dish = (r: number, bell: number): readonly (readonly [number, number])[] => [[0.004, bell * 0.42], [bell * 0.5, bell * 0.36], [bell * 0.85, bell * 0.16], [bell, 0], [r * 0.5, -0.006], [r * 0.8, -0.013], [r, -0.021]];
     for (const c of CYMBALS) {
       const q = new Batch();
-      if (c.piece === 'hat') q.lathe(bronze, dish(c.r, c.bell).map(([x, y]) => [x, y + 0.021] as const), undefined, 48);
-      else q.lathe(bronze, dish(c.r, c.bell), undefined, 56);
+      if (c.piece === 'hat') q.lathe(bronze, dish(c.r, c.bell).map(([x, y]) => [x, y + 0.021] as const), undefined, 36);
+      else q.lathe(bronze, dish(c.r, c.bell), undefined, 40);
       q.rod(chrome, [0, -0.02, 0], [0, c.bell * 0.4 + 0.035, 0], 0.004, 8);
       q.lathe(black, [[0.012, c.bell * 0.4], [0.012, c.bell * 0.4 + 0.014], [0.0001, c.bell * 0.4 + 0.014]], undefined, 14);
       const g = q.build('cast');
@@ -113,7 +113,7 @@ export class Kit {
       this.swing.push({ group: g, c });
       this.group.add(g);
     }
-    const low = new Batch().lathe(bronze, dish(0.178, 0.045).map(([x, y]) => [x, -y - 0.021] as const), undefined, 48).build('cast');
+    const low = new Batch().lathe(bronze, dish(0.178, 0.045).map(([x, y]) => [x, -y - 0.021] as const), undefined, 36).build('cast');
     low.position.set(0.45, 0.88, 0.52);
     this.group.add(low);
     // Beater of the bass drum pedal.

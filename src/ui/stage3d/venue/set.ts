@@ -4,7 +4,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { dice } from '../perform/camera';
 import type { Moment } from '../people/players';
 import { Batch, place, type P3 } from './batch';
-import { boards, bricks, parquet, rug, tolex } from './textures';
+import { boards, bricks, grille, parquet, rug, tolex } from './textures';
 
 export interface Look { front: string; fill: string; rimL: string; rimR: string; beam: [string, string, string] }
 /** Light by style: always white-ish from the front so that skin and wood look real, colour only from behind. */
@@ -23,7 +23,7 @@ const beamMaterial = (color: string): ShaderMaterial => new ShaderMaterial({
   vertexShader: `varying vec3 vN; varying vec3 vP; varying float vL;
     void main(){ vL = uv.y; vec4 p = modelViewMatrix * vec4(position, 1.0); vP = p.xyz; vN = normalize(normalMatrix * normal); gl_Position = projectionMatrix * p; }`,
   fragmentShader: `uniform vec3 tint; uniform float power; varying vec3 vN; varying vec3 vP; varying float vL;
-    void main(){ float edge = abs(dot(normalize(vN), normalize(-vP))); float a = pow(edge, 2.2) * pow(vL, 1.7) * smoothstep(0.0, 0.25, vL) * smoothstep(0.35, 1.6, -vP.z);
+    void main(){ float edge = abs(dot(normalize(vN), normalize(-vP))); float a = pow(edge, 2.4) * pow(vL, 1.15) * smoothstep(0.0, 0.3, vL) * smoothstep(0.35, 1.6, -vP.z);
       gl_FragColor = vec4(tint * a * power, 1.0); }`,
   transparent: true, depthWrite: false, blending: AdditiveBlending, side: DoubleSide, fog: false,
 });
@@ -35,7 +35,7 @@ export class Room {
   readonly lamps: Lamp[] = [];
   readonly key: SpotLight;
   private readonly rims: { light: SpotLight; base: number }[] = [];
-  private readonly crowd: InstancedMesh | null = null;
+  private readonly crowd: InstancedMesh[];
   private readonly people: { x: number; y: number; z: number; turn: number; size: number; beat: number; arms: number }[] = [];
   private readonly fill: HemisphereLight;
 
@@ -59,11 +59,17 @@ export class Room {
     b.box(metal, 12, 0.045, 0.05, place(0, -0.015, 2.53));
     if (small) {
       const map = bricks();
-      map.repeat.set(7, 3);
+      map.repeat.set(9, 4);
       const wall = new Mesh(new PlaneGeometry(14, 6), new MeshStandardMaterial({ map, bumpMap: map, bumpScale: 1.5, roughness: 0.95 }));
       wall.position.set(0, 3, -3.1);
       wall.receiveShadow = true;
       this.group.add(wall);
+      for (const q of [-1, 1]) {
+        const side = wall.clone();
+        side.position.set(q * 4.9, 3, 1.8);
+        side.rotation.y = -q * 1.32;
+        this.group.add(side);
+      }
       this.strings();
       const carpet = new Mesh(new PlaneGeometry(4.6, 3), new MeshStandardMaterial({ map: rug(), roughness: 1 }));
       carpet.material.map!.repeat.set(1, 1);
@@ -73,6 +79,21 @@ export class Room {
       this.group.add(carpet);
     } else {
       this.group.add(this.curtain());
+      // Loudspeaker towers and dark drapes at the sides.
+      const box = new MeshStandardMaterial({ color: '#131316', roughness: 0.8 });
+      const cloth = grille('mesh');
+      cloth.repeat.set(10, 10);
+      const mesh = new MeshStandardMaterial({ map: cloth, roughness: 0.6, metalness: 0.4 });
+      for (const s of [-1, 1]) {
+        for (const [y, h] of [[0.4, 0.8], [1.22, 0.8], [1.95, 0.62], [2.59, 0.62]]) {
+          b.box(box, y > 1.5 ? 0.6 : 0.78, h - 0.02, 0.6, place(s * 4.75, y, 1.35, 0, s * -0.12), 0.015);
+          b.box(mesh, y > 1.5 ? 0.54 : 0.72, h - 0.08, 0.01, place(s * 4.75 + s * -0.036, y, 1.65, 0, s * -0.12));
+        }
+        const side = this.curtain(5);
+        side.position.set(s * 5.4, 2.6, -1.2);
+        side.rotation.y = -s * Math.PI * 0.42;
+        this.group.add(side);
+      }
       // Riser for the drums.
       const felt = new MeshStandardMaterial({ color: '#1a1a1d', roughness: 1 });
       b.box(felt, 2.9, 0.4, 2.4, place(0.15, 0.2, -1.95));
@@ -86,9 +107,9 @@ export class Room {
     }
 
     // ----- Light
-    this.fill = new HemisphereLight(look.fill, '#1b120c', small ? 0.75 : 0.85);
+    this.fill = new HemisphereLight(look.fill, '#1b120c', small ? 0.5 : 0.55);
     this.group.add(this.fill);
-    this.key = new SpotLight(look.front, small ? 80 : 150, 14, small ? 0.62 : 0.6, 0.7, 1.7);
+    this.key = new SpotLight(look.front, small ? 30 : 34, 16, small ? 0.62 : 0.62, 0.7, 1.35);
     this.key.position.set(small ? -1.8 : -1.5, small ? 3.4 : 4.15, small ? 3.6 : 4.4);
     this.key.target.position.set(0.4, 0.8, -0.3);
     this.key.castShadow = true;
@@ -98,13 +119,13 @@ export class Room {
     this.key.shadow.camera.near = 1.5;
     this.key.shadow.camera.far = 11;
     this.group.add(this.key, this.key.target);
-    const second = new SpotLight(look.front, small ? 34 : 90, 14, 0.7, 0.8, 1.7);
+    const second = new SpotLight(look.front, small ? 11 : 17, 16, 0.72, 0.8, 1.35);
     second.position.set(2.8, small ? 3.2 : 4.1, 3.9);
     second.target.position.set(0.2, 1, -0.4);
     this.group.add(second, second.target);
     this.rims.push({ light: this.key, base: this.key.intensity }, { light: second, base: second.intensity });
     for (const [x, color] of [[-3.1, look.rimL], [3.3, look.rimR]] as const) {
-      const rim = new SpotLight(color, small ? 60 : 190, 12, 0.75, 0.8, 1.7);
+      const rim = new SpotLight(color, small ? 26 : 95, 12, 0.75, 0.8, 1.7);
       rim.position.set(x, small ? 2.9 : 3.7, -2.6);
       rim.target.position.set(x * -0.12, 0.9, 0.9);
       this.group.add(rim, rim.target);
@@ -129,15 +150,12 @@ export class Room {
     this.group.add(b.build());
 
     // ----- Crowd
-    const made = this.makeCrowd(small);
-    this.crowd = made;
-    this.group.add(made);
+    this.crowd = this.makeCrowd(small);
     scene.add(this.group);
   }
 
-  private curtain(): Mesh {
-    const w = 13;
-    const g = new PlaneGeometry(w, 5.2, 260, 1);
+  private curtain(w = 13): Mesh {
+    const g = new PlaneGeometry(w, 5.2, w * 20, 1);
     const p = g.getAttribute('position');
     for (let i = 0; i < p.count; i++) {
       const x = p.getX(i);
@@ -172,14 +190,14 @@ export class Room {
     const lens = new Mesh(new CylinderGeometry(0.093, 0.093, 0.01, 20), new MeshBasicMaterial({ color: new Color(color).multiplyScalar(front ? 2.2 : 3.4), fog: false }));
     lens.applyMatrix4(m.clone().multiply(place(0, -0.09, 0)));
     this.group.add(lens);
-    const l = Math.min(long * 0.96, 5.2);
+    const l = Math.min(long * 0.97, 6.2);
     const cone = new CylinderGeometry(0.09, l * 0.17, l, 40, 1, true);
     cone.translate(0, -l / 2 - 0.1, 0);
     const beam = new Mesh(cone, beamMaterial(color));
     beam.applyMatrix4(m);
     beam.renderOrder = 5;
     this.group.add(beam);
-    this.lamps.push({ light: null, beam, base: front ? 0.05 : 0.17, group: front ? 'front' : 'back' });
+    this.lamps.push({ light: null, beam, base: front ? 0.05 : 0.4, group: front ? 'front' : 'back' });
   }
 
   /** Warm bulbs along the brick wall. */
@@ -210,39 +228,45 @@ export class Room {
     this.group.add(shade);
   }
 
-  private makeCrowd(small: boolean): InstancedMesh {
-    const parts: BufferGeometry[] = [];
-    const ball = (x: number, y: number, z: number, rx: number, ry: number, rz: number): void => void parts.push(new SphereGeometry(1, 14, 10).applyMatrix4(new Matrix4().makeTranslation(x, y, z).scale(new Vector3(rx, ry, rz))));
-    // Head with hair, neck, shoulders, back. Seen dark and from behind.
-    ball(0, 1.66, 0, 0.082, 0.112, 0.098);
-    ball(0, 1.69, -0.012, 0.09, 0.1, 0.104);
-    parts.push(new CylinderGeometry(0.05, 0.06, 0.14, 10).translate(0, 1.53, 0));
-    ball(0, 1.36, 0, 0.215, 0.13, 0.115);
-    ball(0.17, 1.33, 0, 0.075, 0.13, 0.08);
-    ball(-0.17, 1.33, 0, 0.075, 0.13, 0.08);
-    ball(0, 1.12, 0, 0.175, 0.32, 0.115);
-    parts.push(new BoxGeometry(0.3, 0.5, 0.18).translate(0, 0.72, 0));
-    const g = mergeGeometries(parts.map((p) => {
-      const q = p.toNonIndexed();
-      q.deleteAttribute('uv');
-      return q;
-    }));
+  private makeCrowd(small: boolean): InstancedMesh[] {
+    const ball = (x: number, y: number, z: number, rx: number, ry: number, rz: number): BufferGeometry => new SphereGeometry(1, 10, 7).applyMatrix4(new Matrix4().makeTranslation(x, y, z).scale(new Vector3(rx, ry, rz)));
+    // Seen dark and from behind: head, ears, neck, shoulders, back. They differ in hair.
+    const base = (): BufferGeometry[] => [
+      ball(0, 1.655, 0.004, 0.073, 0.108, 0.092), ball(0.074, 1.645, 0, 0.012, 0.027, 0.018), ball(-0.074, 1.645, 0, 0.012, 0.027, 0.018), new CylinderGeometry(0.05, 0.066, 0.16, 8).translate(0, 1.52, -0.008),
+      ball(0, 1.395, -0.01, 0.15, 0.085, 0.085), ball(0.145, 1.335, 0, 0.082, 0.105, 0.085), ball(-0.145, 1.335, 0, 0.082, 0.105, 0.085), ball(0, 1.18, 0, 0.19, 0.3, 0.12),
+      ball(0.225, 1.17, 0.03, 0.05, 0.2, 0.06), ball(-0.225, 1.17, 0.03, 0.05, 0.2, 0.06), new BoxGeometry(0.31, 0.5, 0.19).translate(0, 0.78, 0),
+    ];
+    const hair: BufferGeometry[][] = [
+      [ball(0, 1.7, -0.01, 0.082, 0.085, 0.1)],
+      [ball(0, 1.695, -0.012, 0.088, 0.092, 0.106), ball(0, 1.55, -0.055, 0.092, 0.15, 0.055), ball(0.055, 1.52, -0.02, 0.04, 0.12, 0.05), ball(-0.055, 1.52, -0.02, 0.04, 0.12, 0.05)],
+      [ball(0, 1.69, -0.012, 0.08, 0.088, 0.1), ball(0, 1.745, -0.075, 0.042, 0.04, 0.042)],
+      [ball(0, 1.71, -0.01, 0.112, 0.105, 0.122)],
+    ];
     const random = dice('crowd');
     const rows = small ? 3 : 6;
     for (let r = 0; r < rows; r++) {
       const n = small ? 8 : 15;
       for (let i = 0; i < n; i++) {
-        const x = (i - (n - 1) / 2) * (small ? 1.05 : 0.66) + (r % 2) * 0.33 + (random() - 0.5) * 0.3;
+        const x = (i - (n - 1) / 2) * (small ? 1.05 : 0.7) + (r % 2) * 0.35 + (random() - 0.5) * 0.3;
         // An aisle for the camera in the middle.
-        if (!small && r > 3 && Math.abs(x) < 0.45) continue;
-        this.people.push({ x, y: small ? -1.42 : -1.12 + r * 0.015, z: (small ? 3.7 : 3.35) + r * (small ? 0.85 : 0.66) + (random() - 0.5) * 0.25, turn: Math.PI + (random() - 0.5) * 0.7, size: 0.93 + random() * 0.15, beat: random(), arms: random() });
+        if (!small && r > 3 && Math.abs(x - 0.3) < 0.55) continue;
+        this.people.push({ x, y: small ? -1.42 : -1.06 + r * 0.012, z: (small ? 3.7 : 3.35) + r * (small ? 0.85 : 0.7) + (random() - 0.5) * 0.25, turn: Math.PI + (random() - 0.5) * 0.7, size: 0.93 + random() * 0.15, beat: random(), arms: random() });
       }
     }
-    const mesh = new InstancedMesh(g, new MeshStandardMaterial({ color: '#ffffff', roughness: 0.95 }), this.people.length);
     const c = new Color();
-    this.people.forEach((_, i) => mesh.setColorAt(i, c.setHSL(random(), 0.25 * random(), 0.03 + 0.05 * random())));
-    mesh.frustumCulled = false;
-    return mesh;
+    return hair.map((h, k) => {
+      const g = mergeGeometries([...base(), ...h].map((p) => {
+        const q = p.toNonIndexed();
+        p.dispose();
+        q.deleteAttribute('uv');
+        return q;
+      }));
+      const mesh = new InstancedMesh(g, new MeshStandardMaterial({ color: '#ffffff', roughness: 0.95 }), this.people.filter((_, i) => i % 4 === k).length);
+      for (let i = 0; i < mesh.count; i++) mesh.setColorAt(i, c.setHSL(random(), 0.3 * random(), 0.012 + 0.03 * random()));
+      mesh.frustumCulled = false;
+      this.group.add(mesh);
+      return mesh;
+    });
   }
 
   update(m: Moment): void {
@@ -259,9 +283,9 @@ export class Room {
       const sway = Math.sin((m.count + p.beat) * Math.PI * 0.5) * 0.02 * m.playing;
       q.setFromAxisAngle(up, p.turn + 0.1 * Math.sin(m.now * 0.4 + p.beat * 9));
       t.compose(new Vector3(p.x + sway, p.y - bob, p.z), q, new Vector3(p.size, p.size, p.size));
-      this.crowd!.setMatrixAt(i, t);
+      this.crowd[i % 4].setMatrixAt(i >> 2, t);
     });
-    this.crowd!.instanceMatrix.needsUpdate = true;
+    for (const c of this.crowd) c.instanceMatrix.needsUpdate = true;
   }
 
   beams(on: boolean): void { for (const l of this.lamps) l.beam.visible = on; }

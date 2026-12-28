@@ -380,7 +380,7 @@ export class Guitarist extends StringPlayer {
     this.hold();
     const neck = this.toMe(v(model.scale * 0.68, 0, 0));
     const gaze = this.glance(m, m.playing > 0.3 ? [neck, neck, ...this.crowd, neck] : [...this.crowd, neck]);
-    rig.look(gaze.lerp(this.crowd[0], m.cheer), 0.9, this.nodding(m), 0.08 * drift(m.now, this.seed + 1));
+    rig.look(gaze.lerp(this.crowd[0], m.cheer), seat === null ? 0.85 : 0.62, this.nodding(m), 0.08 * drift(m.now, this.seed + 1));
     this.fret(this.part.holds, m);
     if (this.part.plucks) this.fingers(m, this.part.plucks);
     else this.strum(m);
@@ -595,7 +595,7 @@ export class Percussionist extends Musician {
   private readonly egg: Mesh;
   constructor(person: Person, at: Vector3, facing: number, private readonly plan: DrumPlan, private readonly seat: number) {
     super(person, at, facing);
-    this.egg = new Mesh(new CylinderGeometry(0.024, 0.024, 0.15, 16), new MeshStandardMaterial({ color: '#8a5a33', roughness: 0.5 }));
+    this.egg = new Mesh(new CylinderGeometry(0.021, 0.021, 0.2, 18), new MeshStandardMaterial({ color: '#b9bcc0', roughness: 0.3, metalness: 0.9 }));
     this.egg.castShadow = true;
     this.root.add(this.egg);
   }
@@ -611,12 +611,12 @@ export class Percussionist extends Musician {
     const s = strikeAt(plan.right, m.t);
     const swing = s.lift * 0.7;
     const at = v(-0.3, 0.98 + swing * 0.15, 0.42 - swing);
-    const grip = rig.handTurn('R', v(0.35, 0.25, 0.9), v(0.95, -0.1, -0.3));
+    const grip = rig.handTurn('R', v(0.25, 0.35, 0.9), v(0.2, -0.9, 0.3));
     rig.arm('R', at, grip, v(-0.8, -1, -0.3));
     for (let f = 1; f <= 4; f++) rig.curl('R', f, 0.8, 1.05, 0.6);
-    const held = rig.at('R_Finger2').clone().add(v(0.03, -0.005, 0.01));
+    const held = rig.at('R_Finger2').clone().add(v(0.01, -0.03, 0.01));
     this.egg.position.copy(held);
-    this.egg.quaternion.setFromUnitVectors(UP, v(0.15, 1, 0.1).normalize());
+    this.egg.quaternion.setFromUnitVectors(UP, v(0.92, 0.3, 0.1).normalize());
   }
   override dispose(): void {
     super.dispose();
@@ -654,7 +654,7 @@ export class Singer extends Musician {
     const apart = 0.02 + 0.14 * Math.min(1, Math.sin((near / 2) * Math.PI) * 1.5) * (0.6 + 0.6 * m.mood);
     for (const s of ['L', 'R'] as const) {
       const sign = s === 'L' ? 1 : -1;
-      const idle = s === 'L' ? v(0.27, chest.y - 0.42, 0.06) : v(-0.045, this.mouth - 0.15, 0.17);
+      const idle = s === 'L' ? v(0.27, chest.y - 0.42, 0.06) : v(-0.03, this.mouth - 0.16, 0.165);
       const grab = s === 'R';
       const wave = sings * 0.5 * (1 + drift(m.now * 1.4, 6));
       if (!grab) idle.add(v(0.03, 0.2, 0.2).multiplyScalar(wave));

@@ -45,8 +45,8 @@ export const bricks = (): DataTexture => paint(512, 512, (x, y) => {
   const id = Math.floor((x + (row % 2) * 40) / 80) + row * 13;
   const n = noise(x * 0.15, y * 0.15) * 0.3 + noise(x * 0.5, y * 0.5) * 0.15;
   if (joint) return grey(0.17 + n * 0.1);
-  const t = 0.24 + 0.16 * noise(id * 3.7, 1) + n * 0.24;
-  return [t * 1.28, t * 0.66, t * 0.47];
+  const t = 0.17 + 0.17 * noise(id * 3.7, 1) + n * 0.26;
+  return [t * 1.06, t * 0.66, t * 0.52];
 });
 export const tolex = (): DataTexture => paint(128, 128, (x, y) => grey(0.32 + 0.68 * noise(x * 0.42, y * 0.42)), false);
 export const grille = (kind: 'weave' | 'silver' | 'diamond' | 'mesh' | 'oxblood'): DataTexture => paint(64, 64, (x, y) => {

@@ -30,7 +30,7 @@ export const BACKLINES: readonly BacklineAmp[] = [
   { id: 'tweed-combo', name: 'Tweed Combo', kind: 'combo', width: 0.6, height: 0.57, depth: 0.26, head: 0, cover: '#a5823f', grille: 'oxblood', panel: '#c9c7c0', knobs: 5, knob: '#1c1613', lamp: '#ff5a2a' },
   { id: 'chime-combo', name: 'Chime Combo', kind: 'combo', width: 0.7, height: 0.56, depth: 0.27, head: 0, cover: '#17161a', grille: 'diamond', panel: '#5b2622', knobs: 8, knob: '#111111', piping: '#c9a85a', lamp: '#ff3a22' },
   { id: 'modern-stack', name: 'Modern Stack', kind: 'stack', width: 0.76, height: 0.76, depth: 0.36, head: 0.27, cover: '#0f0f10', grille: 'mesh', panel: '#2a2c2f', knobs: 8, knob: '#c9ccd0', corners: true, lamp: '#4aa3ff' },
-  { id: 'bass-fridge', name: 'Bass Tower', kind: 'bass', width: 0.66, height: 1.18, depth: 0.4, head: 0.27, cover: '#111112', grille: 'silver', panel: '#a9adb0', knobs: 7, knob: '#141414', piping: '#b9bdc0', corners: true, lamp: '#4aff7a' },
+  { id: 'bass-fridge', name: 'Bass Tower', kind: 'bass', width: 0.66, height: 1.18, depth: 0.4, head: 0.27, cover: '#111112', grille: 'weave', panel: '#a9adb0', knobs: 7, knob: '#141414', piping: '#b9bdc0', corners: true, lamp: '#4aff7a' },
 ];
 export const backlineOf = (id: string): BacklineAmp => BACKLINES.find((b) => b.id === id) ?? BACKLINES[0];
 
