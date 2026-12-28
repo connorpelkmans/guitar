@@ -129,6 +129,7 @@ export function readPrinted(page: Ink, staff: Staff, notes: Staff | null, net: N
       const bar: SheetBar = { x0, x1, notes: inside, chords: [], rhythm: rhythm.filter((r) => r.x >= x0 - 2 && r.x < x1), box: { page: pageNumber, x: a.x, y: Math.min(a.y, b.y - 1), w: b.x - a.x, h: Math.abs(b.y - a.y) } };
       if (changed && holds(changed, inside)) bar.meter = changed;
       changed = undefined;
+      if (bars.length === 0) bar.head = true;
       if (open) bar.repeatStart = true;
       if (line?.end) bar.repeatEnd = 2;
       bars.push(bar);
@@ -181,11 +182,12 @@ function toNote(n: FretNumber, strip: Strip, shift: number, page: number): Sheet
 const tallAt = (strip: Strip, shift: number) => (x: number): number => {
   const y0 = strip.top + shift;
   let n = 0;
-  for (let y = y0 + 4; y < y0 + 5 * GAP - 3; y++) {
+  for (let y = y0 + 4; y < y0 + (strip.lines - 1) * GAP - 3; y++) {
     const off = (y - y0) % GAP;
     if (off > 3 && off < GAP - 3 && strip.data[y * strip.w + x] > 90) n++;
   }
-  return n;
+  // As if it had six lines, so that everyone can use the same thresholds.
+  return (n * 5) / (strip.lines - 1);
 };
 
 /** Skips the TAB sign and reads a time signature standing on the lines. */
@@ -237,6 +239,7 @@ function readMeter(strip: Strip, shift: number, x0: number, x1: number, net: Net
     return best;
   };
   const tall = tallAt(strip, shift);
+  const middle = (strip.lines - 6) / 2;
   let found: { x: number; n: number; d: number; p: number } | null = null;
   for (let x = Math.round(x0); x < x1 && x < w - 4; x += 2) {
     // Digits this large leave a lot of ink; most places can be skipped right away.
@@ -244,9 +247,9 @@ function readMeter(strip: Strip, shift: number, x0: number, x1: number, net: Net
     for (let k = -4; k <= 4; k += 2) ink = Math.max(ink, tall(Math.max(0, x + k)));
     if (ink < 9) continue;
     for (const [zoom, up, down] of [[1.9, 1.5, 3.5], [2.3, 1.3, 3.7], [1.5, 1.7, 3.3], [1.25, 1.95, 3.05]] as const) {
-      const low = digit(x, y0 + down * GAP, zoom);
+      const low = digit(x, y0 + (down + middle) * GAP, zoom);
       if (low.p < 0.8 || ![2, 4, 8].includes(low.c)) continue;
-      const high = digit(x, y0 + up * GAP, zoom);
+      const high = digit(x, y0 + (up + middle) * GAP, zoom);
       if (high.p < (high.c < 2 ? 0.93 : 0.8) || high.c < 1) continue;
       const p = low.p * high.p;
       if (!found || p > found.p) found = { x, n: high.c, d: low.c, p };

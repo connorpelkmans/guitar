@@ -1,5 +1,5 @@
 /** Reads tabs typed as text: six lines of dashes with fret numbers on them, in all the ways people write them. */
-import { STANDARD_LINES, SheetError, type RhythmHint, type Sheet, type SheetBar, type SheetNote } from './sheet';
+import { STANDARD_LINES, SheetError, USUAL, type RhythmHint, type Sheet, type SheetBar, type SheetNote } from './sheet';
 
 const PITCH: Record<string, number> = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
 export const CHORD = /^\(?[A-G][#b]?(?:maj|min|dim|aug|sus|add|m|M|°|ø|\+)?\d{0,2}(?:(?:maj|sus|add|no|b|#|-|\+)\d{0,2})*(?:\/[A-G][#b]?)?\)?\*?$/;
@@ -61,10 +61,6 @@ function tabLine(text: string, row: number): TabLine | null {
   return { row, label, start, text: body };
 }
 
-/** What an instrument with this many strings is usually tuned to, thinnest string first. */
-const USUAL: Record<number, readonly number[]> = {
-  4: [43, 38, 33, 28], 5: [43, 38, 33, 28, 23], 6: STANDARD_LINES, 7: [...STANDARD_LINES, 35], 8: [...STANDARD_LINES, 35, 30],
-};
 /** Instruments that share a number of strings with those, told apart by the names of the lines. */
 const OTHERS: Record<string, readonly number[]> = { AECG: [69, 64, 60, 67], EADG: [76, 69, 62, 55], DBGDG: [62, 59, 55, 50, 67], CGDAE: [48, 43, 38, 33, 28] };
 

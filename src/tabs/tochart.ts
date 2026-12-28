@@ -97,27 +97,55 @@ function fromStems(sheet: Sheet): { meter: [number, number]; pickup?: [number, n
   return { meter: partMeter(usual), pickup };
 }
 
+/**
+ * A first bar that is too short for its notes to fill it, going by the room notes get in the other bars. In quarter
+ * notes, or null when it looks like any other bar.
+ */
+function pickupFromSpacing(sheet: Sheet, timed: TimedBar[], beats: number): number | null {
+  const gapsOf = (t: TimedBar, bar: SheetBar): number[] => t.moments.map((m, i) => (t.moments[i + 1]?.x ?? bar.x1) - m.x);
+  const scales: number[] = [];
+  timed.slice(1).forEach((t, i) => {
+    if (t.misfit < 0.12 && t.moments.length > 2) gapsOf(t, sheet.bars[i + 1]).slice(0, -1).forEach((g, k) => scales.push(g / Math.pow(t.moments[k].len, 0.6)));
+  });
+  const first = timed[0];
+  if (scales.length < 8 || first.moments.length === 0 || first.moments.length > 6) return null;
+  const scale = median(scales);
+  const sum = gapsOf(first, sheet.bars[0]).reduce((a, g) => a + Math.pow(g / scale, 1 / 0.6), 0);
+  const part = Math.max(0.5, Math.round(sum * 2) / 2);
+  return sum < beats * 0.7 && part < beats ? part : null;
+}
+
 /** Times every bar, choosing how this sheet was typed and, if it doesn't say, its time signature. */
 function timeSheet(sheet: Sheet, meters: [number, number][]): { timed: TimedBar[]; meter: [number, number]; meters: ([number, number] | undefined)[] } {
   const even = sheet.spacing === 'even';
   const leads = sheet.bars.filter((b) => b.notes.length).map((b) => Math.min(...b.notes.map((n) => n.x)) - b.x0);
   // Many bars may start with a rest. The smallest distance that isn't a one-off is where beat one stands.
   const lead = even ? Math.min(...leads.filter((x) => leads.filter((y) => y === x).length >= leads.length * 0.1)) : median(leads);
+  // Right behind a clef the first note stands further away than behind a bar line, by about the same in every line.
+  const headLeads = even ? [] : sheet.bars.filter((b) => b.head && b.notes.length).map((b) => Math.min(...b.notes.map((n) => n.x)) - b.x0);
+  const leadOf = (b: SheetBar): number => (!b.head || b.notes.length === 0 ? lead : headLeads.length > 2 ? Math.max(lead, median(headLeads)) : Math.max(lead, Math.min(Math.min(...b.notes.map((n) => n.x)) - b.x0, lead * 2.2)));
   let best: { timed: TimedBar[]; meter: [number, number]; cost: number } | null = null;
   const short = even ? shortBars(sheet, lead) : new Map<number, number>();
   for (const [k, meter] of meters.entries()) for (const narrow of even ? [false, true] : [false]) {
     const timed = sheet.bars.map((bar, i) => {
       const part = bar.meter ? undefined : short.get(i);
       const full = barBeats({ meter }, { meter: bar.meter });
-      const options: RhythmOptions = { beats: part === undefined ? full : beatsOf(partMeter(part * full)), spacing: sheet.spacing, lead, narrow };
+      const options: RhythmOptions = { beats: part === undefined ? full : beatsOf(partMeter(part * full)), spacing: sheet.spacing, lead: leadOf(bar), narrow };
       return timeBar(bar, options);
     });
     const played = timed.filter((t) => t.moments.length);
-    const cost = played.reduce((a, t) => a + Math.min(3, t.misfit), 0) / Math.max(1, played.length) + (k > 0 ? 0.12 : 0) + (narrow ? 0.01 : 0);
+    const cost = played.reduce((a, t) => a + Math.min(3, t.misfit), 0) / Math.max(1, played.length) + (k > 0 ? (even ? 0.12 : 0.02) : 0) + (narrow ? 0.01 : 0);
     if (!best || cost < best.cost - 1e-9) best = { timed, meter, cost };
   }
   const { timed, meter } = best!;
   const beats = beatsOf(meter);
+  if (!even && !sheet.bars[0].meter && !sheet.bars[0].fixed) {
+    const part = pickupFromSpacing(sheet, timed, beats);
+    if (part) {
+      short.set(0, part / beats);
+      timed[0] = timeBar(sheet.bars[0], { beats: beatsOf(partMeter(part)), spacing: 'engraved', lead: Math.min(...sheet.bars[0].notes.map((n) => n.x)) - sheet.bars[0].x0, narrow: false });
+    }
+  }
   return { timed, meter, meters: sheet.bars.map((b, i) => b.meter ?? (short.has(i) && beatsOf(partMeter(short.get(i)! * beats)) !== beats ? partMeter(short.get(i)! * beats) : undefined)) };
 }
 

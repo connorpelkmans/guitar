@@ -60,6 +60,8 @@ export interface SheetBar {
   lyric?: string;
   meter?: [number, number];
   rhythm?: RhythmHint[];
+  /** First bar of a printed line: the clef pushes its notes to the right. */
+  head?: boolean;
   repeatStart?: boolean;
   /** Times played in all, where the repeat ends. */
   repeatEnd?: number;
@@ -103,3 +105,8 @@ export interface ChartOptions {
 export class SheetError extends Error {}
 
 export { STANDARD_LINES } from '../engine/tuning';
+
+/** What an instrument with this many strings is usually tuned to, thinnest string first. */
+export const USUAL: Record<number, readonly number[]> = {
+  4: [43, 38, 33, 28], 5: [43, 38, 33, 28, 23], 6: [64, 59, 55, 50, 45, 40], 7: [64, 59, 55, 50, 45, 40, 35], 8: [64, 59, 55, 50, 45, 40, 35, 30],
+};
