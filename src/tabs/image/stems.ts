@@ -159,9 +159,11 @@ export function stemsBelow(strip: Strip, shift: number, numbers: readonly FretNu
   const start = rows[Math.floor(rows.length / 2)];
   // A held note has a stem like the others, but no number over it.
   const held: Stem[] = [];
+  // Chord names of the next line can look like stems too. Only believe that where most numbers have a stem of their own.
+  const most = stems.length >= Math.max(2, centres(numbers).length * 0.4);
   const between = (x: number): boolean => stems.every((s) => Math.abs(s.c - x) > GAP * 0.6 && Math.abs(s.x - x) > GAP * 0.5) && numbers.every((n) => Math.abs(n.x + n.w / 2 - x) > GAP * 0.6);
   const right = Math.max(...stems.map((s) => s.x)) + GAP * 12;
-  for (let x = Math.max(2, Math.min(...stems.map((s) => s.x)) - GAP * 12); x < Math.min(strip.w - 2, right); x++) {
+  if (most) for (let x = Math.max(2, Math.min(...stems.map((s) => s.x)) - GAP * 12); x < Math.min(strip.w - 2, right); x++) {
     if (!between(x)) continue;
     const r = runIn(strip, x, y0, y1);
     if (!r || Math.abs(r.from - start) > GAP * 0.25 || r.to - r.from < usual * 0.72 || r.to - r.from > usual * 1.4) continue;

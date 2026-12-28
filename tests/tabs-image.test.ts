@@ -66,6 +66,18 @@ describe('pictures of tabs', () => {
     timed.forEach((bar, i) => expect(bar.moments.map((m) => m.at), `bar ${i + 1}`).toEqual([...new Set(own.bars[i].notes.map((n) => n.at))].sort((a, b) => a - b)));
   });
 
+  test('chord names of the line below are no stems', () => {
+    const own = pieces.find((p) => p.id === 'h5-shape')!;
+    const { timed } = sheetToChart(read('h5-shape.lily-plain').sheet, { id: 'x', path: 'riffs' });
+    timed.forEach((bar, i) => expect(bar.moments.map((m) => m.at), `bar ${i + 1}`).toEqual([...new Set(own.bars[i].notes.map((n) => n.at))].sort((a, b) => a - b)));
+  });
+
+  test('seven strings, with "P.M." dashes right above that look like a line', () => {
+    const { sheet } = read('q5-glass-elevator.gp-seven');
+    expect(sheet.bars.length).toBe(33);
+    expect(sheet.tuning?.length).toBe(7);
+  });
+
   test('stems that cross the lines: half notes have two, dotted ones a dot', () => {
     const own = pieces.find((p) => p.id === 'h5-shape')!;
     const { timed } = sheetToChart(read('h5-shape.lily-tab').sheet, { id: 'x', path: 'riffs' });
