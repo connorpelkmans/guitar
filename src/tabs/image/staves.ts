@@ -96,6 +96,16 @@ export function straighten(g: Ink): { ink: Ink; angle: number } {
 const MIN_GAP = 5;
 const MAX_GAP = 70;
 
+/** Four evenly spaced lines somewhere on the page. */
+interface Seed {
+  s: number;
+  y: number;
+  gap: number;
+  /** Pixels down per strip. */
+  slope: number;
+  score: number;
+}
+
 export function findStaves(g: Ink): Staff[] {
   const { w, h } = g;
   const strip = Math.max(16, Math.round(w / 48));
@@ -119,25 +129,34 @@ export function findStaves(g: Ink): Staff[] {
 
   // Where do four evenly spaced lines run? Look at stretches of the page, then follow each find sideways.
   const stretch = Math.max(3, Math.round(count / 8));
-  const seeds: { s: number; y: number; gap: number; score: number }[] = [];
   const gaps: number[] = [];
   for (let p = MIN_GAP; p < Math.min(MAX_GAP, h / 4); p *= 1.025) gaps.push(p);
-  for (let s = 0; s + stretch <= count; s += Math.max(1, Math.floor(stretch / 2))) {
-    const f = new Float32Array(h);
-    for (let k = 0; k < stretch; k++) for (let y = 0; y < h; y++) f[y] += fills[s + k][y] / stretch;
-    const mean = f.reduce((a, b) => a + b, 0) / h;
-    for (const gap of gaps) for (let y = 1; y < h - 3 * gap; y++) {
-      if (f[y] < 0.3 || f[y] < at(f, y - 1) || f[y] < at(f, y + 1)) continue;
-      let low = f[y];
-      let between = 0;
-      for (let k = 1; k < 4 && low >= 0.3; k++) low = Math.min(low, Math.max(at(f, y + k * gap - 1) * 0.97, at(f, y + k * gap), at(f, y + k * gap + 1) * 0.97));
-      if (low < 0.3) continue;
-      for (let k = 0; k < 3; k++) between = Math.max(between, at(f, y + (k + 0.5) * gap), gap > 9 ? at(f, y + (k + 0.36) * gap) : 0, gap > 9 ? at(f, y + (k + 0.64) * gap) : 0);
-      const score = low - between - mean * 0.5;
-      if (score > 0.18) seeds.push({ s: s + Math.floor(stretch / 2), y, gap, score });
+  const middle = Math.floor(stretch / 2);
+  /** Finds along lines that go down by so many pixels per strip, best first. */
+  const look = (slopes: readonly number[]): Seed[] => {
+    const seeds: Seed[] = [];
+    for (let s = 0; s + stretch <= count; s += Math.max(1, middle)) for (const slope of slopes) {
+      const f = new Float32Array(h);
+      for (let k = 0; k < stretch; k++) {
+        const off = Math.round((k - middle) * slope);
+        for (let y = Math.max(0, -off); y < Math.min(h, h - off); y++) f[y] += fills[s + k][y + off] / stretch;
+      }
+      const mean = f.reduce((a, b) => a + b, 0) / h;
+      for (const gap of gaps) for (let y = 1; y < h - 3 * gap; y++) {
+        if (f[y] < 0.3 || f[y] < at(f, y - 1) || f[y] < at(f, y + 1)) continue;
+        let low = f[y];
+        let between = 0;
+        for (let k = 1; k < 4 && low >= 0.3; k++) low = Math.min(low, Math.max(at(f, y + k * gap - 1) * 0.97, at(f, y + k * gap), at(f, y + k * gap + 1) * 0.97));
+        if (low < 0.3) continue;
+        for (let k = 0; k < 3; k++) between = Math.max(between, at(f, y + (k + 0.5) * gap), gap > 9 ? at(f, y + (k + 0.36) * gap) : 0, gap > 9 ? at(f, y + (k + 0.64) * gap) : 0);
+        const score = low - between - mean * 0.5 - Math.abs(slope) * 0.02;
+        if (score > 0.18) seeds.push({ s: s + middle, y, gap, slope, score });
+      }
     }
-  }
-  seeds.sort((a, b) => b.score - a.score);
+    return seeds.sort((a, b) => b.score - a.score);
+  };
+  // Curved paper leans more in one corner than in another, so sloping lines are looked for too.
+  let seeds = look([0, -0.6, 0.6, -1.2, 1.2]);
 
   let staves: Staff[] = [];
   const covered = (s: number, y: number, gap: number): boolean =>
@@ -154,6 +173,14 @@ export function findStaves(g: Ink): Staff[] {
     }
   };
   collect([]);
+  // On a photo taken at an angle the lean grows from staff to staff. Follow it as far as it goes.
+  for (let steep = 1.8; steep < 5; steep += 0.6) {
+    const lean = (t: Staff): number => ((t.top[t.top.length - 1] - t.top[0]) / Math.max(1, t.top.length - 1));
+    const signs = [-1, 1].filter((d) => staves.some((t) => lean(t) * d > steep - 1));
+    if (signs.length === 0) break;
+    seeds = [...seeds, ...look(signs.map((d) => d * steep))];
+    collect([]);
+  }
   // Every second line of two staves can look like one big staff. The other staves on the page tell.
   const big = staves.filter((s) => staves.filter((t) => near(t.gap[0] * 2, s.gap[0], 0.04)).length > 1);
   if (big.length > 0) {
@@ -167,14 +194,14 @@ export function findStaves(g: Ink): Staff[] {
 const near = (a: number, b: number, off: number): boolean => Math.abs(a / b - 1) < off;
 
 /**
- * The tabs of a page have equally many lines. One that seems to have a line more or less is hidden under beams or
- * numbers, or has a row of dashes next to it.
+ * The tabs of a page have equally many lines. One that seems to have a line or two less has them hidden under beams or
+ * numbers, one with a line more has a row of dashes next to it.
  */
 function asOthers(g: Ink, staff: Staff, all: readonly Staff[]): Staff {
   const alike = all.filter((s) => near(s.gap[0], staff.gap[0], 0.03));
   const count = (n: number): number => alike.filter((s) => s.lines === n).length;
   const usual = [6, 4, 7, 5, 8].reduce((a, b) => (count(b) > count(a) ? b : a));
-  if (staff.lines === usual || count(usual) < 2 || count(usual) < count(staff.lines) * 1.5 || Math.abs(usual - staff.lines) !== 1) return staff;
+  if (staff.lines === usual || count(usual) < 2 || count(usual) < count(staff.lines) * 1.5 || usual - staff.lines > 2 || staff.lines - usual > 1) return staff;
   /** Share of the way that has ink, thick or thin, where line `k` would run. */
   const along = (k: number): number => {
     let on = 0;
@@ -188,16 +215,22 @@ function asOthers(g: Ink, staff: Staff, all: readonly Staff[]): Staff {
     return on / Math.max(1, n);
   };
   if (usual > staff.lines) {
-    const above = along(-1);
-    const below = along(staff.lines);
-    if (Math.max(above, below) < 0.6) return staff;
-    return { ...staff, lines: usual, top: above > below ? staff.top.map((t, i) => t - staff.gap[i]) : staff.top };
+    let up = 0;
+    let down = 0;
+    while (up + down < usual - staff.lines) {
+      const above = along(-1 - up);
+      const below = along(staff.lines + down);
+      if (Math.max(above, below) < 0.6) return staff;
+      if (above > below) up++;
+      else down++;
+    }
+    return { ...staff, lines: usual, top: staff.top.map((t, i) => t - up * staff.gap[i]) };
   }
   return { ...staff, lines: usual, top: along(0) < along(staff.lines - 1) ? staff.top.map((t, i) => t + staff.gap[i]) : staff.top };
 }
 
 /** From one find, walk left and right strip by strip, letting position and spacing drift. */
-function follow(seed: { s: number; y: number; gap: number }, fills: Float32Array[], strip: number, h: number): Staff | null {
+function follow(seed: Seed, fills: Float32Array[], strip: number, h: number): Staff | null {
   const read = (s: number, y: number): number => {
     const r = Math.round(y);
     return r < 0 || r >= h ? 0 : fills[s][r];
@@ -251,7 +284,7 @@ function follow(seed: { s: number; y: number; gap: number }, fills: Float32Array
     const cells = new Map<number, Cell>([[seed.s, middle]]);
     for (const dir of [-1, 1]) {
       let here: Cell = middle;
-      let slope = 0;
+      let slope = seed.slope * dir;
       let missing = 0;
       for (let s = seed.s + dir; s >= 0 && s < fills.length && missing < 4; s += dir) {
         const { fill, ...near } = settle(s, here.y + slope, here.gap, 2.5, lines);
@@ -317,9 +350,14 @@ function follow(seed: { s: number; y: number; gap: number }, fills: Float32Array
   }
   const lines = last + 1;
   const order = [...cells].sort((a, b) => a[0] - b[0]);
+  /** Through each point and its neighbours goes a straight line, so leaning lines stay true at the ends too. */
   const smooth = (v: number[]): number[] => v.map((_, i) => {
-    const near = v.slice(Math.max(0, i - 2), i + 3);
-    return near.reduce((a, b) => a + b, 0) / near.length;
+    const from = Math.max(0, Math.min(i - 2, v.length - 6));
+    const near = v.slice(from, Math.max(6, i + 3));
+    const mean = near.reduce((a, b) => a + b, 0) / near.length;
+    const centre = from + (near.length - 1) / 2;
+    const spread = near.reduce((a, _, k) => a + (from + k - centre) ** 2, 0);
+    return mean + (spread > 0 ? near.reduce((a, b, k) => a + (from + k - centre) * b, 0) / spread : 0) * (i - centre);
   });
   return {
     lines, xs: order.map(([s]) => (s + 0.5) * strip), top: smooth(order.map(([, c]) => c.y)), gap: smooth(order.map(([, c]) => c.gap)),

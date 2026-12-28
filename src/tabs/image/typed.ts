@@ -9,6 +9,8 @@ import { USUAL } from '../sheet';
 const CELL = 12;
 /** Darker than this belongs to a shape. */
 const EDGE = 50;
+/** Where to look again, in pixels of the window. */
+const LOOKS = [[-1.2, 0], [1.2, 0], [0, -2], [0, 2]];
 /** The name of a string in front of its line, and what divides the two. */
 const NAME_CHARS = new Set([...'EADGBCFeadgbcf#1234567|:-[]( )']);
 /** What can stand on a line behind the name of the string. */
@@ -28,8 +30,10 @@ export interface TypedPage {
 
 export interface Grid {
   cell: number;
-  /** Middle of a column on the page, counted from the left edge of it. */
+  /** Middle of a column on the page, counted from the left edge of it, halfway down the staff. */
   at(column: number): number;
+  /** Columns on a photo taken at an angle don't run straight down: pixels to the right for each line further down. */
+  lean: number;
   /** How clear the rhythm is over the whole width, and piece by piece. */
   strength: number;
   local: number;
@@ -59,16 +63,18 @@ export function gridOf(page: Ink, staff: Staff): Grid | null {
   const size = Math.min(n, Math.round(gap * 9));
   const steps = Math.max(1, Math.round((n - size) / (size / 2)) + 1);
   const starts = Array.from({ length: steps }, (_, k) => (steps === 1 ? 0 : Math.round((k * (n - size)) / (steps - 1))));
+  let lean = 0;
+  const half = (rows.length - 1) / 2;
   const wave = (cell: number, from: number, to: number): { p: number; re: number; im: number } => {
     let p = 0;
     let re = 0;
     let im = 0;
-    for (const row of rows) {
+    for (const [k, row] of rows.entries()) {
       let a = 0;
       let b = 0;
       let total = 1;
       for (let i = from; i < to; i++) {
-        const w = (2 * Math.PI * i) / cell;
+        const w = (2 * Math.PI * (i - lean * (k - half))) / cell;
         a += row[i] * Math.cos(w);
         b += row[i] * Math.sin(w);
         total += Math.abs(row[i]);
@@ -98,6 +104,21 @@ export function gridOf(page: Ink, staff: Staff): Grid | null {
   // The signal is strongest in the middle of a dash.
   const cell = local.p > even.p * 1.25 ? local.cell : even.cell;
   const bent = cell === local.cell && local !== even;
+  // Lean by which the dashes of all lines fall into step. Straight pictures are left as they are.
+  const inStep = (by: number): number => {
+    lean = by;
+    return starts.reduce((a, x) => { const { re, im } = wave(cell, x, x + size); return a + Math.hypot(re, im); }, 0);
+  };
+  const straight = inStep(0);
+  let most = { by: 0, v: straight * 1.02 };
+  for (const [span, step] of [[gap * 0.16, cell / 24], [cell / 24, cell / 120]]) {
+    const from = most.by;
+    for (let by = from - span; by <= from + span; by += step) {
+      const v = inStep(by);
+      if (v > most.v) most = { by, v };
+    }
+  }
+  lean = most.by;
   const phases = bent ? starts.map((x) => { const { re, im } = wave(cell, x, x + size); return Math.atan2(im, re); }) : [Math.atan2(wave(cell, 0, n).im, wave(cell, 0, n).re)];
   for (let k = 1; k < phases.length; k++) phases[k] -= 2 * Math.PI * Math.round((phases[k] - phases[k - 1]) / (2 * Math.PI));
   const middles = bent ? starts.map((x) => staff.x0 + x + size / 2) : [staff.x0];
@@ -115,7 +136,7 @@ export function gridOf(page: Ink, staff: Staff): Grid | null {
     const x = staff.x0 + (column - first) * cell;
     return x + drift(x + drift(x));
   };
-  return { cell, at, strength: even.p, local: local.p };
+  return { cell, at, lean, strength: even.p, local: local.p };
 }
 
 /** Takes out the edge of the paper, a table or a shadow: one connected shape, far taller than any character. */
@@ -173,13 +194,15 @@ export function readTyped(source: Ink, staves: Staff[], net: Net): TypedPage | n
     const above = Math.max(0, Math.floor((mid.top - end) / mid.gap - 0.35));
     const after = i === staves.length - 1 ? Math.max(0, Math.floor((page.h - mid.top) / mid.gap - staff.lines + 0.4)) : 0;
     for (let k = -Math.min(above, 60); k < staff.lines + Math.min(after, 60); k++) {
-      rows.push({ y: (x) => { const l = lineAt(staff, x); return l.top + k * l.gap; }, at: grid.at, cell: grid.cell, tab: k >= 0 && k < staff.lines, h: mid.gap, usual: pitchClassName((USUAL[staff.lines] ?? USUAL[6])[k] ?? 0) });
+      const aside = grid.lean * (k - (staff.lines - 1) / 2);
+      rows.push({ y: (x) => { const l = lineAt(staff, x); return l.top + k * l.gap; }, at: (c) => grid.at(c) + aside, cell: grid.cell, tab: k >= 0 && k < staff.lines, h: mid.gap, usual: pitchClassName((USUAL[staff.lines] ?? USUAL[6])[k] ?? 0) });
     }
     end = mid.top + (staff.lines - 1) * mid.gap + mid.gap * 0.5;
   });
   const scale = middle.cell / CELL;
   const src = scale > 1.45 ? blur(page, Math.round((scale - 1) / 2 + 0.2)) : page;
   const window = new Uint8Array(net.w * net.h);
+  const line = net.classes.indexOf('-');
   const columns = Math.floor(page.w / middle.cell) + 1;
   const sure: Float32Array[] = [];
   const text = rows.map((row) => {
@@ -192,17 +215,26 @@ export function readTyped(source: Ink, staves: Staff[], net: Net): TypedPage | n
       const cy = row.y(cx);
       // Half a character at the edge of a screenshot is the edge itself.
       if (cx + row.cell * 0.4 > page.w) break;
+      const see = (dx: number, dy: number): Uint8Array => {
+        for (let j = 0; j < net.h; j++) for (let i = 0; i < net.w; i++) window[j * net.w + i] = sample(src, cx + (i + 0.5 + dx - net.w / 2) * scale, cy + (j + 0.5 + dy - net.h / 2) * scale);
+        return window;
+      };
+      see(0, 0);
       let most = 0;
       for (let j = 0; j < net.h; j++) for (let i = 0; i < net.w; i++) {
-        const v = sample(src, cx + (i + 0.5 - net.w / 2) * scale, cy + (j + 0.5 - net.h / 2) * scale);
-        window[j * net.w + i] = v;
-        if (v > most && Math.abs(i + 0.5 - net.w / 2) < CELL * 0.42 && Math.abs(j + 0.5 - net.h / 2) < CELL) most = v;
+        if (window[j * net.w + i] > most && Math.abs(i + 0.5 - net.w / 2) < CELL * 0.42 && Math.abs(j + 0.5 - net.h / 2) < CELL) most = window[j * net.w + i];
       }
       if (most < 60) {
         out += ' ';
         continue;
       }
-      const p = net.run(window);
+      const p = net.run(window).slice();
+      // Not clear? Then the grid may be a little off here. Look again from around it and take what most views say.
+      const dash = p[line] > 0.6;
+      if (row.tab && !dash && Math.max(...p) < 0.95) {
+        for (const [dx, dy] of LOOKS) net.run(see(dx, dy)).forEach((v, k) => (p[k] += v));
+        for (let k = 0; k < p.length; k++) p[k] /= LOOKS.length + 1;
+      }
       if (!row.tab) {
         let best = 0;
         for (let k = 0; k < p.length; k++) if (p[k] > p[best]) best = k;
