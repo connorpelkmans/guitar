@@ -5,7 +5,7 @@ A chart is one JSON file: a piece of music as exact places on the neck. The app'
 are in [`src/engine/chart.ts`](../src/engine/chart.ts).
 
 - **Times and lengths are in quarter notes ("beats")**, counted from the start of the bar. An eighth note is `0.5`.
-- **Strings are numbered as in tab**: 1 = high e, 6 = low E. Standard tuning only.
+- **Strings are numbered as in tab**: 1 = high e, 6 = low E. Standard tuning unless `tuning` says otherwise.
 - The file can be edited by hand. One bar per line keeps changes easy to read.
 
 ## A complete example
@@ -54,7 +54,9 @@ are in [`src/engine/chart.ts`](../src/engine/chart.ts).
 | `source`, `about` | no | Where the tune comes from; one line for the player |
 | `bpm` | yes | Quarter notes per minute at 100 % speed, 20 to 320 |
 | `meter` | yes | `[4, 4]`, `[6, 8]`, ... |
-| `backing` | no | `style`: `none`, `click`, `folk`, `waltz`, `rock`, `blues`, `metal`, `funk`, `punk`, `pop`, `march`; switch `bass` and `drums` on or off |
+| `tuning` | no | Six open strings as MIDI notes, from string 1 to string 6. Drop D is `[64, 59, 55, 50, 45, 38]` |
+| `capo` | no | Fret of the capo, 0 to 12. Frets of the notes are counted from it |
+| `backing` | no | `style`: `none`, `click`, `folk`, `waltz`, `rock`, `blues`, `metal`, `funk`, `punk`, `pop`, `march`, or with today's pop sounds `synthwave`, `dance`, `tropical`, `disco`, `ballad`, `indie`, `trap`; switch `bass` and `drums` on or off |
 | `bars` | yes | At least one |
 
 ## A bar
@@ -66,13 +68,14 @@ are in [`src/engine/chart.ts`](../src/engine/chart.ts).
 | `chord` | Harmony for the backing band and the chord diagram: `Am`, `E5`, `G7` |
 | `section` | Title shown from here on: `Verse`, `Chorus` |
 | `lyric` | Words over this bar. Only for words that are free to use |
+| `sung` | What the singer sings, for songs with a tune of their own: `{ "at", "len", "midi" }`, `midi` from 36 to 96. The band plays it, the player doesn't |
 
 ## A note
 
 | Field | Meaning |
 | --- | --- |
 | `at`, `len` | Start and length in beats. Both must fit in the bar |
-| `string`, `fret` | 1 to 6, and 0 to 22 |
+| `string`, `fret` | 1 to 6, and 0 to 24 |
 | `voice` | `bass` or `melody`. Fingerstyle pieces are scored per voice |
 | `finger` | `p`, `i`, `m`, `a`. Shown as guidance, never scored: audio can't show which finger you used |
 | `pick` | `down` or `up`. Shown, never scored |
@@ -89,7 +92,7 @@ Notes may overlap as long as they are on different strings; each keeps its own l
 
 Two kinds of problem. **Broken** charts are refused:
 
-- notes that start or end outside their bar, strings or frets that don't exist;
+- notes (played or sung) that start or end outside their bar, strings or frets that don't exist, tunings no guitar can have;
 - two notes on one string at once, or a note that starts while its string is still busy;
 - a hammer-on, pull-off or slide without a fitting note right before it;
 - techniques that contradict each other, a bent open string, one picking finger on two strings at once.
@@ -99,6 +102,12 @@ Two kinds of problem. **Broken** charts are refused:
 - a stretch over 112 mm at once (frets 1 to 4 are 97 mm, 1 to 5 are 126 mm on a 648 mm scale);
 - more than four fingers, counting a flat first finger as one;
 - jumps along the neck faster than 2.6 m/s, or more than 14 picked notes per second.
+
+## With a recording
+
+A chart never contains audio. When someone lines it up with their own recording, the app stores a map from quarter notes to seconds
+next to the file in the browser (`TrackMap` in [`src/engine/track/fit.ts`](../src/engine/track/fit.ts)) and runs the chart on
+that clock instead of one steady tempo.
 
 ## Writing built-in pieces
 

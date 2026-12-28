@@ -7,10 +7,11 @@ interface, says what went wrong (above all: which string in a chord isn't ringin
 
 | Folder | What lives there | Rule |
 | --- | --- | --- |
-| `src/engine/` | FFT, onset, pitch, chord check, calibration maths, WAV, label format, scoring, simulated guitar | Pure TypeScript. No DOM types, no browser imports (enforced by its own tsconfig and a test) |
-| `src/audio/` | Device handling, AudioWorklet capture, analysis Worker, simulated-guitar input, sounds | Browser glue around the engine |
-| `src/coach/` | Chord Doctor flow, lessons, weak-spot memory, game judge, charts | Pure logic, unit tested |
-| `src/ui/` | React screens, chord diagram, highway canvas | No detection logic |
+| `src/engine/` | FFT, onset, pitch, chord check, judge, chart format, calibration maths, WAV, label format, scoring, simulated guitar, lining up recordings | Pure TypeScript. No DOM types, no browser imports (enforced by its own tsconfig and a test) |
+| `src/audio/` | Device handling, AudioWorklet capture, analysis Worker, simulated-guitar input, band sounds, tone rig, recordings | Browser glue around the engine |
+| `src/coach/` | Chord Doctor flow, lessons, weak-spot memory, grading, trainer, backing tracks, Test Lab prompts | Pure logic, unit tested |
+| `src/tabs/` | Reads typed tabs, PDFs and pictures into charts | Pure logic, unit tested |
+| `src/ui/` | React screens, chord diagram, tab and highway canvas, 3D stage | No detection logic |
 | `cli/` | Node CLI: analyse, score Test Lab files, generate audio, benchmark | Imports the same engine |
 | `tests/`, `e2e/` | Vitest and Playwright | |
 
@@ -50,6 +51,15 @@ interface, says what went wrong (above all: which string in a chord isn't ringin
    riffs, note each source, and add them as playable charts. Tabs of songs still in copyright are not copied
    into the app; those come in through the file importer from files the player already has.
 
+10. **Add a Song** (added mid-build). Any kind of tab becomes a playable song: typed text, photos, screenshots, scans, PDF, Word,
+    Guitar Pro, MusicXML. Shown next to the original, doubtful notes marked, fixable before saving. Other tunings, capo, bass and
+    seven strings included. Checked on sheets printed by four unrelated programs and on samples found online.
+11. **Stage** (added mid-build). A band above the tab, moving to the music, and 20 guitars in many finishes. Real-looking, nothing fictional.
+12. **Tone** (added mid-build). Amps, cabinets and pedals modelled on well-known ones. Never in the way of detection.
+13. **Pop** (added mid-build). Chords behind twelve hits, five new songs in today's styles, and the player's own recording as backing.
+
+Milestones 1 to 13 are built. What falls short is listed in README.md under "Known limits" and in docs/ACCURACY.md.
+
 After each milestone: typecheck, tests, build, commit.
 
 ## How accuracy is measured
@@ -60,4 +70,5 @@ After each milestone: typecheck, tests, build, commit.
 - Targets: single notes >= 98 %, muted strings caught >= 90 %, false alarms on clean chords < 5 %.
   Arpeggio notes >= 95 %, both notes of a pinch >= 90 %, bend pitch within 20 cents, techniques >= 85 %.
   "Uncertain" is counted separately and never as a success.
+- Tab pictures: seven pieces were used while building the reader; the reported numbers come from the other pieces.
 - Nothing here says anything about a real guitar. The Test Lab exists to find that out.

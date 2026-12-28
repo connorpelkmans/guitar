@@ -1,6 +1,9 @@
 /** Take screenshots of the main screens with the simulated guitar: npx tsx e2e/shots/shots.ts <folder> [name...] */
 import { mkdirSync, readFileSync } from 'node:fs';
 import { chromium, type Page } from '@playwright/test';
+import type { Chart } from '../../src/engine/chart';
+import { encodeWav } from '../../src/engine/wav';
+import { makeRecording } from '../../tools/band/recording';
 import { guitarPro, autoPlay, openWithSim, setMute } from '../helpers';
 
 const [dir = 'shots', ...only] = process.argv.slice(2);
@@ -27,6 +30,13 @@ const SHOTS: Shot[] = [
   { name: 'doctor-fix', path: '/doctor/C', prepare: async (p) => { await setMute(p, 'G'); await autoPlay(p); await say(p, /^Your G string isn't ringing$/i); } },
   { name: 'doctor-passed', path: '/doctor/Em', prepare: async (p) => { await autoPlay(p); await say(p, /clean\. Three/i); } },
   { name: 'path', path: '/path/fingerstyle' },
+  { name: 'pop', path: '/pop' },
+  { name: 'play-pop', path: '/play/q1-paper-phones', prepare: async (p) => { await autoPlay(p); await p.keyboard.press('Space'); await p.waitForTimeout(9000); } },
+  { name: 'recording', path: '/recording/g1-neon-sign', prepare: async (p) => {
+    const r = makeRecording(JSON.parse(readFileSync(new URL('../../src/charts/g1-neon-sign.json', import.meta.url), 'utf8')) as Chart, { seed: 41, intro: 2, key: -1 });
+    await p.getByTestId('recording').setInputFiles({ name: 'My Copy.wav', mimeType: 'audio/wav', buffer: Buffer.from(encodeWav(r.samples, r.sampleRate, 16)) });
+    await p.getByTestId('fit').waitFor({ timeout: 30_000 });
+  } },
   { name: 'lesson-chords', path: '/lesson/f6-c-g-d', prepare: async (p) => { await setMute(p, 'B'); await p.keyboard.press('g'); await p.waitForTimeout(2500); } },
   { name: 'play-ready', path: '/play/s5-amazing-grace' },
   { name: 'play-fingerstyle', path: '/play/s5-amazing-grace', prepare: async (p) => { await autoPlay(p); await p.keyboard.press('Space'); await p.waitForTimeout(11000); } },

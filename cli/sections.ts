@@ -1,6 +1,7 @@
 import { benchChords, benchNotes, benchSilenceAndRepeats, benchWeak, type Section } from '../src/engine/sim/bench';
-import { benchArpeggio, benchBends, benchLines, benchPinch, benchTechniques } from '../src/engine/sim/bench-playing';
+import { benchArpeggio, benchBends, benchLines, benchPinch, benchTechniques, benchTunings } from '../src/engine/sim/bench-playing';
 import { HELD_OUT_FIRST_GUITAR as H } from '../src/engine/sim/corpus';
+import { benchRecordings } from './recordings';
 
 const now = (): number => performance.now();
 
@@ -23,6 +24,9 @@ const SECTIONS: Record<string, (quick: boolean) => Section> = {
   'play-slurs': (q) => benchTechniques(['hammer-on', 'pull-off'], H, q ? 3 : 12),
   'play-slides': (q) => benchTechniques(['slide', 'vibrato'], H, q ? 3 : 12),
   'play-bends': (q) => benchBends(H, q ? 3 : 10),
+  'play-tunings-modal': (q) => benchTunings('modal', H, q ? 1 : 3),
+  'play-tunings-waveguide': (q) => benchTunings('waveguide', H, q ? 1 : 3),
+  recordings: (q) => benchRecordings(H, q ? 4 : 16),
 };
 
 export const SECTION_IDS = Object.keys(SECTIONS);
