@@ -1,0 +1,28 @@
+{
+  "format": "fretcoach-chart",
+  "version": 1,
+  "id": "r6-slides",
+  "title": "Slides",
+  "path": "riffs",
+  "kind": "lesson",
+  "level": 3,
+  "composer": "FretCoach",
+  "rights": "Original, written for FretCoach",
+  "bpm": 76,
+  "meter": [4, 4],
+  "backing": {
+    "style": "rock",
+    "bass": true,
+    "drums": true
+  },
+  "bars": [
+    {"chord":"Am","notes":[{"at":0,"len":1,"string":5,"fret":3},{"at":1,"len":3,"string":5,"fret":5,"slide":true}]},
+    {"chord":"Am","notes":[{"at":0,"len":1,"string":5,"fret":5},{"at":1,"len":3,"string":5,"fret":3,"slide":true}]},
+    {"chord":"Am","notes":[{"at":0,"len":1,"string":4,"fret":5},{"at":1,"len":3,"string":4,"fret":7,"slide":true}]},
+    {"chord":"Am","notes":[{"at":0,"len":1,"string":4,"fret":7},{"at":1,"len":3,"string":4,"fret":5,"slide":true}]},
+    {"chord":"Am","notes":[{"at":0,"len":1,"string":3,"fret":5},{"at":1,"len":1,"string":3,"fret":7,"slide":true},{"at":2,"len":1,"string":3,"fret":7},{"at":3,"len":1,"string":3,"fret":5,"slide":true}]},
+    {"chord":"Am","notes":[{"at":0,"len":1,"string":5,"fret":5},{"at":1,"len":1,"string":5,"fret":7,"slide":true},{"at":2,"len":1,"string":4,"fret":5},{"at":3,"len":1,"string":4,"fret":7,"slide":true}]},
+    {"chord":"Am","notes":[{"at":0,"len":1,"string":3,"fret":7},{"at":1,"len":1,"string":3,"fret":9,"slide":true},{"at":2,"len":1,"string":3,"fret":9},{"at":3,"len":1,"string":3,"fret":7,"slide":true}]},
+    {"chord":"Am","notes":[{"at":0,"len":1,"string":3,"fret":5},{"at":1,"len":1,"string":4,"fret":7},{"at":2,"len":2,"string":5,"fret":7}]}
+  ]
+}

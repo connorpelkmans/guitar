@@ -24,6 +24,10 @@ interface, says what went wrong (above all: which string in a chord isn't ringin
    retest, three clean in a row, weak spots return later.
 4. **Foundations lessons.** Eight, each with goal, demo sound, live feedback, pass condition.
 5. **Game.** Audio-clock highway, hit/early/late/wrong/miss, speed, loop, wait-for-me, three original songs.
+   - Play view (asked for mid-build, with a screenshot): a scrolling tab staff like a video lesson. Six lines,
+     high e on top, bar numbers, chord names, section title and lyrics above, the current bar highlighted, a
+     moving playhead, slur arcs, X for dead notes, the current chord's diagram on the right and a progress line
+     below. It is the default; the six-lane highway is one key away.
 6. **Fingerstyle and Riffs** (added mid-build; wins over anything above it conflicts with).
    - Home screen with three paths: Foundations, Fingerstyle, Riffs. Each: lessons, songs, saved progress,
      suggested next step.

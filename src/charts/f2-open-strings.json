@@ -1,0 +1,26 @@
+{
+  "format": "fretcoach-chart",
+  "version": 1,
+  "id": "f2-open-strings",
+  "title": "Open strings",
+  "path": "foundations",
+  "kind": "lesson",
+  "level": 1,
+  "composer": "FretCoach",
+  "rights": "Original, written for FretCoach",
+  "bpm": 70,
+  "meter": [4, 4],
+  "backing": {
+    "style": "none",
+    "bass": true,
+    "drums": true
+  },
+  "bars": [
+    {"chord":"Em","notes":[{"at":0,"len":1,"string":6,"fret":0},{"at":1,"len":1,"string":6,"fret":0},{"at":2,"len":1,"string":5,"fret":0},{"at":3,"len":1,"string":5,"fret":0}]},
+    {"chord":"Em","notes":[{"at":0,"len":1,"string":4,"fret":0},{"at":1,"len":1,"string":4,"fret":0},{"at":2,"len":1,"string":3,"fret":0},{"at":3,"len":1,"string":3,"fret":0}]},
+    {"chord":"Em","notes":[{"at":0,"len":1,"string":2,"fret":0},{"at":1,"len":1,"string":2,"fret":0},{"at":2,"len":1,"string":1,"fret":0},{"at":3,"len":1,"string":1,"fret":0}]},
+    {"chord":"Em","notes":[{"at":0,"len":1,"string":1,"fret":0},{"at":1,"len":1,"string":2,"fret":0},{"at":2,"len":1,"string":3,"fret":0},{"at":3,"len":1,"string":4,"fret":0}]},
+    {"chord":"Em","notes":[{"at":0,"len":1,"string":5,"fret":0},{"at":1,"len":1,"string":6,"fret":0},{"at":2,"len":1,"string":4,"fret":0},{"at":3,"len":1,"string":2,"fret":0}]},
+    {"chord":"Em","notes":[{"at":0,"len":1,"string":6,"fret":0},{"at":1,"len":1,"string":3,"fret":0},{"at":2,"len":1,"string":5,"fret":0},{"at":3,"len":1,"string":1,"fret":0}]}
+  ]
+}

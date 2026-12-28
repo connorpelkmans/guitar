@@ -1,0 +1,28 @@
+{
+  "format": "fretcoach-chart",
+  "version": 1,
+  "id": "p5-pinches",
+  "title": "Pinches: bass and melody together",
+  "path": "fingerstyle",
+  "kind": "lesson",
+  "level": 2,
+  "composer": "FretCoach",
+  "rights": "Original, written for FretCoach",
+  "bpm": 72,
+  "meter": [4, 4],
+  "backing": {
+    "style": "click",
+    "bass": true,
+    "drums": true
+  },
+  "bars": [
+    {"chord":"C","notes":[{"at":0,"len":1,"string":5,"fret":3,"finger":"p","voice":"bass","letRing":true},{"at":0,"len":1,"string":1,"fret":0,"finger":"a","voice":"melody","letRing":true},{"at":1,"len":1,"string":4,"fret":2,"finger":"p","voice":"bass","letRing":true},{"at":2,"len":1,"string":5,"fret":3,"finger":"p","voice":"bass","letRing":true},{"at":2,"len":1,"string":2,"fret":1,"finger":"m","voice":"melody","letRing":true},{"at":3,"len":1,"string":4,"fret":2,"finger":"p","voice":"bass","letRing":true}]},
+    {"chord":"C","notes":[{"at":0,"len":1,"string":5,"fret":3,"finger":"p","voice":"bass","letRing":true},{"at":0,"len":1,"string":2,"fret":1,"finger":"m","voice":"melody","letRing":true},{"at":1,"len":1,"string":4,"fret":2,"finger":"p","voice":"bass","letRing":true},{"at":2,"len":1,"string":5,"fret":3,"finger":"p","voice":"bass","letRing":true},{"at":2,"len":1,"string":1,"fret":0,"finger":"a","voice":"melody","letRing":true},{"at":3,"len":1,"string":4,"fret":2,"finger":"p","voice":"bass","letRing":true}]},
+    {"chord":"Am","notes":[{"at":0,"len":1,"string":5,"fret":0,"finger":"p","voice":"bass","letRing":true},{"at":0,"len":1,"string":1,"fret":0,"finger":"a","voice":"melody","letRing":true},{"at":1,"len":1,"string":4,"fret":2,"finger":"p","voice":"bass","letRing":true},{"at":2,"len":1,"string":5,"fret":0,"finger":"p","voice":"bass","letRing":true},{"at":2,"len":1,"string":2,"fret":1,"finger":"m","voice":"melody","letRing":true},{"at":3,"len":1,"string":4,"fret":2,"finger":"p","voice":"bass","letRing":true}]},
+    {"chord":"Am","notes":[{"at":0,"len":1,"string":5,"fret":0,"finger":"p","voice":"bass","letRing":true},{"at":0,"len":1,"string":2,"fret":1,"finger":"m","voice":"melody","letRing":true},{"at":1,"len":1,"string":4,"fret":2,"finger":"p","voice":"bass","letRing":true},{"at":2,"len":1,"string":5,"fret":0,"finger":"p","voice":"bass","letRing":true},{"at":2,"len":1,"string":1,"fret":0,"finger":"a","voice":"melody","letRing":true},{"at":3,"len":1,"string":4,"fret":2,"finger":"p","voice":"bass","letRing":true}]},
+    {"chord":"G","notes":[{"at":0,"len":1,"string":6,"fret":3,"finger":"p","voice":"bass","letRing":true},{"at":0,"len":1,"string":1,"fret":3,"finger":"a","voice":"melody","letRing":true},{"at":1,"len":1,"string":4,"fret":0,"finger":"p","voice":"bass","letRing":true},{"at":2,"len":1,"string":6,"fret":3,"finger":"p","voice":"bass","letRing":true},{"at":2,"len":1,"string":2,"fret":0,"finger":"m","voice":"melody","letRing":true},{"at":3,"len":1,"string":4,"fret":0,"finger":"p","voice":"bass","letRing":true}]},
+    {"chord":"G","notes":[{"at":0,"len":1,"string":6,"fret":3,"finger":"p","voice":"bass","letRing":true},{"at":0,"len":1,"string":2,"fret":0,"finger":"m","voice":"melody","letRing":true},{"at":1,"len":1,"string":4,"fret":0,"finger":"p","voice":"bass","letRing":true},{"at":2,"len":1,"string":6,"fret":3,"finger":"p","voice":"bass","letRing":true},{"at":2,"len":1,"string":1,"fret":3,"finger":"a","voice":"melody","letRing":true},{"at":3,"len":1,"string":4,"fret":0,"finger":"p","voice":"bass","letRing":true}]},
+    {"chord":"Em","notes":[{"at":0,"len":1,"string":6,"fret":0,"finger":"p","voice":"bass","letRing":true},{"at":0,"len":1,"string":2,"fret":0,"finger":"m","voice":"melody","letRing":true},{"at":1,"len":1,"string":4,"fret":2,"finger":"p","voice":"bass","letRing":true},{"at":2,"len":1,"string":6,"fret":0,"finger":"p","voice":"bass","letRing":true},{"at":2,"len":1,"string":1,"fret":0,"finger":"a","voice":"melody","letRing":true},{"at":3,"len":1,"string":4,"fret":2,"finger":"p","voice":"bass","letRing":true}]},
+    {"chord":"C","notes":[{"at":0,"len":4,"string":5,"fret":3,"finger":"p","voice":"bass","letRing":true},{"at":0,"len":4,"string":1,"fret":0,"finger":"a","voice":"melody","letRing":true}]}
+  ]
+}

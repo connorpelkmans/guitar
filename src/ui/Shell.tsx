@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { actions, audio, useApp, useInputStatus } from '../app/state';
-import { sim, useSim } from '../app/sim';
+import { FLAWS, sim, useSim, type FlawName } from '../app/sim';
 import { CHORDS, CHORD_ORDER, STRINGS } from '../engine/music';
 import { Button, Notice, useAudioEvents, useKeys } from './bits';
 import { go } from './route';
@@ -88,6 +88,12 @@ function SimDock(): ReactNode {
         <select value={s.mute ?? ''} onChange={(e) => sim.setMute(e.target.value === '' ? null : Number(e.target.value))}>
           <option value="">none</option>
           {STRINGS.map((x) => <option key={x.index} value={x.index}>{x.name}</option>)}
+        </select>
+      </label>
+      <label className="check">
+        In songs
+        <select value={s.flaw} onChange={(e) => sim.setFlaw(e.target.value as FlawName)}>
+          {Object.entries(FLAWS).map(([id, f]) => <option key={id} value={id}>{f.name}</option>)}
         </select>
       </label>
       <label className="check"><input type="checkbox" checked={s.auto} onChange={(e) => sim.setAuto(e.target.checked)} />Auto-play</label>

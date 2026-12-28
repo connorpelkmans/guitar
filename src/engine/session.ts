@@ -5,6 +5,7 @@
 import { analyzeChord, type ChordReading } from './chord';
 import { checkPluck, measureNoiseFloor, type PluckCheck } from './calibrate';
 import { toDb } from './fft';
+import { PerformanceJudge, type ExpectedNote, type JudgeEvent, type JudgeOptions } from './judge';
 import { centsBetween, hzToMidi, midiToHz } from './music';
 import { NoteTracker, type NoteEvent } from './notes';
 import { OnsetDetector, type Onset } from './onset';
@@ -22,7 +23,11 @@ export type Command =
   | { type: 'cancel-capture'; id: string }
   /** Wait for a pluck of this open string and measure it for the profile. */
   | { type: 'calibrate-pluck'; id: string; string: number }
-  | { type: 'measure-noise'; id: string; seconds: number };
+  | { type: 'measure-noise'; id: string; seconds: number }
+  /** Follow the player through expected notes. `run` comes back on every event, so late ones can be told apart. */
+  | { type: 'judge-start'; run: number; options?: Partial<JudgeOptions> }
+  | { type: 'judge-add'; notes: ExpectedNote[] }
+  | { type: 'judge-stop' };
 
 export type SessionEvent =
   | { type: 'level'; time: number; rmsDb: number; peakDb: number; clipped: boolean }
@@ -35,7 +40,8 @@ export type SessionEvent =
   | { type: 'chord'; time: number; reading: ChordReading; analysisDelay: number; computeMs: number }
   | { type: 'captured'; id: string; samples: Float32Array; sampleRate: number; onset: number | null; startTime: number }
   | { type: 'pluck'; id: string; string: number; check: PluckCheck }
-  | { type: 'noise'; id: string; db: number };
+  | { type: 'noise'; id: string; db: number }
+  | JudgeEvent;
 
 interface Capture {
   id: string;
@@ -66,6 +72,7 @@ export class AnalysisSession {
   private captures: Capture[] = [];
   private ringing: { onset: number }[] = [];
   private readonly out: SessionEvent[] = [];
+  private readonly judge: PerformanceJudge;
 
   constructor(
     readonly sampleRate: number,
@@ -75,6 +82,7 @@ export class AnalysisSession {
     this.onsets = new OnsetDetector(sampleRate, { noiseFloorDb: this.noiseFloorDb });
     this.tracker = new NoteTracker(sampleRate, { noiseFloorDb: this.noiseFloorDb });
     this.profile = genericProfile(sampleRate);
+    this.judge = new PerformanceJudge(sampleRate);
   }
 
   /** Seconds on the audio clock for a sample index inside the ring. */
@@ -87,6 +95,7 @@ export class AnalysisSession {
     switch (c.type) {
       case 'profile':
         this.profile = c.profile ?? genericProfile(sr);
+        this.judge.setProfile(this.profile);
         if (c.profile) this.setNoise(c.profile.noiseFloorDb);
         break;
       case 'noise-floor':
@@ -119,6 +128,15 @@ export class AnalysisSession {
         break;
       case 'measure-noise':
         this.addCapture(c.id, c.seconds, 0, 'now', (samples) => ({ type: 'noise', id: c.id, db: measureNoiseFloor(samples, sr) }));
+        break;
+      case 'judge-start':
+        this.judge.start(c.run, c.options ?? {});
+        break;
+      case 'judge-add':
+        this.judge.add(c.notes);
+        break;
+      case 'judge-stop':
+        this.judge.stop();
         break;
       case 'cancel-capture':
         this.captures = this.captures.filter((x) => x.id !== c.id);
@@ -162,9 +180,9 @@ export class AnalysisSession {
       }
     }
     this.followStrum(onsets);
-    for (const n of this.tracker.process(ring, onsets)) {
-      this.out.push({ type: 'note', note: { ...n, time: this.clock(Math.round(n.time * sr)) } });
-    }
+    const notes = this.tracker.process(ring, onsets).map((n) => ({ ...n, time: this.clock(Math.round(n.time * sr)) }));
+    for (const note of notes) this.out.push({ type: 'note', note });
+    this.out.push(...this.judge.process(ring, this.base, onsets, notes));
     this.followRinging(onsets);
     if (this.tuner && ring.end >= this.nextPitch) {
       this.nextPitch = ring.end + Math.round(sr * 0.05);

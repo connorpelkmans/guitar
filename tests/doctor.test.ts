@@ -7,10 +7,10 @@ import { CHORDS, chordStrings, fretMidi } from '../src/engine/music';
 
 function reading(chord: string, states: Partial<Record<number, StringState>> = {}): ChordReading {
   return {
-    status: 'heard', extras: [], unexplained: 0, windowSeconds: 0.8, levelDb: -20,
+    status: 'heard', extras: [], unexplained: 0, fresh: 1, windowSeconds: 0.8, levelDb: -20,
     strings: chordStrings(CHORDS[chord]).map((s) => {
       const state = states[s] ?? 'ringing';
-      return { string: s, fret: CHORDS[chord].frets[s]!, midi: fretMidi(s, CHORDS[chord].frets[s]!), state, absent: state === 'dead' ? 0.95 : state === 'uncertain' ? 0.5 : 0.05, relativeDb: 0, confidence: 0.9 };
+      return { string: s, fret: CHORDS[chord].frets[s]!, midi: fretMidi(s, CHORDS[chord].frets[s]!), state, absent: state === 'dead' ? 0.95 : state === 'uncertain' ? 0.5 : 0.05, relativeDb: 0, gainDb: 0, confidence: 0.9 };
     }),
   };
 }

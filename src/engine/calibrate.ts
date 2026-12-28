@@ -3,7 +3,8 @@ import { OnsetDetector, type Onset } from './onset';
 import { RingBuffer } from './ring';
 import { STRINGS, centsBetween, midiToHz } from './music';
 import { estimatePitch } from './pitch';
-import { PROFILE_VERSION, buildStringProfile, measurePluck, type GuitarProfile, type PluckMeasurement, type StringProfile } from './profile';
+import { PROFILE_VERSION, buildStringProfile, measurePluck, type GuitarProfile, type PalmMuteProfile, type PluckMeasurement, type StringProfile } from './profile';
+import type { MuteMeasure } from './technique';
 import { median, toDb } from './fft';
 
 export function findOnsets(samples: Float32Array, sampleRate: number, noiseFloorDb: number): Onset[] {
@@ -74,3 +75,15 @@ export function measureMute(samples: Float32Array, onset: number, sampleRate: nu
 
 /** A muted pluck should be gone by then; if it isn't, the string wasn't really muted. */
 export const MUTE_OK_DB = -18;
+
+/** Turn a few open and a few palm-muted attacks into this player's own reference. Null if the two sounded alike. */
+export function buildPalmMute(open: readonly MuteMeasure[], muted: readonly MuteMeasure[]): PalmMuteProfile | null {
+  if (open.length === 0 || muted.length === 0) return null;
+  const p: PalmMuteProfile = {
+    openDecay: Math.max(2, median(open.map((m) => m.decay))),
+    mutedDecay: median(muted.map((m) => m.decay)),
+    openBrightness: median(open.map((m) => m.brightness)),
+    mutedBrightness: median(muted.map((m) => m.brightness)),
+  };
+  return p.mutedDecay > p.openDecay * 1.6 ? p : null;
+}

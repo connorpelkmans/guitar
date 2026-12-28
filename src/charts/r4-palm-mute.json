@@ -1,0 +1,28 @@
+{
+  "format": "fretcoach-chart",
+  "version": 1,
+  "id": "r4-palm-mute",
+  "title": "Palm muting",
+  "path": "riffs",
+  "kind": "lesson",
+  "level": 2,
+  "composer": "FretCoach",
+  "rights": "Original, written for FretCoach",
+  "bpm": 92,
+  "meter": [4, 4],
+  "backing": {
+    "style": "metal",
+    "bass": true,
+    "drums": true
+  },
+  "bars": [
+    {"chord":"E5","notes":[{"at":0,"len":1,"string":6,"fret":0,"palmMute":true},{"at":1,"len":1,"string":6,"fret":0,"palmMute":true},{"at":2,"len":1,"string":6,"fret":0,"palmMute":true},{"at":3,"len":1,"string":6,"fret":0,"palmMute":true}]},
+    {"chord":"E5","notes":[{"at":0,"len":1,"string":6,"fret":0},{"at":1,"len":1,"string":6,"fret":0},{"at":2,"len":1,"string":6,"fret":0},{"at":3,"len":1,"string":6,"fret":0}]},
+    {"chord":"E5","notes":[{"at":0,"len":0.5,"string":6,"fret":0,"palmMute":true},{"at":0.5,"len":0.5,"string":6,"fret":0,"palmMute":true},{"at":1,"len":0.5,"string":6,"fret":0,"palmMute":true},{"at":1.5,"len":0.5,"string":6,"fret":0,"palmMute":true},{"at":2,"len":0.5,"string":6,"fret":0,"palmMute":true},{"at":2.5,"len":0.5,"string":6,"fret":0,"palmMute":true},{"at":3,"len":0.5,"string":6,"fret":0,"palmMute":true},{"at":3.5,"len":0.5,"string":6,"fret":0,"palmMute":true}]},
+    {"chord":"E5","notes":[{"at":0,"len":0.5,"string":6,"fret":0,"palmMute":true},{"at":0.5,"len":0.5,"string":6,"fret":0,"palmMute":true},{"at":1,"len":0.5,"string":6,"fret":0,"palmMute":true},{"at":1.5,"len":0.5,"string":6,"fret":0,"palmMute":true},{"at":2,"len":2,"string":6,"fret":3}]},
+    {"chord":"E5","notes":[{"at":0,"len":0.5,"string":6,"fret":0,"palmMute":true},{"at":0.5,"len":0.5,"string":6,"fret":0,"palmMute":true},{"at":1,"len":0.5,"string":6,"fret":0,"palmMute":true},{"at":1.5,"len":0.5,"string":6,"fret":0,"palmMute":true},{"at":2,"len":1,"string":6,"fret":5},{"at":3,"len":1,"string":6,"fret":3}]},
+    {"chord":"A5","notes":[{"at":0,"len":0.5,"string":5,"fret":0,"palmMute":true},{"at":0.5,"len":0.5,"string":5,"fret":0,"palmMute":true},{"at":1,"len":0.5,"string":5,"fret":0,"palmMute":true},{"at":1.5,"len":0.5,"string":5,"fret":0,"palmMute":true},{"at":2,"len":2,"string":5,"fret":3}]},
+    {"chord":"A5","notes":[{"at":0,"len":0.5,"string":5,"fret":0,"palmMute":true},{"at":0.5,"len":0.5,"string":5,"fret":0,"palmMute":true},{"at":1,"len":0.5,"string":5,"fret":0,"palmMute":true},{"at":1.5,"len":0.5,"string":5,"fret":0,"palmMute":true},{"at":2,"len":1,"string":5,"fret":2},{"at":3,"len":1,"string":5,"fret":0}]},
+    {"chord":"E5","notes":[{"at":0,"len":4,"string":6,"fret":0}]}
+  ]
+}

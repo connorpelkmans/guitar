@@ -3,8 +3,9 @@
  * Held-out seeds (guitars 1000+) were not, and are the only ones whose numbers get reported.
  */
 import { Rng } from '../rng';
-import { CHORDS, CHORD_ORDER, chordStrings, type Chord } from '../music';
-import { assembleProfile, checkPluck } from '../calibrate';
+import { CHORDS, CHORD_ORDER, chordStrings, fretMidi, midiToHz, type Chord } from '../music';
+import { measureMuting, type MuteMeasure } from '../technique';
+import { assembleProfile, buildPalmMute, checkPluck } from '../calibrate';
 import type { GuitarProfile } from '../profile';
 import { makeGuitar, renderGuitar, type SimGuitar, type SimNote } from './guitar';
 import { renderWaveguide } from './waveguide';
@@ -46,7 +47,13 @@ function calibrateOnce(engine: Engine, g: SimGuitar, sampleRate: number): Guitar
     }),
   );
   if (clipped) return null;
-  return assembleProfile(sampleRate, -65, plucks, new Date(0).toISOString());
+  const profile = assembleProfile(sampleRate, -65, plucks, new Date(0).toISOString());
+  // Same as the palm-mute step in the app: three open and three muted attacks on the low strings.
+  const attack = (string: number, palmMute: boolean): MuteMeasure =>
+    measureMuting(render(engine, g, [{ time: 0.05, string, fret: 0, palmMute, velocityDb: rng.range(-4, 2) }], sampleRate, 0.4, g.seed * 31 + string + (palmMute ? 7 : 0)), sampleRate, Math.round(0.05 * sampleRate), 0.3, midiToHz(fretMidi(string, 0)))!;
+  const palm = buildPalmMute([0, 1, 2].map((s) => attack(s, false)), [0, 1, 2].map((s) => attack(s, true)));
+  if (palm) profile.palmMute = palm;
+  return profile;
 }
 
 export interface StrumSpec {

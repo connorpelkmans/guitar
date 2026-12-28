@@ -156,8 +156,44 @@ label.check { display: inline-flex; align-items: center; gap: 0.6rem; cursor: po
 .dock .btn { min-height: 2.1rem; padding: 0.25rem 0.75rem; font-size: 0.88rem; }
 .dock select { min-height: 2.1rem; padding: 0.15rem 0.5rem; font-size: 0.88rem; }
 
+.pathhead { all: unset; cursor: pointer; display: flex; flex-direction: column; gap: 0.2rem; }
+.pathhead kbd { font-size: 0.5em; vertical-align: middle; opacity: 0.6; }
+.pathhead:hover h2 { color: var(--pilot); }
+.pathhead:focus-visible { outline: 3px solid var(--pilot); outline-offset: 4px; border-radius: 6px; }
+.path .btn { margin-top: auto; }
+.passed { color: var(--good); font-weight: 600; }
+.columns { display: grid; grid-template-columns: 1fr 1fr; gap: 1.6rem; align-items: start; }
+
+/* play screen */
+.playarea { flex: 1; display: grid; grid-template-columns: 1fr auto; grid-template-rows: 1fr auto; gap: 0.6rem; min-height: 0; }
+.playarea.solo { grid-template-columns: 1fr; }
+.stage { position: relative; min-height: 15rem; background: #0a110e; border-radius: var(--round); overflow: hidden; }
+.play:not(.focus) .stage { min-height: 13rem; }
+.play.focus .btn.main { font-size: 1rem; padding: 0.5rem 1rem; }
+.minichord { margin: 0; width: 11rem; background: var(--panel); border-radius: var(--round); padding: 0.6rem 0.4rem; display: flex; flex-direction: column; justify-content: center; }
+.minichord figcaption { font: 700 2.3rem/1 var(--display); text-align: center; }
+.minichord svg { width: 100%; font-family: var(--display); }
+.progress { grid-column: 1 / -1; position: relative; height: 0.6rem; border-radius: 99px; background: var(--panel-2); overflow: hidden; }
+.progress i { position: absolute; inset: 0; background: var(--pilot); transform-origin: left; transform: scaleX(0); }
+.progress b { position: absolute; top: 0; bottom: 0; border: 3px solid var(--warn); border-radius: 99px; }
+.progress u { position: absolute; top: 0; bottom: 0; width: 3px; background: var(--tolex); }
+.under { display: flex; flex-direction: column; gap: 0.7rem; }
+.verdict { display: flex; gap: 1.6rem; align-items: center; }
+.play .say { font-size: 2.3rem; }
+.play .also { font-size: 1.15rem; }
+.play .pip { width: 1.7rem; height: 1.7rem; font-size: 1rem; }
+.numbers { display: flex; gap: 1.1rem; align-items: center; background: var(--panel); border-radius: var(--round); padding: 0.7rem 1.1rem; max-width: 34rem; }
+.bigscore { text-align: center; }
+.bigscore b { display: block; font: 700 3.4rem/0.9 var(--display); }
+.bigscore small { color: var(--soft); font-size: 0.76rem; }
+.tally { margin-right: 0.7rem; white-space: nowrap; }
+.tally.hit { color: var(--good); }
+.tally.early, .tally.late { color: var(--warn); }
+.tally.wrong, .tally.missed { color: var(--bad); }
+.tally.unsure { color: var(--unsure); }
+.facts { display: flex; flex-wrap: wrap; gap: 0.15rem 1rem; }
+
 /* highway */
-.stage { position: relative; flex: 1; min-height: 24rem; background: #0a110e; border-radius: var(--round); overflow: hidden; }
 .stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
 .hud { display: flex; gap: 1.6rem; align-items: baseline; font: 700 1.5rem var(--display); flex-wrap: wrap; }
 .hud small { font: 600 0.8rem var(--body); color: var(--soft); margin-right: 0.35rem; }
@@ -176,7 +212,8 @@ dialog { background: var(--panel); color: var(--cream); border: 2px solid var(--
 dialog::backdrop { background: rgb(0 0 0 / 0.7); }
 
 @media (max-width: 1000px) {
-  .hero, .doctor, .paths { grid-template-columns: 1fr; }
+  .hero, .doctor, .paths, .columns { grid-template-columns: 1fr; }
+  .verdict { flex-wrap: wrap; }
   .top { grid-template-columns: 1fr auto; }
   .meter { grid-column: 1 / -1; grid-row: 2; }
 }

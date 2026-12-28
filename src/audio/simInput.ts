@@ -22,12 +22,12 @@ export class SimInput {
   private turn = 0;
   private noise: AudioBufferSourceNode | null = null;
 
-  constructor(private readonly ctx: AudioContext) {
-    this.guitar = makeGuitar(SIM_GUITAR);
-    this.guitar.gainDb = -3;
+  constructor(private readonly ctx: AudioContext, opts: { guitar?: number; gainDb?: number; latency?: number } = {}) {
+    this.guitar = makeGuitar(opts.guitar ?? SIM_GUITAR);
+    this.guitar.gainDb = opts.gainDb ?? -3;
     this.output = ctx.createGain();
     this.delay = ctx.createDelay(0.5);
-    this.delay.delayTime.value = SIM_LATENCY;
+    this.delay.delayTime.value = opts.latency ?? SIM_LATENCY;
     this.bus = ctx.createGain();
     this.bus.connect(this.delay).connect(this.output);
   }
@@ -64,9 +64,10 @@ export class SimInput {
   /**
    * Play notes; their times count from `at` (audio clock), or from as soon as everything is
    * rendered. Notes on one string that slide, hammer or pull off belong to one pluck and are
-   * rendered together.
+   * rendered together. Notes whose moment has already passed are left out.
    */
-  play(notes: readonly SimNote[], at?: number, ringSeconds = 3): void {
+  play(all: readonly SimNote[], at?: number, ringSeconds = 3): void {
+    const notes = at === undefined ? all : all.filter((n) => at + n.time > this.ctx.currentTime - 0.02);
     const jobs: { string: number; time: number; audio: Promise<Float32Array<ArrayBuffer>> }[] = [];
     for (let s = 0; s < 6; s++) {
       const own = notes.filter((n) => n.string === s).sort((a, b) => a.time - b.time);
@@ -97,6 +98,7 @@ export class SimInput {
     }
     const turn = this.turn;
     if (at !== undefined) {
+      jobs.sort((a, b) => a.time - b.time);
       for (const j of jobs) void j.audio.then((x) => turn === this.turn && this.schedule(j.string, x, at + j.time));
       return;
     }

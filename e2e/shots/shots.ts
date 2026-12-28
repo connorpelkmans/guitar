@@ -21,6 +21,15 @@ const SHOTS: Shot[] = [
   { name: 'doctor-pick', path: '/doctor/C', prepare: async (p) => { await setMute(p, 'G'); await p.keyboard.press('g'); await say(p, /isn't ringing/); } },
   { name: 'doctor-fix', path: '/doctor/C', prepare: async (p) => { await setMute(p, 'G'); await autoPlay(p); await say(p, /^Your G string isn't ringing\.$/); } },
   { name: 'doctor-passed', path: '/doctor/Em', prepare: async (p) => { await autoPlay(p); await say(p, /clean\. Three/); } },
+  { name: 'path', path: '/path/fingerstyle' },
+  { name: 'lesson-chords', path: '/lesson/f6-c-g-d', prepare: async (p) => { await setMute(p, 'B'); await p.keyboard.press('g'); await p.waitForTimeout(2500); } },
+  { name: 'play-ready', path: '/play/s5-amazing-grace' },
+  { name: 'play-fingerstyle', path: '/play/s5-amazing-grace', prepare: async (p) => { await autoPlay(p); await p.keyboard.press('Space'); await p.waitForTimeout(11000); } },
+  { name: 'play-riff', path: '/play/r8-full-speed', prepare: async (p) => { await autoPlay(p); await p.keyboard.press('Space'); await p.waitForTimeout(9000); } },
+  { name: 'play-highway', path: '/play/s3-night-bus', prepare: async (p) => { await autoPlay(p); await p.keyboard.press('v'); await p.keyboard.press('Space'); await p.waitForTimeout(9000); } },
+  { name: 'play-strum', path: '/play/f8-strumming', prepare: async (p) => { await autoPlay(p); await p.keyboard.press('Space'); await p.waitForTimeout(14500); } },
+  { name: 'play-wait', path: '/play/f4-little-steps', prepare: async (p) => { await p.getByRole('button', { name: 'Wait for me' }).waitFor(); await p.keyboard.press('w'); await p.waitForTimeout(1200); await p.keyboard.press('g'); await p.waitForTimeout(1800); } },
+  { name: 'play-done', path: '/play/r7-bends', prepare: async (p) => { await autoPlay(p); await p.keyboard.press('Space'); await p.getByTestId('score').waitFor({ timeout: 60_000 }); await p.waitForTimeout(1800); } },
 ];
 
 const browser = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required', '--use-fake-ui-for-media-stream'] });

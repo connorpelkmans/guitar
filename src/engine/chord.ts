@@ -27,6 +27,8 @@ export interface StringReading {
   relativeDb: number;
   /** How far apart the evidence is, 0 (none) .. 1 (clear). */
   confidence: number;
+  /** Level compared with the calibration plucks of this string, dB. */
+  gainDb: number;
 }
 
 export interface ExtraNote {
@@ -45,12 +47,22 @@ export interface ChordReading {
   unexplained: number;
   windowSeconds: number;
   levelDb: number;
+  /** Share of the expected notes' energy that wasn't ringing before the attack, 0..1. */
+  fresh: number;
 }
 
 export interface ChordOptions {
   /** Seconds after the first string's attack at which the analysis window starts. */
   startAfterOnset?: number;
   maxSeconds?: number;
+  /**
+   * Other notes may still be ringing: measure this many seconds of what was there before the attack,
+   * and only count what the attack added.
+   */
+  backgroundSeconds?: number;
+  /** Overrides for playing along, where notes of one attack may differ more in loudness than a strum. */
+  levelSd?: number;
+  priorAbsent?: number;
 }
 
 const DEFAULT_START = 0.16;
@@ -89,6 +101,8 @@ interface Band {
   hi: number;
   observed: number;
   noise: number;
+  /** Power expected here from notes that were already ringing. */
+  before: number;
   members: Member[];
 }
 
@@ -123,13 +137,15 @@ export function analyzeChord(
       absent: 0.5,
       relativeDb: 0,
       confidence: 0,
+      gainDb: 0,
     })),
     extras: [],
     unexplained: 0,
     windowSeconds: Math.max(0, seconds),
     levelDb,
+    fresh: 0,
   });
-  if (seconds < 0.2) return blank('too-quiet');
+  if (seconds < (opts.backgroundSeconds !== undefined ? 0.06 : 0.2)) return blank('too-quiet');
 
   const from = onset + Math.round(start * sampleRate);
   const length = Math.round(seconds * sampleRate);
@@ -138,7 +154,7 @@ export function analyzeChord(
   const levelDb = toDb(e / length);
   if (levelDb < profile.noiseFloorDb + 8) return blank('too-quiet', levelDb);
 
-  const spec = powerSpectrum(samples, from, length, sampleRate, 65536);
+  const spec = powerSpectrum(samples, from, length, sampleRate, opts.backgroundSeconds !== undefined ? length * 5 : 65536);
   const span = { startAfterOnset: start, seconds };
   const lobe = 2 / seconds;
   const shiftCost: number[] = [];
@@ -152,7 +168,11 @@ export function analyzeChord(
   });
 
   const bands = buildBands(spec, templates, lobe);
-  const fit = weighHypotheses(bands, templates.length, seconds, shiftCost);
+  if (opts.backgroundSeconds) addBackground(bands, samples, onset, sampleRate, Math.min(opts.backgroundSeconds, seconds), start + seconds / 2);
+  const heardPower = bands.reduce((a, b) => a + b.observed, 1e-20);
+  const fresh = bands.reduce((a, b) => a + Math.max(0, b.observed - 1.6 * b.before), 0) / heardPower;
+  const tune: Tune = { levelSd: opts.levelSd ?? CHORD_TUNING.levelSd, priorAbsent: opts.priorAbsent ?? CHORD_TUNING.priorAbsent };
+  const fit = weighHypotheses(bands, templates.length, seconds, shiftCost, tune);
   const { extras, unexplained } = findExtras(spec, templates, lobe, played.map(({ s, f }) => fretMidi(s, f)));
 
   const strings = played.map(({ s, f }, i): StringReading => {
@@ -164,12 +184,12 @@ export function analyzeChord(
     else if (relativeDb < CHORD_TUNING.weakDb - 1.5) state = 'weak';
     else if (relativeDb < CHORD_TUNING.weakDb + 1.5) state = fit.sd[i] < 2.5 ? 'weak' : 'uncertain';
     else state = 'ringing';
-    return { string: s, fret: f, midi: fretMidi(s, f), state, absent, relativeDb, confidence: Math.abs(absent - 0.5) * 2 };
+    return { string: s, fret: f, midi: fretMidi(s, f), state, absent, relativeDb, confidence: Math.abs(absent - 0.5) * 2, gainDb: fit.gain[i] };
   });
   // If most of what we hear isn't this chord, judging its strings would be guesswork.
   const different = unexplained > 0.55 && strings.filter((x) => x.state === 'ringing').length < strings.length / 2;
-  if (different) return { ...blank('different', levelDb), extras, unexplained };
-  return { status: 'heard', strings, extras, unexplained, windowSeconds: seconds, levelDb };
+  if (different) return { ...blank('different', levelDb), extras, unexplained, fresh };
+  return { status: 'heard', strings, extras, unexplained, windowSeconds: seconds, levelDb, fresh };
 }
 
 /** Small tuning error of one note, found from where its partials actually peak. */
@@ -257,7 +277,7 @@ function buildBands(spec: Spectrum, templates: PartialTemplate[][], lobe: number
         const slip = (Math.abs(lobePower(b) - lobePower(a)) * cent) / (1.5 * frac);
         members.push({ s, p, frac, fracSd: Math.min(9, 4.34 * slip) });
       }
-      bands.push({ lo, hi, observed: 0, noise: 0, members });
+      bands.push({ lo, hi, observed: 0, noise: 0, before: 0, members });
     }
     i = j;
   }
@@ -288,13 +308,33 @@ function buildBands(spec: Spectrum, templates: PartialTemplate[][], lobe: number
   return bands.filter((b) => b.hi < spec.binHz * spec.power.length);
 }
 
+/** Ringing notes lose about this much per second on average. */
+const RING_LOSS_DB_PER_SECOND = 9;
+/** How far off that guess can be: a string may be re-picked, damped, or simply wobble. */
+const BACKGROUND_SD = 4.5;
+
+function addBackground(bands: Band[], samples: Float32Array, onset: number, sampleRate: number, seconds: number, centre: number): void {
+  const length = Math.round(seconds * sampleRate);
+  const end = onset - Math.round(0.004 * sampleRate);
+  if (length < 0.05 * sampleRate || end < length * 0.5) return;
+  const spec = powerSpectrum(samples, end - length, length, sampleRate, length * 5);
+  const loss = fromDb(-RING_LOSS_DB_PER_SECOND * (centre + seconds / 2));
+  for (const b of bands) b.before = bandPower(spec, b.lo, b.hi) * loss;
+}
+
+interface Tune {
+  levelSd: number;
+  priorAbsent: number;
+}
+
 interface Fit {
+  gain: number[];
   absent: number[];
   relative: number[];
   sd: number[];
 }
 
-function weighHypotheses(bands: Band[], n: number, seconds: number, shiftCost: readonly number[]): Fit {
+function weighHypotheses(bands: Band[], n: number, seconds: number, shiftCost: readonly number[], tune: Tune): Fit {
   const count = 1 << n;
   const costs = new Float64Array(count);
   const levels: Float64Array[] = [];
@@ -306,15 +346,16 @@ function weighHypotheses(bands: Band[], n: number, seconds: number, shiftCost: r
   let w0 = 0;
   bands.forEach((b, i) => {
     const pred = b.members.reduce((a, m) => a + m.frac * fromDb(m.p.db), 0) + 1e-20;
-    if (b.observed > b.noise * 10) {
-      const w = Math.sqrt(b.observed);
+    const fresh = b.observed - b.before;
+    if (fresh > b.noise * 10) {
+      const w = Math.sqrt(fresh);
       m0 += w * (obs[i] - toDb(pred));
       w0 += w;
     }
   });
   const guess = w0 > 0 ? m0 / w0 : 0;
   for (let mask = 0; mask < count; mask++) {
-    const r = fitLevels(bands, obs, n, mask, guess, seconds);
+    const r = fitLevels(bands, obs, n, mask, guess, seconds, tune);
     costs[mask] = r.cost;
     for (let s = 0; s < n; s++) if (!(mask & (1 << s))) costs[mask] += shiftCost[s];
     levels.push(r.x);
@@ -328,6 +369,7 @@ function weighHypotheses(bands: Band[], n: number, seconds: number, shiftCost: r
   const relative = new Array<number>(n).fill(0);
   const present = new Array<number>(n).fill(0);
   const sd = new Array<number>(n).fill(0);
+  const gain = new Array<number>(n).fill(0);
   for (let mask = 0; mask < count; mask++) {
     const p = Math.exp(-(costs[mask] - min));
     z += p;
@@ -336,6 +378,7 @@ function weighHypotheses(bands: Band[], n: number, seconds: number, shiftCost: r
       else {
         present[s] += p;
         relative[s] += p * (levels[mask][s] - mus[mask]);
+        gain[s] += p * levels[mask][s];
         sd[s] += p * sds[mask][s];
       }
     }
@@ -344,8 +387,9 @@ function weighHypotheses(bands: Band[], n: number, seconds: number, shiftCost: r
     absent[s] /= z;
     relative[s] = present[s] > 1e-9 ? relative[s] / present[s] : ABSENT_DB;
     sd[s] = present[s] > 1e-9 ? sd[s] / present[s] : 99;
+    gain[s] = present[s] > 1e-9 ? gain[s] / present[s] : ABSENT_DB;
   }
-  return { absent, relative, sd };
+  return { absent, relative, sd, gain };
 }
 
 /** Best string levels for one combination of absent strings (iteratively reweighted least squares, dB). */
@@ -356,6 +400,7 @@ function fitLevels(
   absentMask: number,
   guess: number,
   seconds: number,
+  tune: Tune,
 ): { cost: number; x: Float64Array; mu: number; sd: Float64Array } {
   const x = new Float64Array(n).fill(guess);
   let mu = guess;
@@ -375,9 +420,10 @@ function fitLevels(
     cost = 0;
     for (let i = 0; i < bands.length; i++) {
       const b = bands[i];
-      let pred = b.noise;
+      const base = b.noise + b.before;
+      let pred = base;
       share.fill(0);
-      let varSum = b.noise * b.noise * 9;
+      let varSum = b.noise * b.noise * 9 + b.before * b.before * BACKGROUND_SD * BACKGROUND_SD;
       let sumSq = 0;
       for (const m of b.members) {
         const v = m.frac * fromDb(m.p.db + x[m.s]);
@@ -386,11 +432,11 @@ function fitLevels(
         varSum += v * v * (m.p.sd * m.p.sd + m.fracSd * m.fracSd);
         sumSq += v * v;
       }
-      const tone = pred - b.noise;
+      const tone = pred - base;
       // Two strings on one frequency add with unknown phase, unless they beat fast enough to average out.
       const spread = b.members.length > 1 ? b.members[b.members.length - 1].p.hz - b.members[0].p.hz : 0;
       const average = 1 / (1 + (spread * seconds) ** 2);
-      const cross = b.members.length > 1 ? 2 * Math.max(0, tone * tone - sumSq) * average * 0.5 : 0;
+      const cross = (b.members.length > 1 ? 2 * Math.max(0, tone * tone - sumSq) * average * 0.5 : 0) + b.before * tone * 0.5;
       const sigma2 = (varSum + 18.9 * cross) / (pred * pred) + 1;
       const r = obs[i] - toDb(pred);
       const q = (r * r) / sigma2;
@@ -408,18 +454,18 @@ function fitLevels(
       mu = alive.reduce((a, s) => a + x[s], 0) / alive.length;
       for (const s of alive) {
         const d = x[s] - mu;
-        cost += (0.5 * d * d) / (CHORD_TUNING.levelSd * CHORD_TUNING.levelSd) + (d < -14 ? 0.05 * (d + 14) ** 2 : 0);
-        A[s * n + s] += 1 / (CHORD_TUNING.levelSd * CHORD_TUNING.levelSd) + 1e-6;
-        g[s] -= d / (CHORD_TUNING.levelSd * CHORD_TUNING.levelSd);
+        cost += (0.5 * d * d) / (tune.levelSd * tune.levelSd) + (d < -14 ? 0.05 * (d + 14) ** 2 : 0);
+        A[s * n + s] += 1 / (tune.levelSd * tune.levelSd) + 1e-6;
+        g[s] -= d / (tune.levelSd * tune.levelSd);
       }
     }
     const absentCount = n - alive.length;
-    cost += absentCount * -Math.log(CHORD_TUNING.priorAbsent) + alive.length * -Math.log(1 - CHORD_TUNING.priorAbsent);
+    cost += absentCount * -Math.log(tune.priorAbsent) + alive.length * -Math.log(1 - tune.priorAbsent);
     if (it === iterations) {
       for (const s of alive) sd[s] = 1 / Math.sqrt(A[s * n + s]);
       // Laplace evidence: a present string brings a free level, and must earn it. Without this term
       // the richer explanation (everything rings) always wins ties.
-      cost += alive.length * Math.log(CHORD_TUNING.levelSd) + 0.5 * logDet(A, n, alive);
+      cost += alive.length * Math.log(tune.levelSd) + 0.5 * logDet(A, n, alive);
       break;
     }
     solveInto(A, g, n, alive);

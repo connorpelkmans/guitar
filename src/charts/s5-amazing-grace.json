@@ -1,0 +1,38 @@
+{
+  "format": "fretcoach-chart",
+  "version": 1,
+  "id": "s5-amazing-grace",
+  "title": "Amazing Grace",
+  "path": "fingerstyle",
+  "kind": "song",
+  "level": 2,
+  "composer": "Traditional (\"New Britain\", printed 1829). Words by John Newton, 1779",
+  "rights": "Public domain tune and words. Own arrangement for FretCoach",
+  "source": "Hymn tune \"New Britain\", public domain",
+  "bpm": 80,
+  "meter": [3, 4],
+  "backing": {
+    "style": "waltz",
+    "bass": false,
+    "drums": true
+  },
+  "bars": [
+    {"meter":[1,4],"section":"Verse","chord":"C","lyric":"A-","notes":[{"at":0,"len":1,"string":3,"fret":0,"voice":"melody","finger":"i","letRing":true}]},
+    {"chord":"C","lyric":"maz-ing","notes":[{"at":0,"len":1,"string":5,"fret":3,"voice":"bass","finger":"p","letRing":true},{"at":0,"len":2,"string":2,"fret":1,"voice":"melody","finger":"m","letRing":true},{"at":1,"len":2,"string":4,"fret":2,"voice":"bass","finger":"p","letRing":true},{"at":2,"len":0.5,"string":1,"fret":0,"voice":"melody","finger":"a","letRing":true},{"at":2.5,"len":0.5,"string":2,"fret":1,"voice":"melody","finger":"m","letRing":true}]},
+    {"chord":"C","lyric":"grace, how","notes":[{"at":0,"len":1,"string":5,"fret":3,"voice":"bass","finger":"p","letRing":true},{"at":0,"len":2,"string":1,"fret":0,"voice":"melody","finger":"a","letRing":true},{"at":1,"len":2,"string":4,"fret":2,"voice":"bass","finger":"p","letRing":true},{"at":2,"len":1,"string":2,"fret":3,"voice":"melody","finger":"m","letRing":true}]},
+    {"chord":"F","lyric":"sweet the","notes":[{"at":0,"len":3,"string":4,"fret":3,"voice":"bass","finger":"p","letRing":true},{"at":0,"len":2,"string":2,"fret":1,"voice":"melody","finger":"m","letRing":true},{"at":2,"len":1,"string":3,"fret":2,"voice":"melody","finger":"i","letRing":true}]},
+    {"chord":"C","lyric":"sound, that","notes":[{"at":0,"len":1,"string":5,"fret":3,"voice":"bass","finger":"p","letRing":true},{"at":0,"len":2,"string":3,"fret":0,"voice":"melody","finger":"i","letRing":true},{"at":1,"len":2,"string":4,"fret":2,"voice":"bass","finger":"p","letRing":true},{"at":2,"len":1,"string":3,"fret":0,"voice":"melody","finger":"i","letRing":true}]},
+    {"chord":"C","lyric":"saved a","notes":[{"at":0,"len":1,"string":5,"fret":3,"voice":"bass","finger":"p","letRing":true},{"at":0,"len":2,"string":2,"fret":1,"voice":"melody","finger":"m","letRing":true},{"at":1,"len":2,"string":4,"fret":2,"voice":"bass","finger":"p","letRing":true},{"at":2,"len":0.5,"string":1,"fret":0,"voice":"melody","finger":"a","letRing":true},{"at":2.5,"len":0.5,"string":2,"fret":1,"voice":"melody","finger":"m","letRing":true}]},
+    {"chord":"C","lyric":"wretch like","notes":[{"at":0,"len":1,"string":5,"fret":3,"voice":"bass","finger":"p","letRing":true},{"at":0,"len":2,"string":1,"fret":0,"voice":"melody","finger":"a","letRing":true},{"at":1,"len":2,"string":4,"fret":2,"voice":"bass","finger":"p","letRing":true},{"at":2,"len":1,"string":2,"fret":3,"voice":"melody","finger":"m","letRing":true}]},
+    {"chord":"G","lyric":"me.","notes":[{"at":0,"len":1,"string":6,"fret":3,"voice":"bass","finger":"p","letRing":true},{"at":0,"len":3,"string":1,"fret":3,"voice":"melody","finger":"a","letRing":true},{"at":1,"len":2,"string":4,"fret":0,"voice":"bass","finger":"p","letRing":true}]},
+    {"chord":"G","lyric":"I","notes":[{"at":0,"len":1,"string":6,"fret":3,"voice":"bass","finger":"p","letRing":true},{"at":0,"len":2,"string":1,"fret":3,"voice":"melody","finger":"a","letRing":true},{"at":1,"len":2,"string":4,"fret":0,"voice":"bass","finger":"p","letRing":true},{"at":2,"len":1,"string":1,"fret":0,"voice":"melody","finger":"a","letRing":true}]},
+    {"chord":"C","lyric":"once was","notes":[{"at":0,"len":1,"string":5,"fret":3,"voice":"bass","finger":"p","letRing":true},{"at":0,"len":2,"string":1,"fret":3,"voice":"melody","finger":"a","letRing":true},{"at":1,"len":2,"string":4,"fret":2,"voice":"bass","finger":"p","letRing":true},{"at":2,"len":0.5,"string":1,"fret":0,"voice":"melody","finger":"a","letRing":true},{"at":2.5,"len":0.5,"string":2,"fret":1,"voice":"melody","finger":"m","letRing":true}]},
+    {"chord":"C","lyric":"lost, but","notes":[{"at":0,"len":1,"string":5,"fret":3,"voice":"bass","finger":"p","letRing":true},{"at":0,"len":2,"string":1,"fret":0,"voice":"melody","finger":"a","letRing":true},{"at":1,"len":2,"string":4,"fret":2,"voice":"bass","finger":"p","letRing":true},{"at":2,"len":1,"string":2,"fret":3,"voice":"melody","finger":"m","letRing":true}]},
+    {"chord":"F","lyric":"now am","notes":[{"at":0,"len":3,"string":4,"fret":3,"voice":"bass","finger":"p","letRing":true},{"at":0,"len":2,"string":2,"fret":1,"voice":"melody","finger":"m","letRing":true},{"at":2,"len":1,"string":3,"fret":2,"voice":"melody","finger":"i","letRing":true}]},
+    {"chord":"C","lyric":"found, was","notes":[{"at":0,"len":1,"string":5,"fret":3,"voice":"bass","finger":"p","letRing":true},{"at":0,"len":2,"string":3,"fret":0,"voice":"melody","finger":"i","letRing":true},{"at":1,"len":2,"string":4,"fret":2,"voice":"bass","finger":"p","letRing":true},{"at":2,"len":1,"string":3,"fret":0,"voice":"melody","finger":"i","letRing":true}]},
+    {"chord":"C","lyric":"blind, but","notes":[{"at":0,"len":1,"string":5,"fret":3,"voice":"bass","finger":"p","letRing":true},{"at":0,"len":2,"string":2,"fret":1,"voice":"melody","finger":"m","letRing":true},{"at":1,"len":2,"string":4,"fret":2,"voice":"bass","finger":"p","letRing":true},{"at":2,"len":0.5,"string":1,"fret":0,"voice":"melody","finger":"a","letRing":true},{"at":2.5,"len":0.5,"string":2,"fret":1,"voice":"melody","finger":"m","letRing":true}]},
+    {"chord":"G","lyric":"now I","notes":[{"at":0,"len":1,"string":6,"fret":3,"voice":"bass","finger":"p","letRing":true},{"at":0,"len":2,"string":1,"fret":0,"voice":"melody","finger":"a","letRing":true},{"at":1,"len":2,"string":4,"fret":0,"voice":"bass","finger":"p","letRing":true},{"at":2,"len":1,"string":2,"fret":3,"voice":"melody","finger":"m","letRing":true}]},
+    {"chord":"C","lyric":"see.","notes":[{"at":0,"len":1,"string":5,"fret":3,"voice":"bass","finger":"p","letRing":true},{"at":0,"len":3,"string":2,"fret":1,"voice":"melody","finger":"m","letRing":true},{"at":1,"len":1,"string":4,"fret":2,"voice":"bass","finger":"p","letRing":true},{"at":2,"len":1,"string":5,"fret":3,"voice":"bass","finger":"p","letRing":true}]},
+    {"chord":"C","notes":[{"at":0,"len":3,"string":5,"fret":3,"voice":"bass","finger":"p","letRing":true},{"at":0,"len":3,"string":2,"fret":1,"voice":"melody","finger":"m","letRing":true}]}
+  ]
+}

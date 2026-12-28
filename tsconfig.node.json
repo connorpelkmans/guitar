@@ -1,5 +1,5 @@
 {
   "extends": "./tsconfig.base.json",
   "compilerOptions": { "lib": ["ES2022", "DOM", "DOM.Iterable"], "types": ["node"], "jsx": "react-jsx" },
-  "include": ["cli", "tests", "e2e", "vite.config.ts", "playwright.config.ts"]
+  "include": ["cli", "content", "tests", "e2e", "vite.config.ts", "playwright.config.ts"]
 }

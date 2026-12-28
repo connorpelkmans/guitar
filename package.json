@@ -17,6 +17,7 @@
     "test:watch": "vitest",
     "e2e": "playwright test",
     "cli": "tsx cli/fretcoach.ts",
+    "charts": "tsx content/build.ts",
     "bench": "tsx cli/fretcoach.ts bench",
     "check": "npm run typecheck && npm run test && npm run build && npm run e2e"
   },

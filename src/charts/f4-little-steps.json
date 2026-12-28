@@ -1,0 +1,28 @@
+{
+  "format": "fretcoach-chart",
+  "version": 1,
+  "id": "f4-little-steps",
+  "title": "Little Steps",
+  "path": "foundations",
+  "kind": "lesson",
+  "level": 1,
+  "composer": "FretCoach",
+  "rights": "Original, written for FretCoach",
+  "bpm": 72,
+  "meter": [4, 4],
+  "backing": {
+    "style": "folk",
+    "bass": true,
+    "drums": true
+  },
+  "bars": [
+    {"chord":"C","notes":[{"at":0,"len":1,"string":1,"fret":0},{"at":1,"len":1,"string":2,"fret":3},{"at":2,"len":1,"string":2,"fret":1},{"at":3,"len":1,"string":2,"fret":3}]},
+    {"chord":"C","notes":[{"at":0,"len":1,"string":1,"fret":0},{"at":1,"len":1,"string":1,"fret":0},{"at":2,"len":2,"string":1,"fret":0}]},
+    {"chord":"G","notes":[{"at":0,"len":1,"string":2,"fret":3},{"at":1,"len":1,"string":2,"fret":3},{"at":2,"len":2,"string":2,"fret":3}]},
+    {"chord":"C","notes":[{"at":0,"len":1,"string":1,"fret":0},{"at":1,"len":1,"string":1,"fret":3},{"at":2,"len":2,"string":1,"fret":3}]},
+    {"chord":"C","notes":[{"at":0,"len":1,"string":1,"fret":0},{"at":1,"len":1,"string":2,"fret":3},{"at":2,"len":1,"string":2,"fret":1},{"at":3,"len":1,"string":2,"fret":3}]},
+    {"chord":"Am","notes":[{"at":0,"len":1,"string":1,"fret":0},{"at":1,"len":1,"string":1,"fret":1},{"at":2,"len":1,"string":1,"fret":0},{"at":3,"len":1,"string":2,"fret":3}]},
+    {"chord":"G","notes":[{"at":0,"len":1,"string":2,"fret":3},{"at":1,"len":1,"string":2,"fret":1},{"at":2,"len":1,"string":2,"fret":0},{"at":3,"len":1,"string":2,"fret":3}]},
+    {"chord":"C","notes":[{"at":0,"len":4,"string":2,"fret":1}]}
+  ]
+}

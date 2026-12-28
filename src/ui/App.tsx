@@ -6,6 +6,9 @@ import { Calibrate } from './screens/Calibrate';
 import { Debug } from './screens/Debug';
 import { Doctor } from './screens/Doctor';
 import { Home } from './screens/Home';
+import { Lesson } from './screens/Lesson';
+import { Path } from './screens/Path';
+import { Play } from './screens/Play';
 import { Setup } from './screens/Setup';
 import { Tuner } from './screens/Tuner';
 import { Shell, useAutoStart } from './Shell';
@@ -34,6 +37,10 @@ function Screen(): ReactNode {
     case 'tuner': return <Tuner />;
     case 'calibrate': return <Calibrate start={arg} />;
     case 'doctor': return <Doctor chord={arg ?? 'Em'} />;
+    case 'path': return <Path id={arg ?? 'foundations'} />;
+    case 'lesson': return <Lesson id={arg ?? 'tuning'} />;
+    case 'play': return <Play id={arg ?? ''} trainer={false} />;
+    case 'train': return <Play id={arg ?? ''} trainer />;
     case 'debug': return <Debug />;
     default: return <Home />;
   }

@@ -1,0 +1,41 @@
+{
+  "format": "fretcoach-chart",
+  "version": 1,
+  "id": "s1-first-light",
+  "title": "First Light",
+  "path": "foundations",
+  "kind": "song",
+  "level": 1,
+  "composer": "FretCoach",
+  "rights": "Original, written for FretCoach",
+  "about": "A slow tune on the three thinnest strings.",
+  "bpm": 84,
+  "meter": [4, 4],
+  "backing": {
+    "style": "folk",
+    "bass": true,
+    "drums": true
+  },
+  "bars": [
+    {"section":"Verse","chord":"G","notes":[{"at":0,"len":2,"string":2,"fret":3},{"at":2,"len":1,"string":2,"fret":0},{"at":3,"len":1,"string":3,"fret":0}]},
+    {"chord":"C","notes":[{"at":0,"len":2,"string":2,"fret":1},{"at":2,"len":1,"string":3,"fret":0},{"at":3,"len":1,"string":2,"fret":1}]},
+    {"chord":"G","notes":[{"at":0,"len":1,"string":2,"fret":3},{"at":1,"len":1,"string":2,"fret":0},{"at":2,"len":1,"string":3,"fret":0},{"at":3,"len":1,"string":2,"fret":0}]},
+    {"chord":"D","notes":[{"at":0,"len":4,"string":3,"fret":2}]},
+    {"chord":"G","notes":[{"at":0,"len":2,"string":2,"fret":3},{"at":2,"len":1,"string":2,"fret":0},{"at":3,"len":1,"string":3,"fret":0}]},
+    {"chord":"C","notes":[{"at":0,"len":1,"string":2,"fret":1},{"at":1,"len":1,"string":2,"fret":3},{"at":2,"len":2,"string":1,"fret":0}]},
+    {"chord":"D","notes":[{"at":0,"len":1,"string":2,"fret":3},{"at":1,"len":1,"string":2,"fret":1},{"at":2,"len":1,"string":3,"fret":2},{"at":3,"len":1,"string":2,"fret":1}]},
+    {"chord":"G","notes":[{"at":0,"len":4,"string":2,"fret":0}]},
+    {"section":"Chorus","chord":"C","notes":[{"at":0,"len":2,"string":1,"fret":0},{"at":2,"len":1,"string":1,"fret":3},{"at":3,"len":1,"string":1,"fret":0}]},
+    {"chord":"G","notes":[{"at":0,"len":1,"string":2,"fret":3},{"at":1,"len":1,"string":1,"fret":0},{"at":2,"len":1,"string":2,"fret":3},{"at":3,"len":1,"string":2,"fret":0}]},
+    {"chord":"C","notes":[{"at":0,"len":1,"string":1,"fret":0},{"at":1,"len":1,"string":1,"fret":3},{"at":2,"len":1,"string":1,"fret":0},{"at":3,"len":1,"string":2,"fret":3}]},
+    {"chord":"D","notes":[{"at":0,"len":1,"string":3,"fret":2},{"at":1,"len":1,"string":2,"fret":0},{"at":2,"len":2,"string":2,"fret":1}]},
+    {"chord":"Em","notes":[{"at":0,"len":2,"string":2,"fret":0},{"at":2,"len":1,"string":1,"fret":0},{"at":3,"len":1,"string":2,"fret":0}]},
+    {"chord":"C","notes":[{"at":0,"len":1,"string":2,"fret":1},{"at":1,"len":1,"string":3,"fret":0},{"at":2,"len":2,"string":2,"fret":1}]},
+    {"chord":"D","notes":[{"at":0,"len":1,"string":3,"fret":2},{"at":1,"len":1,"string":2,"fret":1},{"at":2,"len":1,"string":2,"fret":0},{"at":3,"len":1,"string":3,"fret":2}]},
+    {"chord":"G","notes":[{"at":0,"len":4,"string":3,"fret":0}]},
+    {"section":"Ending","chord":"G","notes":[{"at":0,"len":2,"string":2,"fret":3},{"at":2,"len":1,"string":2,"fret":0},{"at":3,"len":1,"string":3,"fret":0}]},
+    {"chord":"C","notes":[{"at":0,"len":2,"string":2,"fret":1},{"at":2,"len":2,"string":3,"fret":0}]},
+    {"chord":"D","notes":[{"at":0,"len":1,"string":3,"fret":2},{"at":1,"len":1,"string":2,"fret":0},{"at":2,"len":1,"string":2,"fret":1},{"at":3,"len":1,"string":3,"fret":2}]},
+    {"chord":"G","notes":[{"at":0,"len":4,"string":3,"fret":0}]}
+  ]
+}

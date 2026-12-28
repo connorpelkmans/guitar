@@ -1,0 +1,26 @@
+{
+  "format": "fretcoach-chart",
+  "version": 1,
+  "id": "f3-first-frets",
+  "title": "First frets",
+  "path": "foundations",
+  "kind": "lesson",
+  "level": 1,
+  "composer": "FretCoach",
+  "rights": "Original, written for FretCoach",
+  "bpm": 70,
+  "meter": [4, 4],
+  "backing": {
+    "style": "none",
+    "bass": true,
+    "drums": true
+  },
+  "bars": [
+    {"chord":"C","notes":[{"at":0,"len":1,"string":1,"fret":0},{"at":1,"len":1,"string":1,"fret":1},{"at":2,"len":1,"string":1,"fret":3},{"at":3,"len":1,"string":1,"fret":1}]},
+    {"chord":"G","notes":[{"at":0,"len":1,"string":2,"fret":0},{"at":1,"len":1,"string":2,"fret":1},{"at":2,"len":1,"string":2,"fret":3},{"at":3,"len":1,"string":2,"fret":1}]},
+    {"chord":"Am","notes":[{"at":0,"len":1,"string":3,"fret":0},{"at":1,"len":1,"string":3,"fret":2},{"at":2,"len":1,"string":3,"fret":0},{"at":3,"len":1,"string":3,"fret":2}]},
+    {"chord":"C","notes":[{"at":0,"len":1,"string":1,"fret":3},{"at":1,"len":1,"string":1,"fret":1},{"at":2,"len":1,"string":1,"fret":0},{"at":3,"len":1,"string":2,"fret":3}]},
+    {"chord":"G","notes":[{"at":0,"len":1,"string":2,"fret":1},{"at":1,"len":1,"string":2,"fret":0},{"at":2,"len":1,"string":3,"fret":2},{"at":3,"len":1,"string":3,"fret":0}]},
+    {"chord":"C","notes":[{"at":0,"len":1,"string":2,"fret":1},{"at":1,"len":1,"string":1,"fret":0},{"at":2,"len":1,"string":2,"fret":3},{"at":3,"len":1,"string":2,"fret":1}]}
+  ]
+}
