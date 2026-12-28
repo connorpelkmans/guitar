@@ -235,3 +235,7 @@ dialog::backdrop { background: rgb(0 0 0 / 0.7); }
 .import ul { margin: 0.4rem 0 0; padding-left: 1.2rem; }
 .field { display: flex; gap: 0.8rem; align-items: center; }
 .own { display: grid; grid-template-columns: 1fr auto auto; gap: 0.5rem; align-items: center; }
+
+/* Echo */
+.echo { display: flex; align-items: baseline; gap: 1.6rem; min-height: 9rem; }
+.echo b { font: 700 9rem/1 var(--display); min-width: 3ch; }

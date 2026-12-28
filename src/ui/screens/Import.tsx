@@ -60,7 +60,7 @@ export function Import(props: { path: PathId }): ReactNode {
     }
   };
 
-  useKeys({ escape: () => go(`/path/${path}`), enter: chart ? () => void save() : undefined });
+  useKeys({ enter: chart ? () => void save() : undefined });
 
   return (
     <main className="screen import">
