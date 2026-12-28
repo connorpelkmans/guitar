@@ -143,7 +143,7 @@ export function validateChart(value: unknown): ChartProblem[] {
   const tuning = tuningProblem(c);
   if (tuning) return [...out, { bar: null, note: null, message: tuning }];
   if (typeof c.bpm !== 'number' || c.bpm < 20 || c.bpm > 320) bad('bpm must be between 20 and 320');
-  const meterOk = (m: unknown): boolean => Array.isArray(m) && m.length === 2 && m[0] >= 1 && m[0] <= 16 && [2, 4, 8, 16].includes(m[1] as number);
+  const meterOk = (m: unknown): boolean => Array.isArray(m) && m.length === 2 && m[0] >= 1 && m[0] <= 32 && [1, 2, 4, 8, 16, 32].includes(m[1] as number);
   if (!meterOk(c.meter)) return [...out, { bar: null, note: null, message: 'meter must look like [4, 4]' }];
   if (!Array.isArray(c.bars) || c.bars.length === 0) return [...out, { bar: null, note: null, message: 'Chart has no bars' }];
 

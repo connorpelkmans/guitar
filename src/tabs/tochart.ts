@@ -115,6 +115,35 @@ function pickupFromSpacing(sheet: Sheet, timed: TimedBar[], beats: number): numb
   return sum < beats * 0.7 && part < beats ? part : null;
 }
 
+/**
+ * Songs repeat themselves. Where the spacing of a bar says little, because words or a melody pull it about, a bar with the
+ * same notes in the same order that did fit tells how it goes.
+ */
+function fromTwins(sheet: Sheet, timed: TimedBar[], beats: readonly number[]): void {
+  const keys = timed.map((t) => t.moments.map((m) => m.notes.map((n) => `${n.line}:${n.dead ? 'x' : n.fret}`).sort()));
+  const alike = (a: string[][], b: string[][]): boolean => {
+    if (a.length !== b.length || a.length < 3) return false;
+    let same = 0;
+    let all = 0;
+    a.forEach((m, i) => {
+      all += Math.max(m.length, b[i].length);
+      same += m.filter((k) => b[i].includes(k)).length;
+    });
+    return same >= all * 0.8;
+  };
+  timed.forEach((t, i) => {
+    const { fixed, loose } = sheet.bars[i];
+    if (fixed || (!loose && t.misfit <= UNSURE)) return;
+    let twin: TimedBar | null = null;
+    timed.forEach((o, k) => {
+      if (k !== i && !sheet.bars[k].loose && o.misfit < UNSURE * 0.35 && beats[k] === beats[i] && (!twin || o.misfit < twin.misfit) && alike(keys[i], keys[k])) twin = o;
+    });
+    const like = twin as TimedBar | null;
+    if (like) timed[i] = { moments: t.moments.map((m, k) => ({ ...m, at: like.moments[k].at, len: like.moments[k].len })), misfit: UNSURE * 0.5 };
+    else if (loose && t.moments.length > 1) timed[i] = { ...t, misfit: Math.max(t.misfit, UNSURE * 1.1) };
+  });
+}
+
 /** Times every bar, choosing how this sheet was typed and, if it doesn't say, its time signature. */
 function timeSheet(sheet: Sheet, meters: [number, number][]): { timed: TimedBar[]; meter: [number, number]; meters: ([number, number] | undefined)[] } {
   const even = sheet.spacing === 'even';
@@ -146,6 +175,7 @@ function timeSheet(sheet: Sheet, meters: [number, number][]): { timed: TimedBar[
       timed[0] = timeBar(sheet.bars[0], { beats: beatsOf(partMeter(part)), spacing: 'engraved', lead: Math.min(...sheet.bars[0].notes.map((n) => n.x)) - sheet.bars[0].x0, narrow: false });
     }
   }
+  if (!even) fromTwins(sheet, timed, sheet.bars.map((b, i) => (short.has(i) ? -1 - i : barBeats({ meter }, { meter: b.meter }))));
   return { timed, meter, meters: sheet.bars.map((b, i) => b.meter ?? (short.has(i) && beatsOf(partMeter(short.get(i)! * beats)) !== beats ? partMeter(short.get(i)! * beats) : undefined)) };
 }
 

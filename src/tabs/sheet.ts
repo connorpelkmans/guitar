@@ -62,6 +62,8 @@ export interface SheetBar {
   rhythm?: RhythmHint[];
   /** First bar of a printed line: the clef pushes its notes to the right. */
   head?: boolean;
+  /** Printed under the melody of a singer, which decides where the notes stand: the spacing says little about their rhythm. */
+  loose?: boolean;
   repeatStart?: boolean;
   /** Times played in all, where the repeat ends. */
   repeatEnd?: number;

@@ -67,7 +67,9 @@ export function findBarLines(strip: Strip, shift: number): BarLine[] {
           m++;
         }
       }
-      return ink / n > 130 && around / m < 70;
+      // Taller than the line it may stand on: in small pictures the lines themselves are thick.
+      const tall = [-2, 2].every((dy) => [-1, 0, 1].some((dx) => data[Math.round(y + dy) * w + Math.round(x + dx)] > 110));
+      return ink / n > 130 && around / m < 70 && tall;
     };
     const mid = (y0 + y1) / 2;
     return [1, 0.5, 1.5].some((d) => at(mid - d * GAP) && at(mid + d * GAP));
@@ -132,6 +134,7 @@ export function readPrinted(page: Ink, staff: Staff, notes: Staff | null, net: N
       if (changed && holds(changed, inside)) bar.meter = changed;
       changed = undefined;
       if (bars.length === 0) bar.head = true;
+      if (notes && rhythm.length === 0) bar.loose = true;
       if (open) bar.repeatStart = true;
       if (line?.end) bar.repeatEnd = 2;
       bars.push(bar);

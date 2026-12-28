@@ -2,7 +2,7 @@
 import { SheetError, USUAL, type Sheet } from '../sheet';
 import { readTextTab } from '../text';
 import { quarter, turn, type Ink } from './bitmap';
-import { checkNumbers, headOf, type TextPiece } from '../pdftext';
+import { checkNumbers, chordsOver, headOf, type TextPiece } from '../pdftext';
 import type { Net } from './net';
 import { holds, readPrinted, type PrintedStaff } from './printed';
 import { dropLedgers, findStaves, leanOf, type Staff } from './staves';
@@ -33,7 +33,8 @@ export function readPicture(source: Ink, nets: Nets, page = 0, pieces: readonly 
   // Upright first. Only when that gives little, the picture may be lying on its side.
   const tries: (() => { ink: Ink; quarters: number; angle: number })[] = [
     () => ({ ink, quarters: 0, angle: leanOf(ink).angle }),
-    ...([1, 3] as const).map((quarters) => () => {
+    // A PDF with upright words on it isn't lying on its side.
+    ...(pieces.length > 20 ? [] : ([1, 3] as const)).map((quarters) => () => {
       const side = quarter(ink, quarters === 1);
       return { ink: side, quarters, angle: leanOf(side).angle };
     }),
@@ -46,6 +47,9 @@ export function readPicture(source: Ink, nets: Nets, page = 0, pieces: readonly 
     try {
       const straight = Math.abs(t.angle) < 0.0015 ? t.ink : turn(t.ink, -t.angle);
       const r = readUpright(straight, nets, page);
+      // Lying on their side, chord diagrams and tables look like tabs as well. A real one has plenty of clear numbers.
+      const notes = r.sheet.bars.flatMap((b) => b.notes);
+      if (t.quarters !== 0 && (notes.length < r.sheet.bars.length * 1.7 || notes.filter((n) => n.doubt).length > notes.length * 0.3)) continue;
       if (!best || r.score > best.score) best = { ...r, turned: { scale, quarters: t.quarters, angle: t.angle, w: straight.w, h: straight.h } };
     } catch (e) {
       failure ??= e as Error;
@@ -53,7 +57,10 @@ export function readPicture(source: Ink, nets: Nets, page = 0, pieces: readonly 
   }
   if (best && pieces.length > 0 && best.turned.quarters === 0 && Math.abs(best.turned.angle) < 0.0015) {
     const placed = pieces.map((p) => ({ str: p.str, x: p.x * scale, y: p.y * scale, w: p.w * scale, h: p.h * scale }));
-    if (best.kind === 'printed') checkNumbers(best.sheet, placed);
+    if (best.kind === 'printed') {
+      checkNumbers(best.sheet, placed);
+      chordsOver(best.sheet, placed);
+    }
     headOf(placed, best.top, best.sheet);
   }
   if (!best) throw failure ?? new SheetError('I can’t find a tab in this picture.');
@@ -61,7 +68,10 @@ export function readPicture(source: Ink, nets: Nets, page = 0, pieces: readonly 
 }
 
 function readUpright(ink: Ink, nets: Nets, page: number): { sheet: Sheet; kind: 'typed' | 'printed'; score: number; top: number } {
-  const all = findStaves(ink).map((s) => dropLedgers(ink, s));
+  const found = findStaves(ink).map((s) => dropLedgers(ink, s));
+  // Chord diagrams have six lines too, but they are about as wide as they are high.
+  const all = found.filter((s) => s.x1 - s.x0 > s.gap[0] * (s.lines - 1) * 2.2);
+  if (all.length === 0 && found.filter((s) => s.lines >= 4).length > 1) throw new SheetError('These look like chord diagrams. I read tabs: six long lines with fret numbers on them.');
   // Six lines first. Bass and seven-string tabs only when there is nothing with six.
   let failure: Error | null = null;
   for (const lines of [6, 4, 7, 8, 5]) {

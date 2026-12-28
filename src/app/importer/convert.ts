@@ -51,7 +51,7 @@ export interface Conversion {
   written?: string;
 }
 
-const tuningOf = (staff: Staff): number[] => [...(staff.tuning ?? [])];
+const tuningOf = (staff: Staff): number[] => (staff.tuning ?? []).map(Math.round);
 export const letters = (t: readonly number[]): string => [...t].reverse().map((m) => noteName(m).replace(/-?\d+$/, '')).join(' ');
 /** Chart string (1 = thinnest) of an alphaTab note (1 = thickest). */
 const stringOf = (n: Note, strings: number): number => strings + 1 - n.string;
@@ -221,7 +221,7 @@ export function convert(score: Score, track: number, staffIndex: number, options
         const from = note.tieOrigin && (here.get(note.tieOrigin) ?? carried.get(note.tieOrigin));
         if (!from) continue;
         // A chart note ends with its bar at the latest; "let ring" carries it over the bar line.
-        if (here.has(note.tieOrigin!)) from.len = tidy(at + Math.min(len, room) - from.at);
+        if (bar.notes.includes(from)) from.len = tidy(at + Math.min(len, room) - from.at);
         else if (!from.palmMute && !from.dead) from.letRing = true;
         here.set(note, from);
         continue;
@@ -290,7 +290,18 @@ export function convert(score: Score, track: number, staffIndex: number, options
     ...(strings?.tuning ? { tuning: strings.tuning } : {}), ...(strings?.capo ? { capo: strings.capo } : {}),
   };
   repair(chart, (text, bar) => remark(text, order[bar]));
-  const problems = validateChart(chart);
+  let problems = validateChart(chart);
+  // One odd note is no reason to turn down a whole song: it goes, and the player is told where.
+  for (let round = 0; round < 5 && problems.some((p) => !p.hand && p.bar !== null && p.note !== null); round++) {
+    const odd = new Set(problems.filter((p) => !p.hand && p.note !== null).map((p) => `${p.bar}:${p.note}`));
+    chart.bars.forEach((bar, b) => {
+      const kept = bar.notes.filter((_, i) => !odd.has(`${b}:${i}`));
+      if (kept.length < bar.notes.length) remark('Notes the file describes in a way that can’t be played are left out.', order[b]);
+      bar.notes = kept;
+    });
+    repair(chart, (text, bar) => remark(text, order[bar]));
+    problems = validateChart(chart);
+  }
   const broken = problems.filter((p) => !p.hand);
   for (const p of problems) if (p.hand) remark('Hard or impossible for one hand, by my rules. Have a look before you practise it.', p.bar === null ? undefined : order[p.bar]);
   const remarks = [...found].map(([text, set]) => ({ text, bars: [...set].sort((a, b) => a - b) }));

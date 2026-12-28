@@ -136,31 +136,52 @@ function straightened(image: ImageData, t: PictureResult['turned']): HTMLCanvasE
 }
 
 async function readPictures(name: string, source: 'picture' | 'pdf', pictures: Picture[], progress: Progress): Promise<Opened> {
-  const worker = new Worker(new URL('./reader.worker.ts', import.meta.url), { type: 'module' });
-  const pages: PageView[] = [];
-  const skipped: string[] = [];
-  const sheets: Sheet[] = [];
-  try {
-    for (const [i, p] of pictures.entries()) {
-      progress(pictures.length > 1 ? `Reading page ${i + 1} of ${pictures.length}…` : 'Reading the tab…');
-      const image = typeof p.image === 'function' ? await p.image() : p.image;
-      const answer = await new Promise<ReadAnswer>((ok, no) => {
-        worker.onmessage = (e: MessageEvent<ReadAnswer>) => ok(e.data);
-        worker.onerror = (e) => no(new Error(e.message || 'The reader stopped.'));
-        const copy = image.data.slice().buffer;
-        worker.postMessage({ page: pages.length, w: image.width, h: image.height, rgba: copy, pieces: p.pieces } satisfies ReadJob, [copy]);
-      });
-      if ('error' in answer) {
-        skipped.push(pictures.length > 1 ? `Page ${i + 1}: ${answer.error}` : answer.error);
-        continue;
+  const answers: ({ sheet: Sheet; view: PageView } | { error: string })[] = [];
+  let next = 0;
+  let done = 0;
+  const say = (): void => progress(pictures.length > 1 ? `Reading page ${Math.min(done + 1, pictures.length)} of ${pictures.length}…` : 'Reading the tab…');
+  /** Takes one page after the other until none is left. */
+  const reader = async (): Promise<void> => {
+    const worker = new Worker(new URL('./reader.worker.ts', import.meta.url), { type: 'module' });
+    try {
+      for (let i = next++; i < pictures.length; i = next++) {
+        const p = pictures[i];
+        const image = typeof p.image === 'function' ? await p.image() : p.image;
+        const answer = await new Promise<ReadAnswer>((ok, no) => {
+          worker.onmessage = (e: MessageEvent<ReadAnswer>) => ok(e.data);
+          worker.onerror = (e) => no(new Error(e.message || 'The reader stopped.'));
+          const copy = image.data.slice().buffer;
+          worker.postMessage({ page: i, w: image.width, h: image.height, rgba: copy, pieces: p.pieces } satisfies ReadJob, [copy]);
+        });
+        answers[i] = 'error' in answer ? answer : { sheet: answer.result.sheet, view: { canvas: straightened(image, answer.result.turned) } };
+        done++;
+        say();
       }
-      sheets.push(answer.result.sheet);
-      pages.push({ canvas: straightened(image, answer.result.turned) });
+    } finally {
+      worker.terminate();
     }
-  } finally {
-    worker.terminate();
-  }
-  if (sheets.length === 0) throw new SheetError(pictures.length > 1 ? `I found no tab on any of the ${pictures.length} pages. ${skipped[0]}` : skipped[0]);
+  };
+  say();
+  await Promise.all(Array.from({ length: Math.min(pictures.length, 4, Math.max(1, (navigator.hardwareConcurrency || 2) - 1)) }, reader));
+
+  const pages: PageView[] = [];
+  const sheets: Sheet[] = [];
+  const failed: { page: number; error: string }[] = [];
+  answers.forEach((a, i) => {
+    if ('error' in a) {
+      failed.push({ page: i + 1, error: a.error });
+      return;
+    }
+    // Pages without a tab drop out, so the boxes have to follow.
+    for (const bar of a.sheet.bars) for (const box of [bar.box, ...bar.notes.map((n) => n.box)]) if (box) box.page = pages.length;
+    pages.push(a.view);
+    sheets.push(a.sheet);
+  });
+  if (sheets.length === 0) throw new SheetError(pictures.length > 1 ? `I found no tab on any of the ${pictures.length} pages. ${failed[0].error}` : failed[0].error);
+  // A PDF can have a cover or pages of notes. Photos were all chosen, so there it matters what went wrong.
+  const numbers = failed.map((f) => f.page);
+  const list = numbers.length > 1 ? `pages ${numbers.slice(0, -1).join(', ')} and ${numbers.at(-1)}` : `page ${numbers[0]}`;
+  const skipped = failed.length === 0 ? [] : source === 'pdf' ? [`I found no tab I can read on ${list}.`] : failed.map((f) => (pictures.length > 1 ? `Page ${f.page}: ${f.error}` : f.error));
   return { kind: 'sheet', name, source, sheet: joinPages(sheets), pages, skipped };
 }
 

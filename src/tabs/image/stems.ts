@@ -151,7 +151,7 @@ export function stemsAt(strip: Strip, shift: number, numbers: readonly FretNumbe
   return out;
 }
 
-/** How thick the lines of the staff are. On photos they spread, and must not count as beams. */
+/** How thick the lines of the staff are where nothing else is. On photos they spread, and must not count as beams. */
 const widths = new WeakMap<Strip, number>();
 function lineWidth(strip: Strip): number {
   const known = widths.get(strip);
@@ -164,7 +164,7 @@ function lineWidth(strip: Strip): number {
     if (n > 0) runs.push(n);
   }
   runs.sort((a, b) => a - b);
-  const width = runs[Math.floor(runs.length * 0.6)] ?? 1;
+  const width = runs[Math.floor(runs.length * 0.3)] ?? 1;
   widths.set(strip, width);
   return width;
 }
@@ -224,6 +224,7 @@ export function stemsFrom(page: Ink, notes: Staff, tab: Strip, numbers: readonly
   const columns = cs.map((c) => strip.fromPageX(tab.toPage(c, tab.top).x));
   const bottom = strip.top + 4 * GAP;
   // As tall as the staff, and no note head at either end.
+  let found = 0;
   const isBarLine = (from: number, to: number, x: number): boolean =>
     Math.abs(from - strip.top) < 5 && (to >= h - 2 || (Math.abs(to - bottom) < 5 && headFill(strip, x - GAP * 0.58, to - 2) < 0.8 && headFill(strip, x + GAP * 0.58, from + 2) < 0.8));
   for (const [i, x] of columns.entries()) {
@@ -239,6 +240,7 @@ export function stemsFrom(page: Ink, notes: Staff, tab: Strip, numbers: readonly
       out.push({ x: leftOf(numbers, cs[i]), options: weigh(0, false, 'whole') });
       continue;
     }
+    found++;
     best = centred(strip, best);
     // An up-stem has its head at the bottom, on the left; a down-stem at the top, on the right.
     const up = headFill(strip, best.x - GAP * 0.58, best.to - 2) >= headFill(strip, best.x + GAP * 0.58, best.from + 2);
@@ -250,7 +252,8 @@ export function stemsFrom(page: Ink, notes: Staff, tab: Strip, numbers: readonly
     trace?.({ strip, column: x, stem: best, up, count, dot, hollow });
     out.push({ x: leftOf(numbers, cs[i]), options: weigh(count, dot, hollow ? 'half' : 'solid') });
   }
-  return out;
+  // The notes of a singer over the tab of a guitar: they stand elsewhere, and say nothing about it.
+  return found < columns.length * 0.6 && columns.length > 3 ? [] : out;
 }
 
 /** How much of an oval the size of a note head is inked. */

@@ -49,16 +49,51 @@ function tabLine(text: string, row: number): TabLine | null {
   const start = text.length - rest.length;
   // "x4" or a remark behind the last bar line isn't music.
   const body = rest.replace(/\|[^|\-]*$/, '|');
-  const dashes = (body.match(/[-=]/g) ?? []).length;
+  // Some draw a held note as "3~~~~~" or "3=====".
+  const dashes = (body.match(/[-=~]/g) ?? []).length;
   if (dashes < 3) return null;
   const plain = body.replace(/full/gi, '');
-  const known = (plain.match(/[-=|:\d\s.*hpbrstvwxXoOPHTBSV/\\~^()<>[\]]/g) ?? []).length;
+  const known = (plain.match(/[-=|:\d\s.*hpbrstgvwxXoOPHTBSVL/\\~^()<>[\]]/g) ?? []).length;
   const strange = plain.length - known;
   const letters = (plain.match(/[A-Za-z]{4,}/g) ?? []).join('').length;
   if (strange > body.length * 0.12 || letters > body.length * 0.15) return null;
   if (dashes / Math.max(1, body.replace(/\s+$/, '').length) < (label || bar ? 0.25 : 0.4)) return null;
   // A ruler: "--------" with nothing else is only a string when it is labelled or has bar lines.
   return { row, label, start, text: body };
+}
+
+const barsIn = (text: string): number[] => [...text.matchAll(/\|/g)].map((m) => m.index);
+
+/** A line with words or marks written into it ("--<<THE END>>--|") still belongs to the lines it sits between: its bar lines stand under theirs. */
+function likeNeighbour(text: string, row: number, near: string | undefined): TabLine | null {
+  if (near === undefined || /\s{4}/.test(text.trim()) || (text.match(/[-=~]/g) ?? []).length < 3) return null;
+  const a = barsIn(text);
+  const b = barsIn(near);
+  if (a.length < 1 || a.length !== b.length || a.some((x, i) => x !== b[i]) || Math.abs(text.length - near.length) > (a.length < 2 ? 0 : 1)) return null;
+  const m = LABEL.exec(text)!;
+  const start = text.length - m[5].length;
+  return { row, label: m[2] ?? '', start, text: m[5].replace(/[A-Za-z<>()]{2,}|\(\w*\)?|[A-Za-z]{3,}/g, (w) => (/^[hpbrxXoL~]+$/.test(w) ? w : '-'.repeat(w.length))) };
+}
+
+/**
+ * Which of the rows in a group are the strings, when there are one or two too many? Brackets over triplets ("|--3--|") and
+ * lines for a barre ("CII-------") are made of dashes too. The strings have their bar lines and names under each other.
+ */
+function bestWindow(group: TabLine[], size: number, rows: string[]): TabLine[] | null {
+  const extra = group.length % size;
+  let best: { lines: TabLine[]; score: number } | null = null;
+  for (let skip = 0; skip <= extra; skip++) {
+    const lines = group.slice(skip, skip + group.length - extra);
+    const seen = new Map<string, number>();
+    for (const l of lines) {
+      const key = `${barsIn(rows[l.row]).join()}`;
+      seen.set(key, (seen.get(key) ?? 0) + 1);
+    }
+    const named = lines.filter((l) => l.label).length;
+    const score = Math.max(...seen.values()) / lines.length + (Math.max(named, lines.length - named) / lines.length) * 0.5;
+    if (score > (best?.score ?? 0)) best = { lines, score };
+  }
+  return best && best.score >= 1.1 ? best.lines : null;
 }
 
 /** Instruments that share a number of strings with those, told apart by the names of the lines. */
@@ -71,6 +106,17 @@ interface Block {
 
 function findBlocks(rows: string[]): { blocks: Block[]; odd: Map<number, number>; size: number } {
   const lines = rows.map((t, i) => tabLine(t, i));
+  const run = (i: number, by: number): number => {
+    let n = 0;
+    while (lines[i + by * (n + 1)]) n++;
+    return n;
+  };
+  for (let i = 0; i < rows.length; i++) {
+    if (lines[i] || !/[-=~]{3}/.test(rows[i])) continue;
+    const up = run(i, -1);
+    const down = run(i, 1);
+    if (up + down === 5 || ((up + down) % 6 !== 0 && !USUAL[up + down])) lines[i] = likeNeighbour(rows[i], i, up ? rows[i - 1] : down ? rows[i + 1] : undefined);
+  }
   const blocks: Block[] = [];
   const odd = new Map<number, number>();
   // Some sites double every line break. Then a gap of one empty row still belongs to the same six lines.
@@ -103,6 +149,9 @@ function findBlocks(rows: string[]): { blocks: Block[]; odd: Map<number, number>
     else if (size === 6 && group.length > 7 && tops.some(Boolean)) {
       // Six lines after every "e", whatever got in between.
       tops.forEach((top, i) => top && i + 6 <= group.length && blocks.push({ lines: group.slice(i, i + 6) }));
+    } else if (group.length > size && group.length % size <= 2 && bestWindow(group, size, rows)) {
+      const found = bestWindow(group, size, rows)!;
+      for (let i = 0; i < found.length; i += size) blocks.push({ lines: found.slice(i, i + size) });
     } else odd.set(group.length, (odd.get(group.length) ?? 0) + 1);
   }
   return { blocks, odd, size };
@@ -140,8 +189,10 @@ function tuningFromText(text: string): number[] | null {
   if (/drop(ped)?[\s-]*a\b/.test(t)) return [59, 54, 50, 45, 40, 33];
   const all = /^([a-g][#b]?) standard/.exec(t);
   if (all) return STANDARD_LINES.map((m) => m - ((((40 - PITCH[all[1][0].toUpperCase()] - (all[1][1] === '#' ? 1 : all[1][1] === 'b' ? -1 : 0)) % 12) + 12) % 12));
-  const names = text.match(/[A-Ga-g][#b]?/g);
-  if (names && USUAL[names.length] && /^[\sA-Ga-g#b,\-/|]+$/.test(text.trim())) return tuningFromNames([...names].reverse());
+  // "D-A-D-G-B-D, Capo 4th fret": the names, then something else.
+  const list = /^[\s(:]*((?:[A-G][#b]?|[a-g][#b]?(?![a-z]))(?:[\s,\-/|]*(?:[A-G][#b]?|[a-g][#b]?(?![a-z]))){3,7})(?![A-Za-z#])/.exec(text)?.[1] ?? '';
+  const names = list.match(/[A-Ga-g][#b]?/g);
+  if (names && USUAL[names.length]) return tuningFromNames([...names].reverse());
   return null;
 }
 
@@ -448,12 +499,15 @@ export function readTextTab(raw: string): Sheet {
   return sheet;
 }
 
+/** Lines that archives and mail programs put above a tab. */
+const BOILERPLATE = /private study|author's own work|(?:tabl?ature|file) (?:is|represents)|interpretation of the|does not assume|legal liability|copyright|^(?:date|to|cc|reply-to|message-id|received|mime|content)\s*:/i;
+
 /** Title, artist, tuning, capo, tempo and time, wherever they are written. */
 export function readHeader(rows: string[], firstTab: number, sheet: Sheet): void {
   const plain: string[] = [];
   rows.forEach((row, r) => {
     const t = row.replace(/^[\s#*=|/>-]+|[\s#*=|/-]+$/g, '');
-    if (!t || t.length > 120) return;
+    if (!t || t.length > 120 || BOILERPLATE.test(t)) return;
     const field = /^(title|song|name|artist|band|by|author|composer|performed by|tabbed by|tab by|tuning|tuned|capo|tempo|bpm|time(?: sig(?:nature)?)?|key|album|difficulty|e-?mail|from)\b\s*(?:[:=\-]|is\b)?\s*(.*)$/i.exec(t);
     const key = field?.[1].toLowerCase() ?? '';
     const value = field?.[2].trim() ?? '';
@@ -462,6 +516,9 @@ export function readHeader(rows: string[], firstTab: number, sheet: Sheet): void
     else if (/^(tuning|tuned)$/.test(key) && !sheet.tuning) sheet.tuning = tuningFromText(value) ?? undefined;
     else if (key === 'capo' && sheet.capo === undefined) sheet.capo = /no|none/i.test(value) ? 0 : Number(/\d+/.exec(value)?.[0] ?? 0);
     else if (r < firstTab && !field && !SECTION.test(t) && /[a-z]{2}/i.test(t) && !chordLine(row)) plain.push(t);
+    // "Tuning: D A D G B E, Capo 4th fret" in one line.
+    const capo = /\bcapo\D{0,12}?(\d{1,2})(?!\d)/i.exec(t);
+    if (capo && sheet.capo === undefined && r < firstTab && Number(capo[1]) <= 12) sheet.capo = Number(capo[1]);
     const tempo = /(?:tempo|bpm|speed|[♩q])\s*(?:[:=~]|is|about)*\s*(\d{2,3})\b|\b(\d{2,3})\s*(?:bpm|beats per minute)/i.exec(t);
     if (tempo && !sheet.bpm) {
       const n = Number(tempo[1] ?? tempo[2]);
