@@ -4,6 +4,7 @@ import { AudioEngine, type InputKind } from '../audio/engine';
 import type { WeakSpot } from '../coach/weakspots';
 import { isProfile, type GuitarProfile } from '../engine/profile';
 import { getRig, onRig, rigActions } from './rig';
+import { STAGE_DEFAULTS, type StageSettings } from '../ui/stage3d/settings';
 import { storage } from './storage';
 
 export interface Settings {
@@ -13,6 +14,8 @@ export interface Settings {
   monitoring: boolean;
   /** App sounds, 0..1. */
   volume: number;
+  /** The band above the tab, and your guitar in it. */
+  stage: StageSettings;
 }
 
 export interface Timing {
@@ -48,7 +51,7 @@ export interface AppState {
   progress: Progress;
 }
 
-const DEFAULTS: Settings = { input: null, simAudible: true, monitoring: false, volume: 0.8 };
+const DEFAULTS: Settings = { input: null, simAudible: true, monitoring: false, volume: 0.8, stage: STAGE_DEFAULTS };
 const EMPTY: Progress = { items: {}, chords: {}, weakSpots: [] };
 
 let state: AppState = { loaded: false, settings: DEFAULTS, profile: null, timing: null, progress: EMPTY };

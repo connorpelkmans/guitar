@@ -1,0 +1,20 @@
+/* the band, above the tab */
+/* --rest is everything on the page that is neither stage nor tab, so that both fit without scrolling. */
+.play:has(.bandstage:not([hidden])) { --rest: 25.6rem; }
+.play.focus:has(.bandstage:not([hidden])) { --rest: 15.6rem; }
+#root:has(.dock) .play:has(.bandstage:not([hidden])) { --rest: 29rem; }
+#root:has(.dock) .play.focus:has(.bandstage:not([hidden])) { --rest: 19rem; }
+.bandstage { position: relative; flex: none; height: clamp(5.5rem, calc((100vh - var(--rest)) * 0.47), 26rem); border-radius: var(--round); overflow: hidden; background: #08080a; transition: height 0.35s ease; }
+.bandstage:not([hidden]) ~ .playarea .stage { min-height: 9.5rem; }
+.play.focus .bandstage:not([hidden]) ~ .playarea .stage { min-height: 12rem; }
+.bandstage:not([hidden]) ~ .playarea .minichord { width: 9.5rem; padding-block: 0.4rem; gap: 0.3rem; }
+.bandstage:not([hidden]) ~ .playarea .minichord figcaption { font-size: 2rem; }
+.bandstage:not([hidden]) ~ .playarea .minichord svg { min-height: 0; flex: 1; }
+.bandstage canvas { position: absolute; inset: 0; width: 100%; height: 100%; transition: opacity 0.8s ease; }
+.bandstage.loading canvas { opacity: 0; }
+.bandstage > span { position: absolute; inset: 0; display: grid; place-items: center; }
+.bandstage[hidden] { display: none; }
+.bandnote { max-width: none; }
+@media (prefers-reduced-motion: reduce) {
+  .bandstage, .bandstage canvas { transition: none; }
+}
