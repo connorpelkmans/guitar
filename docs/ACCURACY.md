@@ -60,7 +60,7 @@ while tuning. **None of this shows how well FretCoach hears a real guitar.** Rec
 | False alarm on a clean chord (n=240) | 2.9% | < 5 | met |
 | Clean chord with at least one "uncertain" | 2.5% |  |  |
 | Healthy string blamed when another is muted | 0.4% |  |  |
-| Compute time per strum | 13.7 ms |  |  |
+| Compute time per strum | 14.2 ms |  |  |
 
 Hardest: Em string 1 (2), Em string 2 (1), G string 3 (1), D string 2 (1).
 
@@ -74,7 +74,7 @@ Hardest: Em string 1 (2), Em string 2 (1), G string 3 (1), D string 2 (1).
 | False alarm on a clean chord (n=240) | 6.3% | < 5 | **not met** |
 | Clean chord with at least one "uncertain" | 3.8% |  |  |
 | Healthy string blamed when another is muted | 0.5% |  |  |
-| Compute time per strum | 12.6 ms |  |  |
+| Compute time per strum | 13.3 ms |  |  |
 
 Hardest: Em string 4 (4), Am string 3 (3), Em string 2 (3), Am string 1 (2).
 
@@ -88,7 +88,7 @@ Hardest: Em string 4 (4), Am string 3 (3), Em string 2 (3), Am string 1 (2).
 | False alarm on a clean chord (n=120) | 5.8% |  |  |
 | Clean chord with at least one "uncertain" | 8.3% |  |  |
 | Healthy string blamed when another is muted | 2.1% |  |  |
-| Compute time per strum | 14.0 ms |  |  |
+| Compute time per strum | 14.2 ms |  |  |
 
 Hardest: C string 2 (3), D string 2 (3), Em string 2 (3), Em string 1 (3).
 
@@ -210,3 +210,64 @@ Hardest: C string 2 (3), D string 2 (3), Em string 2 (3), Em string 1 (3).
 | typical error | 3.2 cents |  |  |
 | error, 95th percentile | 8.4 cents | <= 20 | met |
 | uncertain | 0.0% |  |  |
+
+## Other tunings (modal)
+
+| Measure | Result | Target | |
+| --- | ---: | ---: | --- |
+| Drop D: notes recognised (n=456) | 99.6% | >= 95 | met |
+| Drop D: wrong frets noticed (n=71) | 93.0% |  |  |
+| DADGAD: notes recognised (n=456) | 99.6% | >= 95 | met |
+| DADGAD: wrong frets noticed (n=71) | 84.5% |  |  |
+| Open G: notes recognised (n=456) | 100.0% | >= 95 | met |
+| Open G: wrong frets noticed (n=71) | 90.1% |  |  |
+| half a step down: notes recognised (n=456) | 99.8% | >= 95 | met |
+| half a step down: wrong frets noticed (n=71) | 93.0% |  |  |
+| a whole step down: notes recognised (n=456) | 98.9% | >= 95 | met |
+| a whole step down: wrong frets noticed (n=71) | 91.5% |  |  |
+| Drop C: notes recognised (n=456) | 99.1% | >= 95 | met |
+| Drop C: wrong frets noticed (n=71) | 91.5% |  |  |
+| Drop B: notes recognised (n=456) | 98.2% | >= 95 | met |
+| Drop B: wrong frets noticed (n=71) | 88.7% |  |  |
+| B to B: notes recognised (n=456) | 98.2% | >= 95 | met |
+| B to B: wrong frets noticed (n=71) | 91.5% |  |  |
+
+## Other tunings (waveguide)
+
+| Measure | Result | Target | |
+| --- | ---: | ---: | --- |
+| Drop D: notes recognised (n=456) | 99.8% | >= 95 | met |
+| Drop D: wrong frets noticed (n=71) | 93.0% |  |  |
+| DADGAD: notes recognised (n=456) | 99.8% | >= 95 | met |
+| DADGAD: wrong frets noticed (n=71) | 85.9% |  |  |
+| Open G: notes recognised (n=456) | 100.0% | >= 95 | met |
+| Open G: wrong frets noticed (n=71) | 93.0% |  |  |
+| half a step down: notes recognised (n=456) | 99.8% | >= 95 | met |
+| half a step down: wrong frets noticed (n=71) | 91.5% |  |  |
+| a whole step down: notes recognised (n=456) | 99.6% | >= 95 | met |
+| a whole step down: wrong frets noticed (n=71) | 94.4% |  |  |
+| Drop C: notes recognised (n=456) | 99.6% | >= 95 | met |
+| Drop C: wrong frets noticed (n=71) | 91.5% |  |  |
+| Drop B: notes recognised (n=456) | 99.8% | >= 95 | met |
+| Drop B: wrong frets noticed (n=71) | 91.5% |  |  |
+| B to B: notes recognised (n=456) | 98.9% | >= 95 | met |
+| B to B: wrong frets noticed (n=71) | 88.7% |  |  |
+
+## Lining a tab up with a recording of the song
+
+| Measure | Result | Target | |
+| --- | ---: | ---: | --- |
+| Tab with chord names: start and beats right (n=16) | 100.0% |  |  |
+| Tab with chord names: key right (n=16) | 100.0% |  |  |
+| Tab with chord names: right, and the app says it is sure (n=16) | 93.8% |  |  |
+| Tab with chord names: wrong, but the app says it is sure (n=16) | 0.0% |  |  |
+| Tab with chord names: another song’s tab called a fit (n=16) | 6.3% |  |  |
+| Tab with chord names: beat time error when right, median | 2.4 ms |  |  |
+| Tab with chord names: beat time error when right, 95th percentile | 10.5 ms |  |  |
+| Notes only: start and beats right (n=16) | 100.0% |  |  |
+| Notes only: key right (n=16) | 100.0% |  |  |
+| Notes only: right, and the app says it is sure (n=16) | 87.5% |  |  |
+| Notes only: wrong, but the app says it is sure (n=16) | 0.0% |  |  |
+| Notes only: another song’s tab called a fit (n=16) | 6.3% |  |  |
+| Notes only: beat time error when right, median | 2.4 ms |  |  |
+| Notes only: beat time error when right, 95th percentile | 10.5 ms |  |  |
