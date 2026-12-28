@@ -53,6 +53,29 @@ test('a screenshot of a printed tab', async ({ page }) => {
   await saveAndPlay(page, 'Stairs From a Picture');
 });
 
+test('a band score in ordinary notes: choose a part, then play it', async ({ page }) => {
+  test.slow();
+  await openWithSim(page, '/add/riffs');
+  await page.getByTestId('file').setInputFiles({ name: 'neon_band.png', mimeType: 'image/png', buffer: readFileSync(new URL('../tests/fixtures/notes/g1-neon-sign.band-lily.png', import.meta.url)) });
+  await expect(page.getByText('Which Part Do You Want to Play?')).toBeVisible({ timeout: 90_000 });
+  // Singer, two guitars and bass; nobody can play the drums on a guitar. The guitar is chosen already.
+  const parts = page.getByRole('radio');
+  await expect(parts).toHaveCount(4);
+  await expect(parts.nth(1)).toBeChecked();
+  await expect(page.getByAltText('The name printed next to it')).toHaveCount(4);
+  await parts.nth(3).check();
+  await page.getByRole('button', { name: /Continue/ }).click();
+  await expect(page.getByTestId('read-count')).toHaveText('8 Bars, 52 Notes');
+  await page.getByRole('button', { name: 'Choose Another Part' }).click();
+  await parts.nth(1).check();
+  await page.keyboard.press('Enter');
+  await expect(page.getByTestId('read-count')).toHaveText(counts('g1-neon-sign'));
+  await expect(page.locator('#bar-0 canvas.crop')).toBeVisible();
+  await page.getByLabel('Title').fill('Neon From Notes');
+  await page.keyboard.press('Escape');
+  await saveAndPlay(page, 'Neon From Notes');
+});
+
 test('PDFs: typed and scanned', async ({ page, browser }) => {
   const maker = await browser.newPage();
   await maker.setContent(`<pre style="font:12px 'DejaVu Sans Mono'">${typed('g1-neon-sign').replace(/</g, '&lt;')}</pre>`);

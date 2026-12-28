@@ -4,6 +4,7 @@
  */
 import type { TuneAs } from '../app/importer/strings';
 import type { PathId } from '../engine/chart';
+import type { Timed } from './voices';
 
 export interface NoteMarks {
   hammer?: boolean;
@@ -55,6 +56,13 @@ export interface RhythmHint {
   held?: boolean;
 }
 
+/** The same bar on the staff of ordinary notes above the tab: when things are played, but not on which string. */
+export interface NotesAbove {
+  events: (Timed & { /** Middle of the heads. */ head: number; held?: boolean })[];
+  /** Anything closer than this stands above each other. */
+  apart: number;
+}
+
 export interface SheetBar {
   x0: number;
   x1: number;
@@ -64,6 +72,7 @@ export interface SheetBar {
   lyric?: string;
   meter?: [number, number];
   rhythm?: RhythmHint[];
+  above?: NotesAbove;
   /** First bar of a printed line: the clef pushes its notes to the right. */
   head?: boolean;
   /** Printed under the melody of a singer, which decides where the notes stand: the spacing says little about their rhythm. */

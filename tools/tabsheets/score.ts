@@ -17,7 +17,7 @@ import { readPng } from './png';
 
 export const loadNets = (): Nets => {
   const load = (n: string): Net => new Net(JSON.parse(readFileSync(new URL(`../../src/tabs/image/${n}.json`, import.meta.url), 'utf8')) as NetFile);
-  return { print: load('print'), mono: load('mono') };
+  return { print: load('print'), mono: load('mono'), notes: load('notes') };
 };
 
 export interface Tally {

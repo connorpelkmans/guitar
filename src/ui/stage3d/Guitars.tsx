@@ -17,7 +17,7 @@ function Silhouette(props: { model: GuitarModel; fill: string }): ReactNode {
   const d = useMemo(() => `M${outlineOf(model).filter((_, i) => i % 3 === 0).map(([x, y]) => `${x.toFixed(0)} ${(-y).toFixed(0)}`).join('L')}Z`, [model]);
   const s = model.scale;
   return (
-    <svg className="silhouette" viewBox="-190 -215 1090 430" aria-hidden>
+    <svg className="silhouette" viewBox="-265 -232 1145 464" aria-hidden>
       <path d={`M150 -27 L${s} -22 L${s} 22 L150 27Z`} className="wood" />
       {model.head !== 'none' && <path d={`M${s} -22 l28 -12 l150 2 l0 64 l-150 2 l-28 -12Z`} className="wood" />}
       <path d={d} style={{ fill: props.fill }} />

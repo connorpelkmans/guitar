@@ -1,102 +1,16 @@
 /** Printed tabs: fret numbers on solid lines, bar lines, and whatever says how long notes are. */
 import type { Box, RhythmHint, SheetBar, SheetNote } from '../sheet';
+import { findBarLines, type BarLine } from './barlines';
 import type { Ink } from './bitmap';
 import type { Net } from './net';
 import { findGlyphs, joinDigits, type FretNumber } from './numbers';
 import type { Staff } from './staves';
-import { lineWidth, stemsAt, stemsBelow, stemsFrom } from './stems';
-import { GAP, cutStrip, leanIn, lineDark, nudge, type Strip } from './strip';
+import { stemsAt, stemsBelow, stemsFrom } from './stems';
+import { GAP, cutStrip, leanIn, nudge, type Strip } from './strip';
 import { markTechniques } from './marks';
 import { endingsAbove, type Ending } from './endings';
-
-export interface BarLine {
-  x: number;
-  /** Repeat dots on the right (start) or left (end). */
-  start: boolean;
-  end: boolean;
-  /** Thin + thick, or two lines. */
-  double: boolean;
-}
-
-/** Columns that are inked all the way from the top line to the bottom one. */
-export function findBarLines(strip: Strip, shift: number): BarLine[] {
-  const { w, data } = strip;
-  const y0 = strip.top + shift;
-  const y1 = y0 + (strip.lines - 1) * GAP;
-  const full: { x: number; to: number }[] = [];
-  const cover = new Float32Array(w);
-  // Some sheets print their lines in grey, and a thin grey line between two pixels is half as dark again.
-  const grey = Math.min(80, lineDark(strip, shift) * 0.45);
-  const inkAt = (x: number, y: number): number => Math.max(data[y * w + x], x > 0 ? data[y * w + x - 1] : 0, x < w - 1 ? data[y * w + x + 1] : 0);
-  for (let x = 0; x < w; x++) {
-    let good = 0;
-    for (let y = y0 + 1; y < y1; y++) {
-      const v = inkAt(x, y);
-      if (v > 80 || (v > grey && x > 6 && x < w - 7 && Math.min(data[y * w + x - 6], data[y * w + x + 6]) < v * 0.5)) good++;
-      // Where it crosses a line of the staff there is ink on both sides.
-      else if (v > grey && (y - y0 + 2) % GAP < 5) good++;
-    }
-    cover[x] = good / (y1 - y0 - 1);
-  }
-  for (let x = 0; x < w; x++) {
-    if (cover[x] < 0.93) continue;
-    const last = full[full.length - 1];
-    if (last && x - last.to <= 1) last.to = x;
-    else full.push({ x, to: x });
-  }
-  const groups: { x: number; to: number; n: number }[] = [];
-  for (const f of full) {
-    const last = groups[groups.length - 1];
-    if (last && f.x - last.to < GAP * 0.8) {
-      last.to = f.to;
-      last.n++;
-    } else groups.push({ ...f, n: 1 });
-  }
-  const thick = lineWidth(strip);
-  const dot = (x: number): boolean => {
-    // Two dots, a space or two apart, each with paper around it.
-    const at = (y: number): boolean => {
-      let ink = 0;
-      let n = 0;
-      let around = 0;
-      let m = 0;
-      for (let dy = -5; dy <= 5; dy++) for (let dx = -5; dx <= 5; dx++) {
-        const px = Math.round(x + dx);
-        const py = Math.round(y + dy);
-        if (px < 0 || px >= w) continue;
-        const v = data[py * w + px];
-        const r = Math.hypot(dx, dy);
-        if (r < 2) {
-          ink += v;
-          n++;
-        } else if (r > 4 && r < 5.6 && Math.abs(dy) < 5) {
-          around += v;
-          m++;
-        }
-      }
-      // Round: not as tall as a stem, and where it stands on a line, clearly taller than that.
-      const onLine = Math.abs(((y - y0 + GAP / 2) % GAP) - GAP / 2) < 2;
-      const column = (px: number): number => {
-        let run = 0;
-        for (const dir of [-1, 1]) for (let py = Math.round(y) + (dir > 0 ? 1 : 0); Math.abs(py - y) < 7 && data[py * w + px] > 110; py += dir) run++;
-        return run;
-      };
-      const height = Math.max(...[-1, 0, 1].map((dx) => column(Math.round(x) + dx)));
-      return ink / n > 130 && around / m < 70 && height >= (onLine ? Math.max(5, thick + 2) : 3) && height <= 10;
-    };
-    const mid = (y0 + y1) / 2;
-    return [1, 0.5, 1.5].some((d) => at(mid - d * GAP) && at(mid + d * GAP));
-  };
-  const near = (from: number, dir: number): boolean => {
-    for (let d = 3; d < GAP * 1.1; d++) if (dot(from + dir * d)) return true;
-    return false;
-  };
-  return groups.map((g) => {
-    // Repeat signs have a thick line or two lines. Numbers of a chord right behind a plain one can look like dots.
-    const double = g.n > 1 || g.to - g.x > 5;
-    return { x: (g.x + g.to) / 2, start: double && near(g.to, 1), end: double && near(g.x, -1), double };
-  });
-}
+import { readSpans, readStaves, timed } from './notation';
+import { atOnce } from './symbols';
 
 /** Stems without a number make the note before them longer. At the start of a bar the first number just comes later. */
 function holdOn(hints: RhythmHint[]): RhythmHint[] {
@@ -147,7 +61,7 @@ function ownStems(strip: Strip, shift: number, numbers: readonly FretNumber[]): 
   return at.length > below.length ? at : below;
 }
 
-export function readPrinted(page: Ink, staff: Staff, notes: Staff | null, net: Net, pageNumber: number): PrintedStaff {
+export function readPrinted(page: Ink, staff: Staff, notes: Staff | null, net: Net, pageNumber: number, notesNet?: Net): PrintedStaff {
   const lean = leanIn(page, staff);
   const strip = cutStrip(page, staff, 4.2, 5, lean);
   const shift = nudge(strip);
@@ -207,8 +121,32 @@ export function readPrinted(page: Ink, staff: Staff, notes: Staff | null, net: N
   for (const l of edges) close(l.x, l);
   if (music.some((n) => n.x > x0)) close(lastX, null);
   markEndings(bars, endingsAbove(page, notes ?? staff, lean, net));
+  if (notes && notesNet) addNotesAbove(page, notes, strip, bars, notesNet, pageNumber);
   const good = numbers.filter((n) => n.sure > 0.8).length;
   return { bars, quality: numbers.length ? good / numbers.length : 0, numbers: numbers.length };
+}
+
+/** Reads the staff of notes above a tab with the tab's own bar lines, and gives every bar what stands over it. */
+function addNotesAbove(page: Ink, notes: Staff, strip: Strip, bars: SheetBar[], net: Net, pageNumber: number): void {
+  const [read] = atOnce(readStaves(page, [{ staff: notes }]), net);
+  if (!read.clef || read.clef.kind === 'P' || bars.length === 0) return;
+  const over = (x: number): number => read.strip.fromPageX(strip.toPage(x, strip.top).x);
+  const back = (x: number): number => strip.fromPageX(read.strip.toPage(x, read.strip.top + 2 * GAP).x);
+  const spans = readSpans(read, bars.map((b): BarLine => ({ x: over(b.x1), start: false, end: false, double: false })), pageNumber);
+  if (read.meter && !bars[0].meter && holds(read.meter, bars[0].notes)) bars[0].meter = read.meter;
+  bars.forEach((bar) => {
+    const middle = over((bar.x0 + bar.x1) / 2);
+    const span = spans.find((s) => s.x0 <= middle && s.x1 > middle);
+    if (!span || span.events.length === 0) return;
+    if (span.meter && !bar.meter && holds(span.meter, bar.notes)) bar.meter = span.meter;
+    const scale = read.strip.scale / strip.scale;
+    bar.above = {
+      apart: GAP * 1.1 * scale,
+      events: span.events.map((e) => ({
+        ...timed(e), x: back(e.x), head: back(e.heads.length ? e.heads.reduce((a, q) => a + q.x, 0) / e.heads.length : e.x), ...(e.heads.length && e.heads.every((q) => q.tied) ? { held: true } : {}),
+      })),
+    };
+  });
 }
 
 function markEndings(bars: SheetBar[], endings: readonly Ending[]): void {

@@ -72,3 +72,29 @@ export function photo(src: Rgba, rng: Rng): Rgba {
   }
   return { w, h, rgba: out };
 }
+
+/** The same picture in fewer pixels, as when a full page is saved small: staves of a few pixels, soft edges. */
+export function shrink(src: Rgba, by: number): Rgba {
+  const w = Math.round(src.w * by);
+  const h = Math.round(src.h * by);
+  const rgba = new Uint8Array(w * h * 4);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const x0 = x / by;
+    const y0 = y / by;
+    const x1 = Math.min(src.w, (x + 1) / by);
+    const y1 = Math.min(src.h, (y + 1) / by);
+    const sum = [0, 0, 0];
+    let all = 0;
+    for (let sy = Math.floor(y0); sy < y1; sy++) for (let sx = Math.floor(x0); sx < x1; sx++) {
+      const part = (Math.min(sx + 1, x1) - Math.max(sx, x0)) * (Math.min(sy + 1, y1) - Math.max(sy, y0));
+      const o = (sy * src.w + sx) * 4;
+      // See-through paper is white.
+      const a = src.rgba[o + 3] / 255;
+      for (let c = 0; c < 3; c++) sum[c] += part * (src.rgba[o + c] * a + 255 * (1 - a));
+      all += part;
+    }
+    for (let c = 0; c < 3; c++) rgba[(y * w + x) * 4 + c] = Math.round(sum[c] / all);
+    rgba[(y * w + x) * 4 + 3] = 255;
+  }
+  return { w, h, rgba };
+}

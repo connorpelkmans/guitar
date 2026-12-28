@@ -446,3 +446,97 @@ export function dropLedgers(g: Ink, staff: Staff): Staff {
   }
   return { ...staff, lines: last - first + 1, top: staff.top.map((t, i) => t + first * staff.gap[i]) };
 }
+
+/** The staff with its exact ends. It was found in steps, and starts late where a wrong line next to it was first seen. */
+export function toItsEnds(g: Ink, staff: Staff): Staff {
+  /** The second palest of the lines at this point. */
+  const ink = (x: number): number => {
+    const l = lineAt(staff, x);
+    return Array.from({ length: staff.lines }, (_, k) => {
+      const y = Math.round(l.top + k * l.gap);
+      return Math.max(...[-1, 0, 1].map((d) => g.data[(y + d) * g.w + x] ?? 0));
+    }).sort((a, b) => a - b)[1];
+  };
+  const all: number[] = [];
+  for (let x = staff.x0; x < staff.x1; x += 7) all.push(ink(x));
+  const enough = Math.max(20, all.sort((a, b) => a - b)[all.length >> 1] * 0.45);
+  const inked = (x: number): boolean => ink(x) > enough;
+  const most = Math.round(staff.gap[0] * 12);
+  let { x0, x1 } = staff;
+  if (inked(x0)) while (x0 > 0 && staff.x0 - x0 < most && inked(x0 - 1)) x0--;
+  else while (x0 - staff.x0 < most && !inked(x0)) x0++;
+  if (inked(x1)) while (x1 < g.w - 1 && x1 - staff.x1 < most && inked(x1 + 1)) x1++;
+  else while (staff.x1 - x1 < most && !inked(x1)) x1--;
+  // Too faint or broken to tell.
+  if (x0 - staff.x0 >= most) x0 = staff.x0;
+  if (staff.x1 - x1 >= most) x1 = staff.x1;
+  return { ...staff, x0, x1 };
+}
+
+/**
+ * The staff with its lines where they really are. Next to clefs and ledger lines the spacing is easily a few percent off,
+ * and a note high above the staff then lands on the wrong step. Printed lines are straight and evenly spaced, so all the
+ * paper-thin ink along them is used at once. On curved paper that doesn't fit, and the staff stays as it was found.
+ */
+export function straightLines(g: Ink, staff: Staff, all: readonly Staff[]): Staff {
+  const n = staff.lines;
+  const mid = (staff.x0 + staff.x1) / 2;
+  const half = Math.max(1, (staff.x1 - staff.x0) / 2);
+  const middle = (list: readonly number[]): number => [...list].sort((a, b) => a - b)[list.length >> 1];
+  const own = middle(staff.gap);
+  // The staves of a page are mostly equally big.
+  const page = middle(all.map((s) => middle(s.gap)));
+  const usual = near(own, page, 0.09) ? page : own;
+  const points: [k: number, u: number, y: number][] = [];
+  for (let x = Math.ceil(staff.x0); x <= staff.x1; x += 2) {
+    const l = lineAt(staff, x);
+    // From the middle line outwards, where a wrong spacing does the least harm.
+    const centre = l.top + ((n - 1) / 2) * l.gap;
+    for (let k = 0; k < n; k++) {
+      const y = centre + (k - (n - 1) / 2) * usual;
+      const from = Math.round(y - usual * 0.42);
+      const to = Math.round(y + usual * 0.42);
+      let sum = 0;
+      let row = 0;
+      let dark = 0;
+      for (let q = from; q <= to; q++) {
+        const v = g.data[q * g.w + x] ?? 0;
+        dark = Math.max(dark, v);
+        sum += v;
+        row += v * q;
+      }
+      // Beams, heads and stems fill more than a line does.
+      if (dark < 60 || sum > dark * Math.max(2.6, usual * 0.3)) continue;
+      points.push([k - (n - 1) / 2, (x - mid) / half, row / sum]);
+    }
+  }
+  if (points.length < 60) return staff;
+  // y = a + b u + k (c + d u), leaving out what is far off after each round.
+  let fit = [0, 0, 0, 0];
+  let used = points;
+  for (let round = 0; round < 4; round++) {
+    const m = Array.from({ length: 4 }, () => new Float64Array(5));
+    for (const [k, u, y] of used) {
+      const v = [1, u, k, k * u];
+      for (let i = 0; i < 4; i++) {
+        for (let j = 0; j < 4; j++) m[i][j] += v[i] * v[j];
+        m[i][4] += v[i] * y;
+      }
+    }
+    for (let i = 0; i < 4; i++) {
+      if (Math.abs(m[i][i]) < 1e-9) return staff;
+      for (let r = 0; r < 4; r++) if (r !== i) {
+        const f = m[r][i] / m[i][i];
+        for (let c = i; c < 5; c++) m[r][c] -= f * m[i][c];
+      }
+    }
+    fit = m.map((r, i) => r[4] / r[i]);
+    const off = usual * (round === 0 ? 0.25 : 0.12);
+    const next = points.filter(([k, u, y]) => Math.abs(fit[0] + fit[1] * u + k * (fit[2] + fit[3] * u) - y) < off);
+    if (next.length < points.length * 0.8) return staff;
+    used = next;
+  }
+  const gap = staff.xs.map((x) => fit[2] + (fit[3] * (x - mid)) / half);
+  if (gap.some((v) => Math.abs(v / usual - 1) > 0.06)) return staff;
+  return { ...staff, gap, top: staff.xs.map((x, i) => fit[0] + (fit[1] * (x - mid)) / half - ((n - 1) / 2) * gap[i]) };
+}

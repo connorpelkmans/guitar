@@ -346,6 +346,7 @@ body:has(.dock) .fixbar { bottom: var(--dock, 3.6rem); }
 .tracks label.off { cursor: not-allowed; color: var(--soft); background: none; box-shadow: inset 0 0 0 1px var(--hair); }
 .tracks input { width: 1.3rem; height: 1.3rem; margin: 0.15rem 0 0; }
 .tracks b, .tracks .why { display: block; }
+.partname { height: 2.1rem; max-width: 11rem; object-fit: contain; border-radius: 6px; background: #fff; }
 .remarks ul { margin: 0.4rem 0 0; padding-left: 1.2rem; }
 .field { display: flex; gap: 0.8rem; align-items: center; }
 

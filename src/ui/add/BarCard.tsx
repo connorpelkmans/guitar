@@ -41,7 +41,7 @@ export const BarCard = memo(function BarCard(props: CardProps): ReactNode {
 });
 
 /** The piece of the picture this bar was read from. */
-function Crop(props: { page: HTMLCanvasElement; bar: SheetBar }): ReactNode {
+export function Crop(props: { page: HTMLCanvasElement; bar: SheetBar }): ReactNode {
   const ref = useRef<HTMLCanvasElement>(null);
   const { page, bar } = props;
   useLayoutEffect(() => {
@@ -49,7 +49,13 @@ function Crop(props: { page: HTMLCanvasElement; bar: SheetBar }): ReactNode {
     const b = bar.box!;
     const gap = b.h / 7;
     const side = gap * 0.6;
-    const [x, y, w, h] = [b.x - side, b.y - gap * 0.8, b.w + side * 2, b.h + gap * 1.6];
+    // Ordinary notes can stand far above and below their lines.
+    const tops = bar.notes.map((n) => (n.box ? n.box.y - gap : b.y));
+    const ends = bar.notes.map((n) => (n.box ? n.box.y + n.box.h + gap : b.y));
+    const x = b.x - side;
+    const y = Math.min(b.y - gap * 0.8, ...tops);
+    const w = b.w + side * 2;
+    const h = Math.max(b.y + b.h + gap * 0.8, ...ends) - y;
     // Large enough to be sharp, small enough for a hundred bars.
     const zoom = Math.min(2, Math.max(0.5, 900 / w));
     c.width = Math.round(w * zoom);

@@ -5,6 +5,7 @@
  * spacing (and any stems, letters or counting the sheet has) best. Shortest path over positions in the bar.
  */
 import type { RhythmHint, SheetBar, SheetNote } from './sheet';
+import { fitBar } from './voices';
 
 /** Steps per quarter note: fits 32nds and triplets of 16ths. */
 const PER_BEAT = 24;
@@ -86,10 +87,39 @@ function hintFor(bar: SheetBar, m: Moment, spacing: 'even' | 'engraved'): Rhythm
   return own?.sort((a, b) => Math.abs(a.x - m.x) - Math.abs(b.x - m.x))[0];
 }
 
+/** Time by the staff of notes above the tab. Null when that doesn't say it clearly. */
+function byNotesAbove(bar: SheetBar, moments: readonly Moment[], beats: number): TimedBar | null {
+  if (!bar.above) return null;
+  const { events, apart } = bar.above;
+  const fit = fitBar(events, beats, apart);
+  if (fit.cost > 1.4) return null;
+  const at: number[] = [];
+  for (const m of moments) {
+    const x = m.x + (unitWidth(m.notes[0]) * (1 + m.extra)) / 2;
+    let best = -1;
+    let off = apart * 0.8;
+    events.forEach((e, i) => {
+      if (e.rest) return;
+      const d = Math.abs(e.head - x) + (e.held ? apart * 0.3 : 0);
+      if (d < off) {
+        best = i;
+        off = d;
+      }
+    });
+    if (best < 0 || (at.length > 0 && fit.at[best] <= at[at.length - 1])) return null;
+    at.push(fit.at[best]);
+  }
+  return { moments: moments.map((m, i) => ({ ...m, at: round(at[i]), len: round((at[i + 1] ?? beats) - at[i]) })), misfit: fit.cost * 0.5 };
+}
+
 /** What the note lengths of a bar add up to, when the sheet shows one for every note. In quarter notes. */
 export function writtenLength(bar: SheetBar): number | null {
   const moments = momentsOf(bar);
   if (moments.length === 0) return null;
+  if (bar.above && !bar.above.events.some((e) => e.whole)) {
+    const fit = fitBar(bar.above.events, null, bar.above.apart);
+    if (fit.cost < 0.3) return round(fit.end);
+  }
   let sum = hintFor(bar, moments[0], 'engraved')?.at ?? 0;
   for (const m of moments) {
     const options = hintFor(bar, m, 'engraved')?.options;
@@ -111,6 +141,8 @@ export function timeBar(bar: SheetBar, o: RhythmOptions): TimedBar {
   const total = Math.round(o.beats * PER_BEAT);
   const n = moments.length;
   if (n === 0) return { moments, misfit: 0 };
+  const read = byNotesAbove(bar, moments, o.beats);
+  if (read) return read;
 
   // Distances with two-digit numbers squeezed, if that is how this sheet was typed.
   let squeezed = 0;

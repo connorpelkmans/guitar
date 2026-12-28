@@ -16,7 +16,7 @@ interface Stem {
 }
 
 /** Longest dark run in a column between two rows. `skip` rules out runs, such as bar lines. */
-export function runIn(strip: Strip, x: number, y0: number, y1: number, skip?: (from: number, to: number, x: number) => boolean): { from: number; to: number } | null {
+export function runIn(strip: Strip, x: number, y0: number, y1: number, skip?: (from: number, to: number, x: number) => boolean, dark = DARK): { from: number; to: number } | null {
   const { w, data } = strip;
   let best: { from: number; to: number } | null = null;
   let start = -1;
@@ -24,7 +24,7 @@ export function runIn(strip: Strip, x: number, y0: number, y1: number, skip?: (f
     const own = data[y * w + x];
     const side = Math.max(x > 0 ? data[y * w + x - 1] : 0, x < w - 1 ? data[y * w + x + 1] : 0);
     // A thin line can lie between two pixels, each half as dark as the line.
-    const on = y <= y1 && Math.max(own, side * 0.8, (own + side) * 0.62) > DARK;
+    const on = y <= y1 && Math.max(own, side * 0.8, (own + side) * 0.62) > dark;
     if (on && start < 0) start = y;
     if (!on && start >= 0) {
       if ((!best || y - start > best.to - best.from) && !skip?.(start, y - 1, x)) best = { from: start, to: y - 1 };
@@ -95,6 +95,140 @@ function fromTip(strip: Strip, x: number, tip: number, dir: 1 | -1, least: numbe
 /** How many beams or flags hang on the end of a stem, on whichever side has more. */
 export const tipStrokes = (strip: Strip, x: number, tip: number, dir: 1 | -1, least: number): number =>
   Math.min(3, Math.max(...[-1, 1].map((side) => [4, 5, 6].map((d) => fromTip(strip, x + side * d, tip, dir, least)).sort((a, b) => a - b)[1])));
+
+/** Beams are half a line distance thick and a quarter apart. */
+const BEAM = GAP / 2;
+const PITCH = GAP * 0.75;
+
+/**
+ * The number of beams at the tip of a stem: the ink on either side is compared with what 0 to 3 beams look like at this
+ * print size. In small print the paper between two beams is hardly there any more, but two are still thicker than one.
+ * `off` tells how far the best match is from what is printed, from 0 to 1. `y0`: row of the top line of the staff.
+ */
+export function beamsAt(strip: Strip, x: number, tip: number, dir: 1 | -1, y0: number, thick: number): { n: number; off: number } {
+  const { w, h, data } = strip;
+  const from = -7;
+  const to = 41;
+  const soft = Math.max(1, Math.round(1 / strip.scale));
+  let dark = 0;
+  for (let y = Math.min(tip, tip + dir * GAP * 2); y <= Math.max(tip, tip + dir * GAP * 2); y += 3) for (let d = -1; d <= 1; d++) dark = Math.max(dark, data[clamp(Math.round(y), h) * w + clamp(Math.round(x) + d, w)]);
+  dark = Math.max(110, dark);
+  let best = { n: 0, off: Infinity };
+  let empty = 0;
+  const rows = new Int16Array((to - from + 1) * 4);
+  const seen = new Float32Array(rows.length);
+  for (const side of [-1, 1]) {
+    if (x + side * 9 < 0 || x + side * 9 >= w) continue;
+    let own = { n: 0, off: Infinity };
+    for (let slope = -0.4; slope <= 0.41; slope += 0.1) {
+      const flat = Math.abs(slope) < 0.05;
+      let m = 0;
+      for (let k = from; k <= to; k++) for (let d = 3; d <= 9; d += 2) {
+        const y = tip + dir * k + slope * d;
+        // On a line of the staff there is ink anyway.
+        const o = (((y - y0 + GAP / 2) % GAP) + GAP) % GAP - GAP / 2;
+        if (Math.abs(o) <= thick / 2 + 1.4 && y > y0 - GAP / 2 && y < y0 + GAP * 4.5) continue;
+        rows[m] = k;
+        seen[m++] = Math.min(1, data[clamp(Math.round(y), h) * w + Math.round(x) + side * d] / dark);
+      }
+      // Without beams there is no slope to look for: a flag must not be missed by looking past it.
+      for (let n = flat ? 0 : 1; n <= 3; n++) for (let at = n ? -3 : 0; at <= (n ? 3 : 0); at++) for (const size of n ? [0.9, 1, 1.12] : [1]) {
+        // What comes further in than the paper after the last beam may be a note head.
+        const last = at + n * PITCH * size + GAP * 0.55;
+        let off = 0;
+        let count = 0;
+        let inside = 0;
+        for (let i = 0; i < m && rows[i] <= last; i++) {
+          let want = 0;
+          for (let s = 0; s < soft; s++) {
+            const p = rows[i] + s - (soft - 1) / 2 - at;
+            for (let b = 0; b < n; b++) if (p >= b * PITCH * size && p < b * PITCH * size + BEAM * size) want += 1 / soft;
+          }
+          if (want > 0.6) inside++;
+          off += Math.abs(seen[i] - want);
+          count++;
+        }
+        // A beam that lies on a line of the staff all the way can't be told from that line.
+        off = count > 24 && inside >= 10 * n ? off / count + 0.004 * Math.abs(at) + 0.008 * n : n ? Infinity : off / Math.max(1, count);
+        if (off < own.off) own = { n, off };
+      }
+    }
+    if (own.n === 0) empty = Math.max(empty, own.off);
+    else if (own.n > best.n || best.off === Infinity) best = own;
+  }
+  return best.off === Infinity ? { n: 0, off: empty } : best;
+}
+
+/** A level beam right on a line of the staff: nothing but a much thicker line, on one side of the stem. */
+export function beamOnLine(strip: Strip, x: number, tip: number, y0: number, thick: number): boolean {
+  const { w, h, data } = strip;
+  const line = y0 + Math.round((tip - y0) / GAP) * GAP;
+  if (Math.abs(line - tip) > 7 || line < y0 || line > y0 + 4 * GAP) return false;
+  return [-1, 1].some((side) => [4, 7, 10].every((d) => {
+    const c = Math.round(x) + side * d;
+    if (c < 0 || c >= w) return false;
+    let n = 0;
+    for (const dir of [-1, 1]) for (let y = line + (dir > 0 ? 1 : 0); y >= 0 && y < h && Math.abs(y - line) < GAP && data[y * w + c] > 95; y += dir) n++;
+    return n >= Math.max(6, thick + 3) && n < GAP * 0.85;
+  }));
+}
+
+interface Upright { x: number; from: number; to: number; up: boolean }
+
+/** Is there ink from the tip of one stem to the tip of the other that is clearly thicker than a line of the staff? */
+export function beamBetween(strip: Strip, a: Upright, b: Upright, thick: number): boolean {
+  const { w, h, data } = strip;
+  const tip = (s: Upright): number => (s.up ? s.from : s.to);
+  if (b.x - a.x < GAP || Math.abs(tip(b) - tip(a)) > (b.x - a.x) * 0.6) return false;
+  let on = 0;
+  let n = 0;
+  for (let x = Math.round(a.x) + 4; x <= b.x - 4; x += 2) {
+    const y = tip(a) + ((tip(b) - tip(a)) * (x - a.x)) / (b.x - a.x);
+    let most = 0;
+    let run = 0;
+    for (let r = Math.max(0, Math.round(y) - 9); r <= Math.min(h - 1, Math.round(y) + 9); r++) {
+      run = data[r * w + x] > 95 ? run + 1 : 0;
+      most = Math.max(most, run);
+    }
+    n++;
+    if (most >= Math.max(5, thick + 2)) on++;
+  }
+  return n > 3 && on >= n * 0.94;
+}
+
+/**
+ * The number of flags on the tip of a stem. Every flag starts thick at the stem and then swings away from it to the right,
+ * the next one a line distance further on. What crosses the stem, such as a staff line, is on the left as well.
+ */
+export function flagsAt(strip: Strip, x: number, tip: number, dir: 1 | -1): number {
+  const { w, h, data } = strip;
+  const at = (k: number, c: number): number => data[clamp(Math.round(tip + dir * k), h) * w + clamp(c, w)];
+  let stem = 0;
+  let most = -1;
+  for (let d = -3; d <= 3; d++) {
+    let sum = 0;
+    for (let k = 6; k <= 44; k++) sum += at(k, Math.round(x) + d);
+    if (sum > most) [stem, most] = [Math.round(x) + d, sum];
+  }
+  const swing = (from: number, to: number): number => {
+    let sum = 0;
+    for (let k = from; k <= to; k++) sum += Math.max(0, (at(k, stem + 4) + at(k, stem + 5) - at(k, stem - 4) - at(k, stem - 5)) / 2);
+    return sum / (to - from + 1);
+  };
+  // The end of the stem can seem further out than it is, when it meets a line of the staff.
+  let first = 0;
+  let off = 0;
+  for (let o = -1; o <= 6; o++) {
+    const v = swing(7 + o, 15 + o);
+    if (v > first * 1.05) [first, off] = [v, o];
+  }
+  if (first < Math.max(40, (most / 39) * 0.4)) return 0;
+  let n = 1;
+  while (n < 3 && swing(off + 6 + n * GAP, off + 11 + n * GAP) > first * 0.45) n++;
+  return n;
+}
+
+const clamp = (v: number, size: number): number => Math.min(size - 1, Math.max(0, v));
 
 const centres = (numbers: readonly FretNumber[]): number[] => {
   const xs: number[] = [];
@@ -231,7 +365,8 @@ export function lineWidth(strip: Strip): number {
     const y = strip.top + k * GAP;
     let n = 0;
     for (let d = -5; d <= 5; d++) if ((strip.data[(y + d) * strip.w + x] ?? 0) > DARK) n++;
-    if (n > 0) runs.push(n);
+    // Pale lines don't count as ink at all, and must not leave only the beams to measure.
+    runs.push(Math.max(1, n));
   }
   runs.sort((a, b) => a - b);
   const width = runs[Math.floor(runs.length * 0.3)] ?? 1;

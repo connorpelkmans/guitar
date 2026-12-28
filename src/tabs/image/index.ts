@@ -1,26 +1,33 @@
 /** One picture in, a tab sheet out. */
+export type { PageNotes, ScorePart };
 import { SheetError, USUAL, type Sheet } from '../sheet';
 import { readTextTab } from '../text';
 import { quarter, turn, type Ink } from './bitmap';
 import { checkNumbers, chordsOver, headOf, type TextPiece } from '../pdftext';
 import type { Net } from './net';
+import { readStaves } from './notation';
 import { holds, readPrinted, type PrintedStaff } from './printed';
-import { dropLedgers, findStaves, leanOf, type Staff } from './staves';
+import { likely, partsOf, readNotes, type PageNotes, type ScorePart } from './score';
+import { atOnce, type Reading } from './symbols';
+import { dropLedgers, findStaves, leanOf, straightLines, type Staff } from './staves';
 import { findTempo } from './tempo';
 import { readTyped, typedOnes, type TypedPage } from './typed';
 
 export interface Nets {
   print: Net;
   mono: Net;
+  notes: Net;
 }
 
 export interface PictureResult {
   sheet: Sheet;
   /** The straightened picture the boxes refer to: how it was turned. */
   turned: { scale: number; quarters: number; angle: number; w: number; h: number };
-  kind: 'typed' | 'printed';
+  kind: 'typed' | 'printed' | 'notes';
   /** Where the music begins. */
   top: number;
+  /** Ordinary notes instead of a tab: everything on the page, so that pages and instruments can be sorted afterwards. */
+  notes?: PageNotes;
 }
 
 const LARGEST = 2600;
@@ -28,7 +35,9 @@ const LARGEST = 2600;
 const PIXELS = 4.8e6;
 const ONLY_NOTES = 'From a picture I read notes, rhythm, slides, hammer-ons and pull-offs. Bends, vibrato and palm mutes are up to you: click a note and choose how it’s played.';
 
-export function readPicture(source: Ink, nets: Nets, page = 0, pieces: readonly TextPiece[] = []): PictureResult {
+export const readPicture = (source: Ink, nets: Nets, page = 0, pieces: readonly TextPiece[] = []): PictureResult => atOnce(reading(source, nets, page, pieces), nets.notes);
+
+export function* reading(source: Ink, nets: Nets, page = 0, pieces: readonly TextPiece[] = []): Reading<PictureResult> {
   let ink = source;
   const scale = Math.min(1, Math.max(LARGEST / Math.max(ink.w, ink.h), Math.sqrt(PIXELS / (ink.w * ink.h))));
   if (scale < 1) ink = turn(ink, 0, scale);
@@ -48,7 +57,7 @@ export function readPicture(source: Ink, nets: Nets, page = 0, pieces: readonly 
     const t = make();
     try {
       const straight = Math.abs(t.angle) < 0.0015 ? t.ink : turn(t.ink, -t.angle);
-      const r = readUpright(straight, nets, page);
+      const r = yield* readUpright(straight, nets, page);
       // Lying on their side, chord diagrams and tables look like tabs as well. A real one has plenty of clear numbers.
       const notes = r.sheet.bars.flatMap((b) => b.notes);
       if (t.quarters !== 0 && (notes.length < r.sheet.bars.length * 1.7 || notes.filter((n) => n.doubt).length > notes.length * 0.3)) continue;
@@ -69,7 +78,9 @@ export function readPicture(source: Ink, nets: Nets, page = 0, pieces: readonly 
   return best;
 }
 
-function readUpright(ink: Ink, nets: Nets, page: number): { sheet: Sheet; kind: 'typed' | 'printed'; score: number; top: number } {
+type Read = Omit<PictureResult, 'turned'> & { score: number };
+
+function* readUpright(ink: Ink, nets: Nets, page: number): Reading<Read> {
   const found = findStaves(ink).map((s) => dropLedgers(ink, s));
   // Chord diagrams have six lines too, but they are about as wide as they are high.
   const long = found.filter((s) => s.x1 - s.x0 > s.gap[0] * (s.lines - 1) * 2.2);
@@ -78,9 +89,12 @@ function readUpright(ink: Ink, nets: Nets, page: number): { sheet: Sheet; kind: 
   if (all.length === 0 && found.filter((s) => s.lines >= 4).length > 1) throw new SheetError('These look like chord diagrams. I read tabs: six long lines with fret numbers on them.');
   // Six lines first. Bass and seven-string tabs only when there is nothing with six.
   let failure: Error | null = null;
+  const five = all.filter((s) => s.lines === 5);
   for (const lines of [6, 4, 7, 8, 5]) {
     const tabs = all.filter((s) => s.lines === lines);
     if (tabs.length === 0) continue;
+    // Five lines with a clef are ordinary notes, not the tab of a five-string bass.
+    if (lines === 5 && (yield* hasClefs(ink, five))) break;
     try {
       return readTabs(ink, tabs, all, nets, page);
     } catch (e) {
@@ -88,17 +102,37 @@ function readUpright(ink: Ink, nets: Nets, page: number): { sheet: Sheet; kind: 
     }
   }
   if (failure && all.some((s) => s.lines === 6)) throw failure;
-  if (all.some((s) => s.lines === 5)) throw new SheetError('I only see notes on five lines, no tab. A MusicXML or Guitar Pro file of this piece would work.');
+  if (five.length > 0) return yield* readScorePage(ink, five, nets, page);
   throw failure ?? new SheetError('I can’t find the lines of a tab in this picture. Try a sharper or closer one, taken straight from above.');
 }
 
-function readTabs(ink: Ink, tabs: Staff[], all: readonly Staff[], nets: Nets, page: number): { sheet: Sheet; kind: 'typed' | 'printed'; score: number; top: number } {
+function* hasClefs(ink: Ink, staves: readonly Staff[]): Reading<boolean> {
+  const some = staves.length <= 6 ? staves : staves.filter((_, i) => i % Math.ceil(staves.length / 6) === 0);
+  const heads = yield* readStaves(ink, some.map((staff) => ({ staff, above: 6, below: 6, head: true })));
+  const clefs = heads.filter((h) => h.clef).length;
+  return clefs > 0 && clefs >= some.length * 0.34;
+}
+
+function* readScorePage(ink: Ink, found: Staff[], nets: Nets, page: number): Reading<Read> {
+  const staves = found.map((s) => straightLines(ink, s, found));
+  const notes = yield* readNotes(ink, staves, page, nets.print);
+  const parts = partsOf([notes]);
+  const best = parts[likely(parts)];
+  if (!best || best.notes === 0) throw new SheetError('I see lines for notes, but no notes I can read. A sharper picture may help.');
+  const first = [...staves].sort((a, b) => a.top[0] - b.top[0])[0];
+  const top = Math.min(...first.top);
+  const bpm = findTempo(ink, top, first.gap[0], nets.print);
+  notes.bpm = bpm;
+  return { sheet: { ...best.sheet, bpm }, kind: 'notes', score: parts.reduce((a, p) => a + p.notes, 0), top, notes };
+}
+
+function readTabs(ink: Ink, tabs: Staff[], all: readonly Staff[], nets: Nets, page: number): Read {
   const { lines } = tabs[0];
   const some = typedOnes(ink, tabs);
   const typed = some.length > 0 && some.length >= tabs.length * 0.5 ? readTyped(ink, tabs, nets.mono) : null;
   if (typed) return readTypedPage(typed, tabs, page);
 
-  const read = tabs.map((s): PrintedStaff & { staff: Staff } => ({ ...readPrinted(ink, s, notesAbove(s, all), nets.print, page), staff: s }));
+  const read = tabs.map((s): PrintedStaff & { staff: Staff } => ({ ...readPrinted(ink, s, notesAbove(s, all), nets.print, page, nets.notes), staff: s }));
   // Notes on six ledger-heavy lines, tables and forms can look like a tab. Real ones are full of clear numbers.
   const good = read.filter((r) => r.numbers === 0 || r.quality > (lines === 5 ? 0.75 : 0.45));
   const numbers = good.reduce((a, r) => a + r.numbers, 0);
@@ -137,7 +171,7 @@ function notesAbove(tab: Staff, all: readonly Staff[]): Staff | null {
   return closest && closest.lines !== tab.lines ? closest : closest && closest.gap[0] < gap * 0.85 ? closest : null;
 }
 
-function readTypedPage(typed: TypedPage, staves: Staff[], page: number): { sheet: Sheet; kind: 'typed'; score: number; top: number } {
+function readTypedPage(typed: TypedPage, staves: Staff[], page: number): Read {
   const sheet = readTextTab(typed.rows.join('\n'));
   // A title with letters I had to guess is worse than none.
   const titleRow = sheet.title ? typed.rows.findIndex((r) => r.includes(sheet.title!)) : -1;

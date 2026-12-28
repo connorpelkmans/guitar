@@ -5,10 +5,13 @@ import { lineAt, type Staff } from './staves';
 /** Pixels between lines in a strip. */
 export const GAP = 16;
 
-export interface Strip extends Ink {
+/** The picture of a strip alone, which can be handed to another thread. */
+export interface Flat extends Ink {
   /** Row of the top line. */
   top: number;
   lines: number;
+}
+export interface Strip extends Flat {
   /** Page position of a strip pixel. */
   toPage(x: number, y: number): { x: number; y: number };
   /** Page pixels per strip pixel. */
@@ -51,7 +54,7 @@ export function cutStrip(page: Ink, staff: Staff, above: number, below: number, 
 }
 
 /** How dark the lines of the staff are, going by the darkest pixel across each. */
-export function lineDark(strip: Strip, shift = 0): number {
+export function lineDark(strip: Flat, shift = 0): number {
   const all: number[] = [];
   for (let k = 0; k < strip.lines; k++) for (let x = 4; x < strip.w - 4; x += 9) {
     const y = strip.top + shift + k * GAP;

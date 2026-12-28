@@ -59,6 +59,11 @@ Newest at the bottom of each section. Each entry: what was chosen, and why.
 - **alphaTab reads Guitar Pro and MusicXML**; its library is MPL-2.0, used as it is and loaded only when needed.
 - **pdf.js without its bundled fonts**, whose licences differ from its own. Text in the PDF fills in and corrects numbers read from the picture.
 - **Own reader for pictures**: lines and bars by geometry, numbers by two small networks (printed and typed) trained on drawings of tabs in free fonts (`tools/glyphs`). General text recognition handles stacked fret numbers badly, and nothing leaves the computer this way.
+- **Ordinary notes**: a third network finds the symbols, geometry does the rest (stems, beams, flags, ties, bar lines, which staves belong
+  together). Bars are then filled voice by voice so that all lengths add up, with the least change to what was printed.
+- **A score with several instruments asks which part to play.** Names are shown as cut out of the page rather than guessed.
+- **Notes don't say where to play them**, so the frets are chosen for easy reach. A plain treble clef is read as guitar music, an octave
+  lower than printed; parts outside the guitar's range move by octaves, and the app says so.
 - **Rhythm** comes from stems, beams, letters or counting if the sheet has them, otherwise from the spacing: the note lengths that fill the bar exactly and fit best. Bars that were guessed are marked.
 - **Doubt is shown.** Marked notes next to the original beat a silent mistake.
 - **Other tunings**: play as in the recording (retune) or "easy" with as little retuning as possible, sounding higher or lower. Tabs for bass and seven strings are put on a guitar's six.

@@ -3,6 +3,8 @@ export interface NetFile {
   h: number;
   w: number;
   classes: string[];
+  /** Trained with this much of the picture around the window, so that `Spread` can be used. */
+  around?: number;
   layers: { shape: number[]; scale: number[]; bias: number[]; data: string }[];
 }
 
@@ -23,7 +25,8 @@ export class Net {
   readonly h: number;
   readonly w: number;
   readonly classes: string[];
-  private readonly layers: Layer[];
+  readonly around: number;
+  readonly layers: Layer[];
   private readonly maps: Float32Array[] = [];
   private readonly hidden: Float32Array;
   readonly out: Float32Array;
@@ -32,6 +35,7 @@ export class Net {
     this.h = file.h;
     this.w = file.w;
     this.classes = file.classes;
+    this.around = file.around ?? 0;
     this.layers = file.layers.map((l) => {
       const bytes = decode(l.data);
       const each = bytes.length / l.shape[0];
@@ -62,7 +66,12 @@ export class Net {
       h >>= 1;
       w >>= 1;
     }
-    dense(this.maps[3], this.layers[3], this.hidden, true);
+    return this.decide(this.maps[3]);
+  }
+
+  /** The dense layers: from what the convolutions found to one probability per class. */
+  decide(found: Float32Array): Float32Array {
+    dense(found, this.layers[3], this.hidden, true);
     dense(this.hidden, this.layers[4], this.out, false);
     let top = -Infinity;
     for (const v of this.out) if (v > top) top = v;
@@ -73,11 +82,91 @@ export class Net {
   }
 }
 
+const TILE = 128;
+
 /**
- * 3 × 3 convolution with a border of zeros, ReLU, then the largest of each 2 × 2 block. The source is copied into a
+ * The same network looking at many places of one picture. The convolutions run once over a whole piece of the picture
+ * and all places share them, which is many times faster than looking at each place by itself. Places are four pixels
+ * apart; each of the four ways to start counting has its own maps, made when they are first needed.
+ */
+export class Spread {
+  private readonly tiles = new Map<number, Float32Array>();
+  private readonly found: Float32Array;
+  private readonly cells: number;
+  private readonly high: number;
+
+  /** Windows can begin at row `top` and any multiple of four below that, up to `bottom`. */
+  constructor(private readonly net: Net, private readonly picture: Uint8Array, private readonly w: number, private readonly h: number, private readonly top: number, bottom: number) {
+    if (net.around !== 8) throw new Error('These weights were trained without surroundings');
+    this.cells = (TILE + net.w + 16) >> 2;
+    this.high = (Math.ceil((bottom - top) / 4) * 4 + net.h + 16) >> 2;
+    this.found = new Float32Array(net.layers[3].shape[1]);
+  }
+
+  /** One probability per class for the window with this top left corner. */
+  at(left: number, top: number): Float32Array {
+    const phase = ((left % 4) + 4) % 4;
+    const steps = (left - phase) / 4;
+    const tile = Math.floor(steps / (TILE / 4));
+    const key = tile * 4 + phase;
+    let map = this.tiles.get(key);
+    if (!map) this.tiles.set(key, (map = this.make(tile * TILE + phase, this.top, this.cells, this.high)));
+    const cx = steps - tile * (TILE / 4) + 2;
+    const cy = (top - this.top) / 4 + 2;
+    return this.pick(map, this.cells, this.high, cx, cy);
+  }
+
+  /** The same for one place only: quicker where nothing around it is asked for. */
+  once(left: number, top: number): Float32Array {
+    const cells = (this.net.w + 16) >> 2;
+    const high = (this.net.h + 16) >> 2;
+    return this.pick(this.make(left, top, cells, high), cells, high, 2, 2);
+  }
+
+  private pick(map: Float32Array, cells: number, high: number, cx: number, cy: number): Float32Array {
+    const { found } = this;
+    const nx = this.net.w >> 3;
+    const ny = this.net.h >> 3;
+    const outs = this.net.layers[2].shape[0];
+    let i = 0;
+    for (let c = 0; c < outs; c++) for (let y = 0; y < ny; y++) {
+      const a = (c * high + cy + 2 * y) * cells + cx;
+      for (let x = 0; x < nx; x++) {
+        const p = a + 2 * x;
+        found[i++] = Math.max(0, map[p], map[p + 1], map[p + cells], map[p + cells + 1]);
+      }
+    }
+    return this.net.decide(found);
+  }
+
+  private make(left: number, top: number, cells: number, high: number): Float32Array {
+    const W = cells * 4;
+    const H = high * 4;
+    const { layers } = this.net;
+    let src = new Float32Array(W * H);
+    for (let y = 0; y < H; y++) {
+      const py = top - 8 + y;
+      if (py < 0 || py >= this.h) continue;
+      const from = Math.max(0, 8 - left);
+      const to = Math.min(W, this.w - left + 8);
+      for (let x = from; x < to; x++) src[y * W + x] = this.picture[py * this.w + left - 8 + x] / 255;
+    }
+    for (let k = 0; k < 2; k++) {
+      const dst = new Float32Array(layers[k].shape[0] * (H >> (k + 1)) * (W >> (k + 1)));
+      convolve(src, H >> k, W >> k, layers[k], dst);
+      src = dst;
+    }
+    const out = new Float32Array(layers[2].shape[0] * high * cells);
+    convolve(src, high, cells, layers[2], out, false);
+    return out;
+  }
+}
+
+/**
+ * 3 × 3 convolution with a border of zeros, then the largest of each 2 × 2 block, ReLU. Without `pool`: only the convolution. The source is copied into a
  * padded buffer once, so the inner loop can add up all nine weights in one go: this is where nearly all the time goes.
  */
-function convolve(src: Float32Array, h: number, w: number, layer: Layer, dst: Float32Array): void {
+function convolve(src: Float32Array, h: number, w: number, layer: Layer, dst: Float32Array, pool = true): void {
   const [outs, ins] = layer.shape;
   const { weights, bias } = layer;
   const h2 = h >> 1;
@@ -126,6 +215,10 @@ function convolve(src: Float32Array, h: number, w: number, layer: Layer, dst: Fl
             p * pad[l + x] + q * pad[l + x + 1] + r * pad[l + x + 2];
         }
       }
+    }
+    if (!pool) {
+      dst.set(row.subarray(0, h * w), o * h * w);
+      continue;
     }
     const at = o * h2 * w2;
     for (let y = 0; y < h2; y++) for (let x = 0; x < w2; x++) {

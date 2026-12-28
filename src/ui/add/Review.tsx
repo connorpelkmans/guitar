@@ -23,7 +23,7 @@ const HOW: { name: string; marks: NoteMarks }[] = [
 const howOf = (n: SheetNote): number => Math.max(0, HOW.findIndex(({ marks }) => Object.entries(marks).length > 0 && Object.entries(marks).every(([k, v]) => n[k as keyof NoteMarks] === v)));
 
 /** The original next to what was read, bar by bar. Everything can be corrected before it's saved. */
-export function Review(props: { opened: Extract<Opened, { kind: 'sheet' }>; path: PathId; onBack: () => void }): ReactNode {
+export function Review(props: { opened: Extract<Opened, { kind: 'sheet' }>; path: PathId; onBack: () => void; back?: string }): ReactNode {
   const { opened } = props;
   const id = useRef(newId());
   const [sheet, setSheet] = useState<Sheet>(() => addBarLines(opened.sheet, opened.sheet.meter ? (opened.sheet.meter[0] * 4) / opened.sheet.meter[1] : 4));
@@ -153,7 +153,7 @@ export function Review(props: { opened: Extract<Opened, { kind: 'sheet' }>; path
           <h1>Check What I Read</h1>
           <p className="big soft">Your sheet is on top, what I read is under it. Click a note to fix it, or an empty spot to add one.</p>
         </div>
-        <Button kind="quiet" onClick={props.onBack}>Start Over</Button>
+        <Button kind="quiet" onClick={props.onBack}>{props.back ?? 'Start Over'}</Button>
       </div>
       <div className="songbar">
         <label className="field grow"><span>Title</span><input type="text" value={title} placeholder="My Song" onChange={(e) => setTitle(e.target.value)} /></label>

@@ -63,6 +63,9 @@ Keys are printed on the buttons: `Space` play or pause, `R` retry, `N` next, `Es
 once), text and Word files, or pasted text. You see what was read next to the original. Notes it isn't sure of are marked,
 and you can fix them before saving. Guitar Pro and MusicXML are exact; pictures are not always. Files are never sent anywhere.
 
+Sheets with **ordinary notes** instead of a tab work too, also the full score of a band: you choose the instrument you want to play,
+and the app chooses frets that are easy to reach.
+
 A tab can also run along **your own recording** of the song (MP3, WAV, M4A, OGG or FLAC): choose **Add My Recording** on the
 song's page. The app finds the beat, the start and the key, and you can correct all three by ear. It can slow the recording down
 without changing its pitch. Streaming services don't give out files, so it has to be a file you own.

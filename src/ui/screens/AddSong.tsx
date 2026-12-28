@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { ACCEPT, openFiles, openText, type Opened } from '../../app/importer/open';
 import type { PathId } from '../../engine/chart';
 import { Button, Notice } from '../bits';
+import { Parts } from '../add/Parts';
 import { Review } from '../add/Review';
 import { Tracks } from '../add/Tracks';
 
@@ -57,7 +58,9 @@ export function AddSong(props: { path: PathId }): ReactNode {
       setOpened(null);
       setError('');
     };
-    return opened.kind === 'score' ? <Tracks opened={opened} path={props.path} onBack={again} /> : <Review opened={opened} path={props.path} onBack={again} />;
+    if (opened.kind === 'score') return <Tracks opened={opened} path={props.path} onBack={again} />;
+    if (opened.kind === 'parts') return <Parts opened={opened} path={props.path} onBack={again} />;
+    return <Review opened={opened} path={props.path} onBack={again} />;
   }
 
   return (
@@ -88,7 +91,7 @@ export function AddSong(props: { path: PathId }): ReactNode {
               <Button kind="main" onClick={() => input.current?.click()}>Choose Files</Button>
               <p className="soft">Or drop them here, or paste a screenshot with Ctrl+V.</p>
               <ul className="kinds">
-                <li><b>Photos and Screenshots</b><span>Several pages at once are fine</span></li>
+                <li><b>Photos and Screenshots</b><span>Tabs or ordinary notes, several pages at once</span></li>
                 <li><b>PDF</b><span>Printed, scanned or typed</span></li>
                 <li><b>Guitar Pro and MusicXML</b><span>The most exact, if you have the choice</span></li>
                 <li><b>Text and Word Files</b><span>Typed tabs with six lines of dashes</span></li>
