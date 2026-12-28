@@ -29,6 +29,15 @@ describe('lining a tab up with a recording (synthetic)', () => {
     }, 60_000);
   }
 
+  it('manages without chord names, as in most uploaded tabs', () => {
+    const chart = load('q3-half-past-summer');
+    const r = makeRecording(chart, { seed: 1506, speed: 1.05, drift: 0.01, intro: 3, guitar: 0.6 });
+    const fit = fitChart({ ...chart, bars: chart.bars.map((b) => ({ notes: b.notes })) }, featuresOf(r.samples, r.sampleRate))!;
+    const off = Array.from({ length: Math.floor(placeNotes(chart).total) }, (_, q) => Math.abs(secondsAt(fit, q) - r.at(q)) * 1000).sort((a, b) => a - b);
+    expect(off[off.length >> 1]).toBeLessThan(15);
+    expect(off[Math.floor(off.length * 0.95)]).toBeLessThan(60);
+  }, 60_000);
+
   it('does not claim that another song fits', () => {
     const r = makeRecording(load('s3-night-bus'), { seed: 1505, intro: 2 });
     const fit = fitChart(load('h11-stay'), featuresOf(r.samples, r.sampleRate));

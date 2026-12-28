@@ -83,7 +83,14 @@ function chartChroma(chart: Chart, per: number): Sound[] {
   chart.bars.forEach((bar, b) => {
     chord = bar.chord ?? chord;
     const root = chord ? rootOf(chord) : null;
-    if (root === null) return;
+    if (root === null) {
+      // Without chord names, the notes of a bar say what the band holds under it.
+      const own = new Map<number, number>();
+      for (const x of bar.notes) if (!x.dead) own.set((open[6 - x.string] + x.fret) % 12, (own.get((open[6 - x.string] + x.fret) % 12) ?? 0) + x.len);
+      const most = [...own].sort((p, q) => q[1] - p[1]).slice(0, 4);
+      for (const [pitch] of most) add(barStarts[b], barStarts[b] + barBeats(chart, bar), pitch, 0.4);
+      return;
+    }
     // Chord names are written as they are fingered, so a capo raises them.
     for (const t of tonesOf(chord!)) add(barStarts[b], barStarts[b] + barBeats(chart, bar), root + t + (chart.capo ?? 0), chord === before ? 0.2 : 0.7);
     before = chord;
@@ -117,6 +124,33 @@ const agree = (a: Sound, b: Sound, shift: number): number =>
 /** Moving a recording to another key costs a little, so it has to be clearly better. */
 const KEY_COST = 0.05;
 
+/** How strongly the recording is struck where the tab has notes. */
+function struck(attacks: readonly number[], f: Features, map: TrackMap): number {
+  let sum = 0;
+  for (const a of attacks) sum += Math.min(2, Math.max(-0.5, onsetAt(f, secondsAt(map, a))));
+  return attacks.length ? sum / attacks.length : 0;
+}
+
+/** In syncopated music the tracked beats may lie a sixteenth beside the real ones, so the places in between get a try. */
+function between(chart: Chart, f: Features, map: TrackMap, attacks: readonly number[]): TrackMap {
+  const step = map.per <= 1 ? 1 : map.per;
+  const want = chartChroma(chart, step);
+  const turn = ((-map.shift % 12) + 12) % 12;
+  const value = (m: TrackMap): number => {
+    const have = recordingChroma(f, Array.from({ length: want.length + 1 }, (_, i) => secondsAt(m, i * step)));
+    const heard = want.map((w, i) => (w.all ? agree(w, have[i], turn) : null)).filter((x): x is number => x !== null);
+    return heard.reduce((a, b) => a + b, 0) / Math.max(1, heard.length) + 0.1 * struck(attacks, f, m);
+  };
+  let best = map;
+  let top = value(map) + 0.03;
+  for (const quarters of [-0.5, -0.25, 0.25, 0.5]) {
+    const m = { ...map, first: map.first + quarters / map.per };
+    const v = value(m);
+    if (v > top) [best, top] = [m, v];
+  }
+  return best;
+}
+
 export function fitChart(chart: Chart, f: Features): Fit | null {
   const compound = chart.meter[1] === 8 && chart.meter[0] % 3 === 0;
   const { notes, total } = placeNotes(chart);
@@ -142,9 +176,7 @@ export function fitChart(chart: Chart, f: Features): Fit | null {
             for (let s = 0; s < 12; s++) sums[s] += agree(want[j], have[k + j], s);
           }
           const map: TrackMap = { beats, first: k + half, per, nudge: 0, shift: 0 };
-          let hits = 0;
-          for (const a of attacks) hits += Math.min(2, Math.max(-0.5, onsetAt(f, secondsAt(map, a))));
-          const rhythm = 0.1 * (hits / attacks.length);
+          const rhythm = 0.1 * struck(attacks, f, map);
           for (let s = 0; s < 12; s++) {
             const chords = sums[s] / asked;
             if (chords < 0.1) continue;
@@ -165,11 +197,12 @@ export function fitChart(chart: Chart, f: Features): Fit | null {
   };
   const same = all.filter((x) => x.map.beats === top.map.beats && x.map.per === top.map.per && x.map.shift === top.map.shift && whole(x));
   const best = same.filter((x) => x.score > top.score - 0.035).reduce((a, b) => (b.map.first < a.map.first ? b : a));
-  const bars = barFits(chart, f, best.map);
+  const map = between(chart, f, best.map, attacks);
+  const bars = barFits(chart, f, map);
   const known = bars.filter((b): b is number => b !== null);
   const good = known.length ? known.filter((b) => b > 0.4).length / known.length : 0;
   const rival = Math.max(0, ...all.filter((x) => x.map.shift !== top.map.shift || x.map.per !== top.map.per || (x.map.beats === top.map.beats && !whole(x))).map((x) => x.score));
-  return { ...best.map, score: best.score, bars, sure: best.score > 0.5 && good > 0.75 && top.score - rival > 0.02 && total > 0 };
+  return { ...map, score: best.score, bars, sure: best.score > 0.5 && good > 0.75 && top.score - rival > 0.02 && total > 0 };
 }
 
 /** How well every bar agrees with the recording, to show where the two part ways. */

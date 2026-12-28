@@ -36,7 +36,7 @@ Newest at the bottom of each section. Each entry: what was chosen, and why.
 - **Hammer-ons and pull-offs** need the pitch change and a softer attack than a picked note. When the attack can't be judged because other strings are louder, the answer is "uncertain".
 - **One-fret slides are uncertain on purpose.** They are a single step in pitch, exactly like a hammer-on.
 - **One piece of advice per run**, about whatever cost the most points. Timing wins when most notes are late.
-- **Passing** needs a score and a speed that fit the piece (most often 70 points at 70 %), and in technique lessons most of the techniques.
+- **Passing** needs a score and a speed that fit the piece (80 points at 80 % speed for lessons, 70 at 70 % for riffs and songs), and in technique lessons most of the techniques.
 - **Timing follows the audio clock.** When the browser skips audio, the lost time is noticed and taken into account; output delay is measured all along, not once.
 - **Band sounds are rendered in a worker before they are needed**, so the first note isn't late.
 
