@@ -137,19 +137,26 @@ function standAlone(strip: Strip, shift: number, glyphs: Glyph[]): Glyph[] {
 /** Stems, bend arrows and bar lines go on above or below; a "1" or "7" ends within its line. */
 function passesThrough(strip: Strip, y: number, x: number): boolean {
   const { w, h, data } = strip;
+  // In a blurred picture the gap to the number below isn't white. A stem stays as dark as it was.
+  const dark = (d: number): number => {
+    let v = 0;
+    for (let px = Math.round(x) - 4; px <= x + 4; px++) v = Math.max(v, data[(y + d) * w + px] ?? 0);
+    return v;
+  };
+  const ink = Math.max(60, Math.min(dark(-4), dark(4)) * 0.45);
   const follow = (from: number, dir: number): number => {
     let px = from;
     let n = 0;
     for (let r = y + dir; r >= 0 && r < h && n < GAP * 2; r += dir, n++) {
       let next = -1;
-      for (const d of [0, -1, 1]) if (next < 0 && px + d > 0 && px + d < w && data[r * w + px + d] > 60) next = px + d;
+      for (const d of [0, -1, 1]) if (next < 0 && px + d > 0 && px + d < w && data[r * w + px + d] > ink) next = px + d;
       if (next < 0) break;
       px = next;
     }
     return n;
   };
   for (let start = Math.round(x) - 4; start <= x + 4; start++) {
-    if ((data[y * w + start] ?? 0) <= 60) continue;
+    if ((data[y * w + start] ?? 0) <= ink) continue;
     const up = follow(start, -1);
     const down = follow(start, 1);
     if (Math.min(up, down) >= 6 && up + down >= GAP * 1.12) return true;

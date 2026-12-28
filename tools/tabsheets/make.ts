@@ -17,7 +17,7 @@ const folder = resolve(process.argv[2]);
 const only = process.argv.slice(3);
 mkdirSync(folder, { recursive: true });
 const list = pieces.filter((p) => !only.length || only.includes(p.id));
-/** `shown`: what the sheet really shows, when the program chose other strings than the piece has. */
+/** `shown`: what the sheet really shows. MuseScore chooses other strings for some notes, and prints muted ones as "0". */
 const made: { file: string; piece: string; kind: string; shown?: Shown[][] }[] = [];
 const note = (file: string, piece: string, kind: string, shown?: Shown[][]): void => void made.push({ file, piece, kind, shown });
 
@@ -39,7 +39,7 @@ function shownIn(xml: string): Shown[][] {
           start = at;
           at += (num('duration') || 0) / divisions;
         }
-        if (Number.isFinite(num('string')) && !/<tie type="stop"/.test(all)) out.push({ at: start, string: num('string'), fret: num('fret'), ...(body.includes('<notehead>x') ? { dead: true } : {}) });
+        if (Number.isFinite(num('string')) && !/<tie type="stop"/.test(all)) out.push({ at: start, string: num('string'), fret: num('fret') });
       }
     }
     return out;

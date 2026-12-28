@@ -1,5 +1,5 @@
 /** Printed tabs: fret numbers on solid lines, bar lines, and whatever says how long notes are. */
-import type { Box, SheetBar, SheetNote } from '../sheet';
+import type { Box, RhythmHint, SheetBar, SheetNote } from '../sheet';
 import type { Ink } from './bitmap';
 import type { Net } from './net';
 import { findGlyphs, joinDigits, type FretNumber } from './numbers';
@@ -108,6 +108,19 @@ export interface PrintedStaff {
   numbers: number;
 }
 
+/**
+ * Stems either hang under the tab or start right at the numbers and cross the lines. Numbers on the lowest line look the
+ * same both ways, the others tell.
+ */
+function ownStems(strip: Strip, shift: number, numbers: readonly FretNumber[]): RhythmHint[] {
+  const below = stemsBelow(strip, shift, numbers);
+  const at = stemsAt(strip, shift, numbers);
+  const high = numbers.filter((n) => n.line < strip.lines && !numbers.some((m) => m.line > n.line && Math.abs(m.x + m.w / 2 - n.x - n.w / 2) < GAP * 0.55));
+  const touched = high.filter((n) => at.some((r) => Math.abs(r.x - n.x) < GAP * 0.55)).length;
+  if (high.length > 1 && touched >= high.length * 0.6) return at;
+  return at.length > below.length ? at : below;
+}
+
 export function readPrinted(page: Ink, staff: Staff, notes: Staff | null, net: Net, pageNumber: number): PrintedStaff {
   const lean = leanIn(page, staff);
   const strip = cutStrip(page, staff, 4.2, 5, lean);
@@ -130,7 +143,7 @@ export function readPrinted(page: Ink, staff: Staff, notes: Staff | null, net: N
   const edges = lines.filter((l) => l.x > startLine + GAP * 0.8);
   const music = numbers.map((n) => toNote(n, strip, shift, pageNumber));
   markTechniques(strip, shift, music, numbers);
-  const own = notes ? [] : [stemsBelow(strip, shift, numbers), stemsAt(strip, shift, numbers)].sort((a, b) => b.length - a.length)[0];
+  const own = notes ? [] : ownStems(strip, shift, numbers);
   const rhythm = notes ? stemsFrom(page, notes, strip, numbers) : own.length >= Math.max(2, columnsOf(numbers) * 0.4) ? own : [];
   // Where there is a staff of notes, the time signature stands there, and rarely on the tab as well.
   const written = (notes ? meterAbove(page, notes, net) : undefined) ?? meter;

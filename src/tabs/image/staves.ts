@@ -139,19 +139,61 @@ export function findStaves(g: Ink): Staff[] {
   }
   seeds.sort((a, b) => b.score - a.score);
 
-  const staves: Staff[] = [];
+  let staves: Staff[] = [];
   const covered = (s: number, y: number, gap: number): boolean =>
     staves.some((t) => {
       const i = t.xs.findIndex((x) => Math.abs(x - (s + 0.5) * strip) < strip);
       return i >= 0 && y > t.top[i] - gap * 1.2 && y < t.top[i] + (t.lines - 1) * t.gap[i] + gap * 0.5;
     });
-  for (const seed of seeds) {
-    if (staves.length > 60) break;
-    if (covered(seed.s, seed.y, seed.gap)) continue;
-    const staff = follow(seed, fills, strip, h);
-    if (staff) staves.push(staff);
+  const collect = (skip: readonly number[]): void => {
+    for (const seed of seeds) {
+      if (staves.length > 60) break;
+      if (skip.some((g) => near(g, seed.gap, 0.06)) || covered(seed.s, seed.y, seed.gap)) continue;
+      const staff = follow(seed, fills, strip, h);
+      if (staff) staves.push(staff);
+    }
+  };
+  collect([]);
+  // Every second line of two staves can look like one big staff. The other staves on the page tell.
+  const big = staves.filter((s) => staves.filter((t) => near(t.gap[0] * 2, s.gap[0], 0.04)).length > 1);
+  if (big.length > 0) {
+    staves = staves.filter((s) => !big.includes(s));
+    collect(big.map((s) => s.gap[0]));
   }
-  return dropDoubles(mergeSideways(dropDoubles(staves))).sort((a, b) => a.top[0] - b.top[0] || a.x0 - b.x0);
+  const all = dropDoubles(mergeSideways(dropDoubles(staves))).sort((a, b) => a.top[0] - b.top[0] || a.x0 - b.x0);
+  return all.map((s) => asOthers(g, s, all));
+}
+
+const near = (a: number, b: number, off: number): boolean => Math.abs(a / b - 1) < off;
+
+/**
+ * The tabs of a page have equally many lines. One that seems to have a line more or less is hidden under beams or
+ * numbers, or has a row of dashes next to it.
+ */
+function asOthers(g: Ink, staff: Staff, all: readonly Staff[]): Staff {
+  const alike = all.filter((s) => near(s.gap[0], staff.gap[0], 0.03));
+  const count = (n: number): number => alike.filter((s) => s.lines === n).length;
+  const usual = [6, 4, 7, 5, 8].reduce((a, b) => (count(b) > count(a) ? b : a));
+  if (staff.lines === usual || count(usual) < 2 || count(usual) < count(staff.lines) * 1.5 || Math.abs(usual - staff.lines) !== 1) return staff;
+  /** Share of the way that has ink, thick or thin, where line `k` would run. */
+  const along = (k: number): number => {
+    let on = 0;
+    let n = 0;
+    for (let x = staff.x0 + 2; x < staff.x1 - 2; x += 2) {
+      const l = lineAt(staff, x);
+      const y = Math.round(l.top + k * l.gap);
+      n++;
+      if ([-1, 0, 1].some((d) => (g.data[(y + d) * g.w + x] ?? 0) > 90)) on++;
+    }
+    return on / Math.max(1, n);
+  };
+  if (usual > staff.lines) {
+    const above = along(-1);
+    const below = along(staff.lines);
+    if (Math.max(above, below) < 0.6) return staff;
+    return { ...staff, lines: usual, top: above > below ? staff.top.map((t, i) => t - staff.gap[i]) : staff.top };
+  }
+  return { ...staff, lines: usual, top: along(0) < along(staff.lines - 1) ? staff.top.map((t, i) => t + staff.gap[i]) : staff.top };
 }
 
 /** From one find, walk left and right strip by strip, letting position and spacing drift. */

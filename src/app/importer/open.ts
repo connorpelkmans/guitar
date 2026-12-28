@@ -82,6 +82,9 @@ interface Picture {
 }
 
 const LARGEST = 3200;
+/** Long screenshots may be longer than that, up to what a canvas holds, as long as they have no more pixels than a photo. */
+const PIXELS = 7.7e6;
+const LONGEST = 16000;
 
 /** Any picture Chrome can show, the right way up, as pixels. */
 async function decode(file: Blob): Promise<ImageData> {
@@ -105,7 +108,8 @@ async function decode(file: Blob): Promise<ImageData> {
     }
     source = img;
   }
-  const scale = Math.min(1, LARGEST / Math.max(source.width, source.height));
+  const long = Math.max(source.width, source.height);
+  const scale = Math.min(1, LONGEST / long, Math.max(LARGEST / long, Math.sqrt(PIXELS / (source.width * source.height))));
   const canvas = document.createElement('canvas');
   canvas.width = Math.max(1, Math.round(source.width * scale));
   canvas.height = Math.max(1, Math.round(source.height * scale));

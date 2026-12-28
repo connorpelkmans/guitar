@@ -43,8 +43,9 @@ describe('pictures of tabs', () => {
     timed.forEach((bar, i) => expect(bar.moments.map((m) => m.at)).toEqual([...new Set(own.bars[i].notes.map((n) => n.at))].sort((a, b) => a - b)));
   });
 
-  // Each of these was once misread: chords and half notes taken for time signatures, crowded strings not taken for lines, ...
-  test.each(['f7-changes.gp-tab', 'g5-fire-exit.lily-plain', 'k3-silent-night.lily-tab', 'f8-strumming.typed-small', 'f8-strumming.muse-both', 'k1-ode-to-joy.muse-both'])('%s: every note in its bar', (name) => {
+  // Each of these was once misread: chords and half notes taken for time signatures, crowded strings or strings under beams
+  // not taken for lines, a row of dashes taken for a string, a long screenshot shrunk too far, ...
+  test.each(['q3-half-past-summer.lily-tab', 'q5-glass-elevator.typed-courier', 'q2-city-on-mute.typed-dark', 'q2-city-on-mute.gp-both', 'f7-changes.gp-tab', 'g5-fire-exit.lily-plain', 'k3-silent-night.lily-tab', 'f8-strumming.typed-small', 'f8-strumming.muse-both', 'k1-ode-to-joy.muse-both'])('%s: every note in its bar', (name) => {
     const { sheet } = read(name);
     const own = pieces.find((p) => p.id === name.split('.')[0])!;
     if (name.includes('.muse')) expect(pitches(sheet.bars)).toEqual(pitches(own.bars));
@@ -53,6 +54,18 @@ describe('pictures of tabs', () => {
     if (!name.includes('.muse')) return;
     const { timed } = sheetToChart(sheet, { id: 'x', path: 'riffs' });
     timed.forEach((bar, i) => expect(bar.moments.map((m) => m.at), `bar ${i + 1}`).toEqual([...new Set(own.bars[i].notes.map((n) => n.at))].sort((a, b) => a - b)));
+  });
+
+  test('stems that cross the lines: half notes have two, dotted ones a dot', () => {
+    const own = pieces.find((p) => p.id === 'h5-shape')!;
+    const { timed } = sheetToChart(read('h5-shape.lily-tab').sheet, { id: 'x', path: 'riffs' });
+    timed.forEach((bar, i) => expect(bar.moments.map((m) => m.at), `bar ${i + 1}`).toEqual([...new Set(own.bars[i].notes.map((n) => n.at))].sort((a, b) => a - b)));
+  });
+
+  test('a "1" in a blurred stack of numbers is no stem', () => {
+    const p = photo(load('h4-counting.lily-tab'), new Rng(2003));
+    const { sheet } = readPicture(inkOf(p.rgba, p.w, p.h), nets);
+    expect(notesOf(sheet.bars)).toEqual(truth('h4-counting'));
   });
 
   test('repeat signs with first and second endings', () => {

@@ -24,11 +24,13 @@ export interface PictureResult {
 }
 
 const LARGEST = 2600;
+/** A long screenshot of a phone may be taller, as long as it isn't more work than a page. */
+const PIXELS = 4.8e6;
 const ONLY_NOTES = 'From a picture I read notes, rhythm, slides, hammer-ons and pull-offs. Bends, vibrato and palm mutes are up to you: click a note and choose how it’s played.';
 
 export function readPicture(source: Ink, nets: Nets, page = 0, pieces: readonly TextPiece[] = []): PictureResult {
   let ink = source;
-  const scale = Math.min(1, LARGEST / Math.max(ink.w, ink.h));
+  const scale = Math.min(1, Math.max(LARGEST / Math.max(ink.w, ink.h), Math.sqrt(PIXELS / (ink.w * ink.h))));
   if (scale < 1) ink = turn(ink, 0, scale);
   // Upright first. Only when that gives little, the picture may be lying on its side.
   const tries: (() => { ink: Ink; quarters: number; angle: number })[] = [
