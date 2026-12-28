@@ -47,7 +47,7 @@ export function schedule(bars: readonly number[], seed: string, shots: readonly 
   if (last.shot !== 'wide' && end - last.time > least * 2) {
     let b = bars.length - 1;
     while (b > 0 && bars[b] > end - least) b--;
-    if (b > 0 && bars[b] > last.time + least * 0.8) {
+    if (b > 0 && bars[b] >= last.time + least) {
       last.end = bars[b];
       cuts.push({ time: bars[b], end, shot: 'wide' });
     }

@@ -63,11 +63,22 @@ function lacquer(p: Paint, map: DataTexture | null, color?: string): MeshPhysica
   });
 }
 
+/** The last few shapes: a new paint job needs no new wood. */
+const shapes = new Map<string, GuitarShape>();
+function shapeOf(model: GuitarModel, choice: GuitarChoice): GuitarShape {
+  const key = `${model.id}/${choice.guard}`;
+  const shape = shapes.get(key) ?? shapeGuitar(model, choice);
+  shapes.delete(key);
+  shapes.set(key, shape);
+  if (shapes.size > 4) shapes.delete(shapes.keys().next().value!);
+  return shape;
+}
+
 /** Builds the model in its colours. `size` is the width of the paint texture. */
 export function buildGuitar(choice: GuitarChoice, size = 768): Built {
   const model = modelOf(choice.model);
   const paint = paintOf(choice.paint);
-  const shape = shapeGuitar(model, choice);
+  const shape = shapeOf(model, choice);
   const line = outlineOf(model);
   const [x0, y0, w, h] = shape.area;
   const area = { x0, y0, w, h, depth: (x: number, y: number) => depth(line, x, y) };
@@ -76,8 +87,9 @@ export function buildGuitar(choice: GuitarChoice, size = 768): Built {
   const hasBack = !!paint.back || (!!paint.wood && paint.clear);
   const back = paint.back ? texture(paintBody(paint, area, size / 2, Math.round(th / 2), true), size / 2, Math.round(th / 2)) : front;
   const neckTint = model.neck === 'mahogany' && paint.back?.tint ? paint.back.tint : undefined;
-  const neckTex = texture(paintPlank(model.neck, 768, 96, 480, 70, neckTint ? lighten(neckTint) : undefined), 768, 96, true);
-  const boardTex = texture(paintPlank(model.board, 768, 96, 480, 64), 768, 96, true);
+  const long = Math.min(768, size);
+  const neckTex = texture(paintPlank(model.neck, long, long / 8, 480, 70, neckTint ? lighten(neckTint) : undefined), long, long / 8, true);
+  const boardTex = texture(paintPlank(model.board, long, long / 8, 480, 64), long, long / 8, true);
   const metal = new MeshStandardMaterial(METALS[choice.hardware]);
   const guardKind = choice.guard === 'none' ? 'black' : choice.guard;
   const patterned = guardKind === 'tortoise' || guardKind === 'pearl';

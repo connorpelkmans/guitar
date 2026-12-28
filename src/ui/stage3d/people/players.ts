@@ -225,8 +225,11 @@ export function reachFor(m: GuitarModel, h: Hold, push = 0): Reach {
   const xs = tips.map((q) => q.p.x);
   const x = (Math.min(...xs) + Math.max(...xs)) / 2;
   const w = boardWidth(m, x) / 2;
-  return { knuckles: v(x + 2, -w - 13 + mean * 0.28 - (flat ? 2 : 0), boardZ(m, x, 0) + (flat ? 6 : 14)), tips, flat };
+  return { knuckles: v(x + 2, -w - 13 + mean * (n === 4 ? 0.45 : 0.28) - (flat ? 2 : 0), boardZ(m, x, 0) + (flat ? 6 : 14)), tips, flat };
 }
+
+/** The way the fretting hand points from the wrist, on the guitar. */
+const HAND_UP = new Vector3(-0.1, 0.88, 0.42).normalize();
 
 export interface Placement {
   /** Bridge in the person's resting space, metres. */
@@ -248,7 +251,7 @@ abstract class StringPlayer extends Musician {
 
   constructor(person: Person, at: Vector3, facing: number, readonly guitar: Built, readonly place: Placement, strapColor: string | null) {
     super(person, at, facing);
-    this.toBody.makeRotationFromQuaternion(new Quaternion().setFromAxisAngle(v(0, 1, 0), -place.forward).multiply(new Quaternion().setFromAxisAngle(v(0, 0, 1), place.up)).multiply(new Quaternion().setFromAxisAngle(v(1, 0, 0), -place.back))).setPosition(place.at);
+    this.toBody.makeRotationFromQuaternion(turnOf(place)).setPosition(place.at);
     this.guitar.group.matrixAutoUpdate = false;
     this.root.add(this.guitar.group);
     const s = strapPoints(guitar.model);
@@ -323,15 +326,34 @@ abstract class StringPlayer extends Musician {
   }
 }
 
-/** Puts the instrument against this person's belly. */
+const turnOf = (p: Pick<Placement, 'up' | 'forward' | 'back'>): Quaternion =>
+  new Quaternion().setFromAxisAngle(v(0, 1, 0), -p.forward).multiply(new Quaternion().setFromAxisAngle(v(0, 0, 1), p.up)).multiply(new Quaternion().setFromAxisAngle(v(1, 0, 0), -p.back));
+
+/**
+ * Puts the instrument against this person's belly. Whoever has shorter arms does what players do:
+ * neck up, body further round to the right, until the first fret is in reach.
+ */
 export function placeFor(person: Person, m: GuitarModel, seated: boolean): Placement {
   const t = measure(person.mesh.geometry.getAttribute('position').array);
   const tall = person.info.height / 1.8;
   const bass = m.family === 'Bass';
   const y = (seated ? 1.1 : bass ? 1.03 : 1.07) * tall;
-  const x = seated ? -0.17 : bass ? -0.17 : -0.13;
-  const belly = Math.max(t.front(x + 0.06, y), t.front(0, y), t.front(0.1, y + 0.05), t.front(-0.12, y - 0.05));
-  return { at: v(x, y, belly + m.thick * 0.001 + (seated ? 0.012 : 0.022)), up: seated ? 0.2 : bass ? 0.3 : 0.27, forward: seated ? 0.16 : 0.2, back: seated ? 0.16 : 0.1 };
+  const bone = (n: string): Vector3 => v(...person.rest.find((r) => r.name === n)!.p);
+  const shoulder = bone('L_UpperArm');
+  const arm = shoulder.distanceTo(bone('L_Forearm')) + bone('L_Forearm').distanceTo(bone('L_Hand'));
+  const palm = bone('L_Hand').distanceTo(bone('L_Finger2'));
+  const last = stringCount(m) - 1;
+  const far = reachFor(m, { time: 0, until: 0, anchor: 1, presses: [{ finger: 1, string: last, fret: 1 }], bend: 0, vibrato: false }).knuckles;
+  let best: Placement | null = null;
+  for (let k = 0; k <= 14; k++) {
+    const x = (seated ? -0.17 : bass ? -0.17 : -0.13) - k * 0.006;
+    const belly = Math.max(t.front(x + 0.06, y), t.front(0, y), t.front(0.1, y + 0.05), t.front(-0.12, y - 0.05));
+    best = { at: v(x, y, belly + m.thick * 0.001 + (seated ? 0.012 : 0.022)), up: (seated ? 0.2 : bass ? 0.3 : 0.27) + k * 0.026, forward: (seated ? 0.16 : 0.2) - k * 0.004, back: seated ? 0.16 : 0.1 };
+    const q = turnOf(best);
+    const wrist = far.clone().multiplyScalar(0.001).add(HAND_UP.clone().multiplyScalar(-palm)).applyQuaternion(q).add(best.at);
+    if (wrist.distanceTo(shoulder) < arm * 0.95) break;
+  }
+  return best!;
 }
 
 const pickShape = (): BufferGeometry => {

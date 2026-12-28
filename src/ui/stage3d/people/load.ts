@@ -1,5 +1,6 @@
+/// <reference types="vite/client" />
 /** Reads the people made by tools/people/convert.ts. The file layout is described there. */
-import { Bone, BufferAttribute, BufferGeometry, DoubleSide, Matrix4, MeshStandardMaterial, Quaternion, Skeleton, SkinnedMesh, SRGBColorSpace, TextureLoader, Vector2, Vector3, type Texture } from 'three';
+import { Bone, BufferAttribute, BufferGeometry, DoubleSide, Matrix4, MeshStandardMaterial, Quaternion, Skeleton, SkinnedMesh, SRGBColorSpace, TextureLoader, Vector2, Vector3, type Material, type Texture } from 'three';
 import type { RestBone } from './rig';
 import { personOf, type PersonInfo } from './who';
 
@@ -45,28 +46,8 @@ export interface Person {
   dispose(): void;
 }
 
-const folder = (): string => `${import.meta.env.BASE_URL}people/`;
-
-export async function loadPerson(id: string): Promise<Person> {
-  const info = personOf(id);
-  const response = await fetch(`${folder()}${info.id}.bin`);
-  if (!response.ok) throw new Error(`Could not load ${info.name}.`);
-  const { bones: rest, geometry } = readPerson(await response.arrayBuffer());
-  const loader = new TextureLoader();
-  const picture = async (part: string, color: boolean): Promise<Texture> => {
-    const t = await loader.loadAsync(`${folder()}${info.id}-${part}.webp`);
-    // The coordinates were written for pictures that start at the bottom.
-    t.flipY = true;
-    if (color) t.colorSpace = SRGBColorSpace;
-    t.anisotropy = 4;
-    return t;
-  };
-  const [body, bodyN, face, faceN, hair] = await Promise.all([picture('body', true), picture('body-n', false), picture('head', true), picture('head-n', false), info.hair ? picture('hair', true) : null]);
-  const materials = [
-    new MeshStandardMaterial({ map: body, normalMap: bodyN, roughness: 0.82, metalness: 0 }),
-    new MeshStandardMaterial({ map: face, normalMap: faceN, normalScale: new Vector2(0.8, 0.8), roughness: 0.56, metalness: 0 }),
-    new MeshStandardMaterial({ map: hair, roughness: 0.62, alphaTest: 0.36, side: DoubleSide, alphaToCoverage: true }),
-  ];
+/** Hangs the skin on its bones. */
+export function assemble(info: PersonInfo, rest: RestBone[], geometry: BufferGeometry, materials: Material[]): Person {
   const bones = rest.map((r) => {
     const b = new Bone();
     b.name = r.name;
@@ -93,6 +74,37 @@ export async function loadPerson(id: string): Promise<Person> {
       geometry.dispose();
       mesh.skeleton.dispose();
       for (const m of materials) m.dispose();
+    },
+  };
+}
+
+const folder = (): string => `${import.meta.env.BASE_URL}people/`;
+
+export async function loadPerson(id: string): Promise<Person> {
+  const info = personOf(id);
+  const response = await fetch(`${folder()}${info.id}.bin`);
+  if (!response.ok) throw new Error(`Could not load ${info.name}.`);
+  const { bones: rest, geometry } = readPerson(await response.arrayBuffer());
+  const loader = new TextureLoader();
+  const picture = async (part: string, color: boolean): Promise<Texture> => {
+    const t = await loader.loadAsync(`${folder()}${info.id}-${part}.webp`);
+    // The coordinates were written for pictures that start at the bottom.
+    t.flipY = true;
+    if (color) t.colorSpace = SRGBColorSpace;
+    t.anisotropy = 4;
+    return t;
+  };
+  const [body, bodyN, face, faceN, hair] = await Promise.all([picture('body', true), picture('body-n', false), picture('head', true), picture('head-n', false), info.hair ? picture('hair', true) : null]);
+  const materials = [
+    new MeshStandardMaterial({ map: body, normalMap: bodyN, roughness: 0.82, metalness: 0 }),
+    new MeshStandardMaterial({ map: face, normalMap: faceN, normalScale: new Vector2(0.8, 0.8), roughness: 0.56, metalness: 0 }),
+    new MeshStandardMaterial({ map: hair, roughness: 0.62, alphaTest: 0.36, side: DoubleSide, alphaToCoverage: true }),
+  ];
+  const person = assemble(info, rest, geometry, materials);
+  return {
+    ...person,
+    dispose() {
+      person.dispose();
       for (const t of [body, bodyN, face, faceN, hair]) t?.dispose();
     },
   };

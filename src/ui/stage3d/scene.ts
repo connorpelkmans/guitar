@@ -129,7 +129,7 @@ export class StageScene {
 
   private spots(): { you: Vector3; bass: Vector3; singer: Vector3; second: Vector3; drums: Vector3 } {
     return this.who.setting === 'small'
-      ? { you: v(this.who.singer || this.who.drums !== 'none' ? 0.35 : 0.1, 0, 0.35), bass: v(-2, 0, 0), singer: v(-0.95, 0, 0.55), second: v(2, 0, 0), drums: v(1.75, 0, -0.1) }
+      ? { you: v(this.who.singer || this.who.drums !== 'none' ? 0.35 : 0.1, 0, 0.35), bass: v(-2, 0, 0), singer: v(-0.95, 0, 0.55), second: v(2, 0, 0), drums: v(2, 0, -0.1) }
       : { you: v(1.2, 0, 1.0), bass: v(-1.95, 0, 0.35), singer: v(-0.4, 0, 1.15), second: v(2.95, 0, 0.2), drums: v(0.15, RISER, -2.35) };
   }
 
