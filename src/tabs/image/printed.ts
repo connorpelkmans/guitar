@@ -1,0 +1,244 @@
+/** Printed tabs: fret numbers on solid lines, bar lines, and whatever says how long notes are. */
+import type { Box, SheetBar, SheetNote } from '../sheet';
+import type { Ink } from './bitmap';
+import type { Net } from './net';
+import { findGlyphs, joinDigits, type FretNumber } from './numbers';
+import type { Staff } from './staves';
+import { stemsBelow, stemsFrom } from './stems';
+import { GAP, cutStrip, nudge, type Strip } from './strip';
+import { markTechniques } from './marks';
+
+export interface BarLine {
+  x: number;
+  /** Repeat dots on the right (start) or left (end). */
+  start: boolean;
+  end: boolean;
+  /** Thin + thick, or two lines. */
+  double: boolean;
+}
+
+/** Columns that are inked all the way from the top line to the bottom one. */
+export function findBarLines(strip: Strip, shift: number): BarLine[] {
+  const { w, data } = strip;
+  const y0 = strip.top + shift;
+  const y1 = y0 + (strip.lines - 1) * GAP;
+  const full: { x: number; to: number }[] = [];
+  const cover = new Float32Array(w);
+  for (let x = 0; x < w; x++) {
+    let good = 0;
+    for (let y = y0 + 1; y < y1; y++) {
+      const v = Math.max(data[y * w + x], x > 0 ? data[y * w + x - 1] : 0, x < w - 1 ? data[y * w + x + 1] : 0);
+      if (v > 80) good++;
+    }
+    cover[x] = good / (y1 - y0 - 1);
+  }
+  for (let x = 0; x < w; x++) {
+    if (cover[x] < 0.93) continue;
+    const last = full[full.length - 1];
+    if (last && x - last.to <= 1) last.to = x;
+    else full.push({ x, to: x });
+  }
+  const groups: { x: number; to: number; n: number }[] = [];
+  for (const f of full) {
+    const last = groups[groups.length - 1];
+    if (last && f.x - last.to < GAP * 0.8) {
+      last.to = f.to;
+      last.n++;
+    } else groups.push({ ...f, n: 1 });
+  }
+  const dot = (x: number): boolean => {
+    // Two dots, a space or two apart, each with paper around it.
+    const at = (y: number): boolean => {
+      let ink = 0;
+      let n = 0;
+      let around = 0;
+      let m = 0;
+      for (let dy = -5; dy <= 5; dy++) for (let dx = -5; dx <= 5; dx++) {
+        const px = Math.round(x + dx);
+        const py = Math.round(y + dy);
+        if (px < 0 || px >= w) continue;
+        const v = data[py * w + px];
+        const r = Math.hypot(dx, dy);
+        if (r < 2) {
+          ink += v;
+          n++;
+        } else if (r > 4 && r < 5.6 && Math.abs(dy) < 5) {
+          around += v;
+          m++;
+        }
+      }
+      return ink / n > 130 && around / m < 70;
+    };
+    const mid = (y0 + y1) / 2;
+    return [1, 0.5, 1.5].some((d) => at(mid - d * GAP) && at(mid + d * GAP));
+  };
+  const near = (from: number, dir: number): boolean => {
+    for (let d = 3; d < GAP * 1.1; d++) if (dot(from + dir * d)) return true;
+    return false;
+  };
+  return groups.map((g) => ({ x: (g.x + g.to) / 2, start: near(g.to, 1), end: near(g.x, -1), double: g.n > 1 || g.to - g.x > 5 }));
+}
+
+const DOUBT = {
+  faint: 'I’m not sure about this number.',
+  brackets: 'In brackets on the sheet. It may be a held or very soft note.',
+  crowded: 'Numbers close together. This could be one fret or two notes.',
+};
+/** Below this the player is asked to have a look. */
+const SURE = 0.86;
+
+export interface PrintedStaff {
+  bars: SheetBar[];
+  meter?: [number, number];
+  /** Share of numbers read with confidence, to tell a tab from something else. */
+  quality: number;
+  numbers: number;
+}
+
+export function readPrinted(page: Ink, staff: Staff, notes: Staff | null, net: Net, pageNumber: number): PrintedStaff {
+  const strip = cutStrip(page, staff, 4.2, 5);
+  const shift = nudge(strip);
+  const glyphs = findGlyphs(strip, net);
+  const lines = findBarLines(strip, shift);
+  let numbers = joinDigits(glyphs);
+  const firstX = strip.fromPageX(staff.x0);
+  const lastX = strip.fromPageX(staff.x1);
+
+  // Left edge, clef and time signature come before the music.
+  const startLine = lines[0] && lines[0].x < firstX + GAP * 3 ? lines[0].x : firstX;
+  const { from, meter } = readHead(strip, shift, startLine, net);
+  numbers = numbers.filter((n) => n.x + n.w / 2 > from && n.x < lastX + GAP * 0.5 && !lines.some((l) => Math.abs(l.x - n.x - n.w / 2) < 3 && n.sure < 0.9));
+
+  const bars: SheetBar[] = [];
+  const edges = lines.filter((l) => l.x > startLine + GAP * 0.8);
+  const music = numbers.map((n) => toNote(n, strip, shift, pageNumber));
+  markTechniques(strip, shift, music, numbers);
+  const below = notes ? [] : stemsBelow(strip, shift, numbers);
+  const rhythm = notes ? stemsFrom(page, notes, strip, numbers) : below.length >= Math.max(2, columnsOf(numbers) * 0.4) ? below : [];
+  const written = meter ?? (notes ? meterAbove(page, notes, net) : undefined);
+  let x0 = from;
+  let open = lines[0] && Math.abs(lines[0].x - startLine) < 1 && lines[0].start;
+  const close = (x1: number, line: BarLine | null): void => {
+    const inside = music.filter((n) => n.x + n.w / 2 >= x0 && n.x + n.w / 2 < x1);
+    if (inside.length > 0 || (x1 - x0 > GAP * 2.5 && line)) {
+      const a = strip.toPage(x0, strip.top - GAP);
+      const b = strip.toPage(x1, strip.top + (strip.lines - 1) * GAP + GAP);
+      const bar: SheetBar = { x0, x1, notes: inside, chords: [], rhythm: rhythm.filter((r) => r.x >= x0 - 2 && r.x < x1), box: { page: pageNumber, x: a.x, y: Math.min(a.y, b.y - 1), w: b.x - a.x, h: Math.abs(b.y - a.y) } };
+      if (open) bar.repeatStart = true;
+      if (line?.end) bar.repeatEnd = 2;
+      bars.push(bar);
+      open = false;
+    }
+    x0 = x1;
+    if (line?.start) open = true;
+  };
+  for (const l of edges) close(l.x, l);
+  if (music.some((n) => n.x > x0)) close(lastX, null);
+  const good = numbers.filter((n) => n.sure > 0.8).length;
+  return { bars, meter: written, quality: numbers.length ? good / numbers.length : 0, numbers: numbers.length };
+}
+
+const columnsOf = (numbers: readonly FretNumber[]): number => {
+  let n = 0;
+  let last = -Infinity;
+  for (const f of numbers) if (f.x - last > GAP * 0.6) {
+    n++;
+    last = f.x;
+  }
+  return n;
+};
+
+function toNote(n: FretNumber, strip: Strip, shift: number, page: number): SheetNote {
+  const y = strip.top + shift + (n.line - 1) * GAP;
+  const a = strip.toPage(n.x - 1.5, y - GAP * 0.55);
+  const b = strip.toPage(n.x + n.w + 1.5, y + GAP * 0.55);
+  const box: Box = { page, x: a.x, y: a.y, w: b.x - a.x, h: b.y - a.y };
+  const doubt = n.sure < SURE ? DOUBT.faint : n.crowded ? DOUBT.crowded : n.brackets ? DOUBT.brackets : undefined;
+  return { line: n.line, fret: n.fret, x: n.x, w: n.w, box, ...(n.dead ? { dead: true } : {}), ...(doubt ? { doubt } : {}) };
+}
+
+/** Skips the TAB sign and reads a time signature standing on the lines. */
+function readHead(strip: Strip, shift: number, startLine: number, net: Net): { from: number; meter?: [number, number] } {
+  const { w, h, data } = strip;
+  const y0 = strip.top + shift;
+  const window = new Uint8Array(net.w * net.h);
+  /** Best digit around a spot, looking at things `zoom` times larger than fret numbers. */
+  const digit = (cx: number, cy: number, zoom: number): { c: number; p: number } => {
+    let best = { c: -1, p: 0 };
+    for (const dy of [-0.3, -0.15, 0, 0.15, 0.3]) {
+      for (let j = 0; j < net.h; j++) for (let i = 0; i < net.w; i++) {
+        let v = 0;
+        let n = 0;
+        for (let b = 0; b < 2; b++) for (let a = 0; a < 2; a++) {
+          const px = Math.round(cx + (i + (a + 0.5) / 2 - net.w / 2) * zoom);
+          const py = Math.round(cy + dy * GAP + (j + (b + 0.5) / 2 - net.h / 2) * zoom);
+          if (px >= 0 && py >= 0 && px < w && py < h) v += data[py * w + px];
+          n++;
+        }
+        window[j * net.w + i] = v / n;
+      }
+      const p = net.run(window);
+      for (let c = 0; c < 10; c++) if (p[c] > best.p) best = { c, p: p[c] };
+    }
+    return best;
+  };
+  let from = startLine + GAP * 0.2;
+  // The clef is ink on several lines at once, close to the left edge, taller than any number.
+  const tall = (x: number): number => {
+    let n = 0;
+    for (let y = y0 + 4; y < y0 + 5 * GAP - 3; y++) {
+      const off = (y - y0) % GAP;
+      if (off > 3 && off < GAP - 3 && data[y * w + x] > 90) n++;
+    }
+    return n;
+  };
+  let clefEnd = -1;
+  for (let x = Math.round(startLine + 3); x < startLine + GAP * 4.2 && x < w; x++) if (tall(x) >= 9) clefEnd = x;
+  let clefRun = 0;
+  for (let x = Math.round(startLine + 3); x <= clefEnd; x++) if (tall(x) >= 6) clefRun++;
+  if (clefEnd > 0 && clefRun >= 7) from = clefEnd + 3;
+
+  let found: { x: number; n: number; d: number; p: number } | null = null;
+  for (const [zoom, up, down] of [[1.9, 1.5, 3.5], [2.3, 1.3, 3.7], [1.5, 1.7, 3.3], [1.25, 1.95, 3.05]] as const) {
+    for (let x = Math.round(startLine + GAP * 0.7); x < from + GAP * 4 && x < w; x += 2) {
+      const low = digit(x, y0 + down * GAP, zoom);
+      if (low.p < 0.8 || ![2, 4, 8].includes(low.c)) continue;
+      const high = digit(x, y0 + up * GAP, zoom);
+      if (high.p < 0.8 || high.c < 2) continue;
+      const p = low.p * high.p;
+      if (!found || p > found.p) found = { x, n: high.c, d: low.c, p };
+    }
+  }
+  if (found && found.p > 0.75) return { from: found.x + GAP * 0.75, meter: [found.n, found.d] };
+  return { from };
+}
+
+/** The time signature on the staff of notes: two digits, each two spaces tall, right after the clef. */
+function meterAbove(page: Ink, notes: Staff, net: Net): [number, number] | undefined {
+  const strip = cutStrip(page, notes, GAP, GAP);
+  const { w, h, data } = strip;
+  const window = new Uint8Array(net.w * net.h);
+  const digit = (cx: number, cy: number): { c: number; p: number } => {
+    let best = { c: -1, p: 0 };
+    for (const zoom of [2, 2.4, 2.8]) for (const dy of [-2, 0, 2]) {
+      for (let j = 0; j < net.h; j++) for (let i = 0; i < net.w; i++) {
+        const px = Math.round(cx + (i + 0.5 - net.w / 2) * zoom);
+        const py = Math.round(cy + dy + (j + 0.5 - net.h / 2) * zoom);
+        // Only this digit: the other one stands right above or below.
+        window[j * net.w + i] = px < 0 || py < 0 || px >= w || py >= h || Math.abs(py - cy) > GAP * 1.02 ? 0 : data[py * w + px];
+      }
+      const p = net.run(window);
+      for (let c = 0; c < 10; c++) if (p[c] > best.p) best = { c, p: p[c] };
+    }
+    return best;
+  };
+  let found: { n: number; d: number; p: number } | null = null;
+  for (let x = GAP * 2.5; x < GAP * 9 && x < w; x += 3) {
+    const low = digit(x, strip.top + 3 * GAP);
+    if (low.p < 0.8 || ![2, 4, 8].includes(low.c)) continue;
+    const high = digit(x, strip.top + GAP);
+    if (high.p < 0.8 || high.c < 2) continue;
+    if (!found || low.p * high.p > found.p) found = { n: high.c, d: low.c, p: low.p * high.p };
+  }
+  return found && found.p > 0.75 ? [found.n, found.d] : undefined;
+}

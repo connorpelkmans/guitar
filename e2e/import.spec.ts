@@ -3,7 +3,7 @@ import { autoPlay, guitarPro, openWithSim, profile, readKv } from './helpers';
 
 test('a Guitar Pro file: choose the track, read what is different, play it, remove it', async ({ page }) => {
   await openWithSim(page, '/path/riffs');
-  await page.getByRole('button', { name: /Add My Own Song/ }).click();
+  await page.getByRole('button', { name: /Add a Song/ }).click();
   await page.getByTestId('file').setInputFiles({ name: 'garage.gp', mimeType: 'application/octet-stream', buffer: guitarPro() });
   await expect(page.getByText('Standard · 11 notes')).toBeVisible({ timeout: 20_000 });
   await expect(page.getByText(/This track is tuned D A D G B E/)).toBeVisible();
@@ -28,7 +28,7 @@ test('a Guitar Pro file: choose the track, read what is different, play it, remo
 });
 
 test('a file that is not music is explained', async ({ page }) => {
-  await openWithSim(page, '/import/fingerstyle');
+  await openWithSim(page, '/add/fingerstyle');
   await page.getByTestId('file').setInputFiles({ name: 'notes.xml', mimeType: 'text/xml', buffer: Buffer.from('<?xml version="1.0"?><html></html>') });
   await expect(page.getByRole('alert')).toContainText('can’t read that file', { timeout: 20_000 });
 });

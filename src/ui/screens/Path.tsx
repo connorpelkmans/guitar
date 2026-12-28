@@ -56,7 +56,13 @@ export function Path(props: { id: string }): ReactNode {
               </div>
             </section>
           )}
-          <div><Button kind="quiet" onClick={() => go(`/import/${path.id}`)}>+ Add My Own Song (Guitar Pro, MusicXML)</Button></div>
+          {own.length === 0 && (
+            <section className="stack tight">
+              <h2>My Own Songs</h2>
+              <p className="soft">Got a tab? A photo, a PDF, typed text or a Guitar Pro file becomes a song you can play here.</p>
+            </section>
+          )}
+          <div><Button onClick={() => go(`/add/${path.id}`)}>+ Add a Song</Button></div>
         </div>
       </div>
     </main>

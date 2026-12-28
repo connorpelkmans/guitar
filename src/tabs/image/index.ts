@@ -1,0 +1,108 @@
+/** One picture in, a tab sheet out. */
+import { SheetError, type Sheet } from '../sheet';
+import { readTextTab } from '../text';
+import { quarter, turn, type Ink } from './bitmap';
+import type { TextPiece } from '../pdftext';
+import type { Net } from './net';
+import { readPrinted, type PrintedStaff } from './printed';
+import { dropLedgers, findStaves, leanOf, type Staff } from './staves';
+import { isTyped, readTyped } from './typed';
+
+export interface Nets {
+  print: Net;
+  mono: Net;
+}
+
+export interface PictureResult {
+  sheet: Sheet;
+  /** The straightened picture the boxes refer to: how it was turned. */
+  turned: { scale: number; quarters: number; angle: number; w: number; h: number };
+  kind: 'typed' | 'printed';
+}
+
+const LARGEST = 2600;
+
+export function readPicture(source: Ink, nets: Nets, page = 0, pieces: readonly TextPiece[] = []): PictureResult {
+  let ink = source;
+  const scale = Math.min(1, LARGEST / Math.max(ink.w, ink.h));
+  if (scale < 1) ink = turn(ink, 0, scale);
+  // Upright first. Only when that gives little, the picture may be lying on its side.
+  const tries: (() => { ink: Ink; quarters: number; angle: number })[] = [
+    () => ({ ink, quarters: 0, angle: leanOf(ink).angle }),
+    ...([1, 3] as const).map((quarters) => () => {
+      const side = quarter(ink, quarters === 1);
+      return { ink: side, quarters, angle: leanOf(side).angle };
+    }),
+  ];
+  let best: (PictureResult & { score: number }) | null = null;
+  let failure: Error | null = null;
+  for (const make of tries) {
+    if (best && best.score >= 6) break;
+    const t = make();
+    try {
+      const straight = Math.abs(t.angle) < 0.0015 ? t.ink : turn(t.ink, -t.angle);
+      const r = readUpright(straight, nets, page);
+      if (!best || r.score > best.score) best = { ...r, turned: { scale, quarters: t.quarters, angle: t.angle, w: straight.w, h: straight.h } };
+    } catch (e) {
+      failure ??= e as Error;
+    }
+  }
+  void pieces;
+  if (!best) throw failure ?? new SheetError('I can’t find a tab in this picture.');
+  return best;
+}
+
+function readUpright(ink: Ink, nets: Nets, page: number): { sheet: Sheet; kind: 'typed' | 'printed'; score: number } {
+  const all = findStaves(ink).map((s) => dropLedgers(ink, s));
+  const tabs = all.filter((s) => s.lines === 6);
+  const typedOnes = tabs.filter((s) => isTyped(ink, s));
+  if (typedOnes.length > 0 && typedOnes.length >= tabs.length * 0.5) return readTypedPage(ink, tabs, nets, page);
+
+  if (tabs.length === 0) {
+    if (all.some((s) => s.lines === 4)) throw new SheetError('This looks like a tab with four lines, so it’s for a bass. FretCoach listens to a six-string guitar.');
+    if (all.some((s) => s.lines === 7 || s.lines === 8)) throw new SheetError('This tab has more than six lines. FretCoach listens to a six-string guitar.');
+    if (all.some((s) => s.lines === 5)) throw new SheetError('I only see notes on five lines, no tab. A MusicXML or Guitar Pro file of this piece would work.');
+    throw new SheetError('I can’t find the six lines of a tab in this picture. Try a sharper or closer one, taken straight from above.');
+  }
+  const read = tabs.map((s): PrintedStaff & { staff: Staff } => ({ ...readPrinted(ink, s, notesAbove(s, all), nets.print, page), staff: s }));
+  // Notes on six ledger-heavy lines, tables and forms can look like a tab. Real ones are full of clear numbers.
+  const good = read.filter((r) => r.numbers === 0 || r.quality > 0.45);
+  const numbers = good.reduce((a, r) => a + r.numbers, 0);
+  if (numbers === 0) throw new SheetError('I found the lines of a tab, but no fret numbers I can read. A sharper picture may help.');
+  const sheet: Sheet = { spacing: 'engraved', bars: good.flatMap((r) => r.bars), remarks: [], meter: good.find((r) => r.meter)?.meter };
+  return { sheet, kind: 'printed', score: good.reduce((a, r) => a + r.numbers * r.quality, 0) };
+}
+
+/** The staff of notes that belongs to a tab: right above it, same width. */
+function notesAbove(tab: Staff, all: readonly Staff[]): Staff | null {
+  const gap = tab.gap[0];
+  const near = all.filter((s) => s !== tab && s.top[0] < tab.top[0] && tab.top[0] - (s.top[0] + (s.lines - 1) * s.gap[0]) < gap * 14 && Math.min(s.x1, tab.x1) - Math.max(s.x0, tab.x0) > (tab.x1 - tab.x0) * 0.6);
+  const closest = near.sort((a, b) => b.top[0] - a.top[0])[0];
+  return closest && closest.lines !== 6 ? closest : closest && closest.gap[0] < gap * 0.85 ? closest : null;
+}
+
+function readTypedPage(ink: Ink, staves: Staff[], nets: Nets, page: number): { sheet: Sheet; kind: 'typed'; score: number } {
+  const typed = readTyped(ink, staves, nets.mono);
+  const sheet = readTextTab(typed.rows.join('\n'));
+  let sum = 0;
+  let n = 0;
+  for (const bar of sheet.bars) for (const note of bar.notes) {
+    if (note.row === undefined) continue;
+    const digits = note.dead || note.fret < 10 ? 1 : 2;
+    let low = 1;
+    for (let c = 0; c < digits; c++) low = Math.min(low, typed.sure[note.row]?.[note.x + c] ?? 1);
+    if (low < 0.8 && !note.doubt) note.doubt = 'I’m not sure about this number.';
+    const at = typed.at(note.row, note.x);
+    note.box = { page, x: at.x - typed.cell.w / 2, y: at.y - typed.cell.h * 0.5, w: typed.cell.w * digits, h: typed.cell.h };
+    sum += low;
+    n++;
+  }
+  for (const bar of sheet.bars) {
+    const row = bar.notes[0]?.row;
+    if (row === undefined) continue;
+    const a = typed.at(row, bar.x0);
+    const top = typed.at(row - bar.notes[0].line + 1, bar.x0);
+    bar.box = { page, x: a.x - typed.cell.w / 2, y: top.y - typed.cell.h * 0.5, w: (bar.x1 - bar.x0) * typed.cell.w, h: typed.cell.h * 6 };
+  }
+  return { sheet, kind: 'typed', score: sum };
+}

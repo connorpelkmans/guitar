@@ -15,7 +15,7 @@ export function Home(): ReactNode {
   const firstOpen = CHORD_ORDER.find((c) => !app.progress.chords[c]?.passes) ?? 'Em';
   const start = due[0]?.chord ?? firstOpen;
   const items = app.progress.items;
-  useKeys({ d: () => go(`/doctor/${start}`), ...Object.fromEntries(PATHS.map((p, i) => [String(i + 1), () => go(`/path/${p.id}`)])) });
+  useKeys({ a: () => go('/add'), d: () => go(`/doctor/${start}`), ...Object.fromEntries(PATHS.map((p, i) => [String(i + 1), () => go(`/path/${p.id}`)])) });
 
   return (
     <main className="screen">
@@ -67,6 +67,13 @@ export function Home(): ReactNode {
             </div>
           );
         })}
+      </section>
+      <section className="addband">
+        <div className="grow">
+          <h2>Play Your Own Songs</h2>
+          <span className="soft">Add a tab as a photo, PDF, text or Guitar Pro file, and it becomes a song you can play here.</span>
+        </div>
+        <Button hotkey="A" onClick={() => go('/add')}>Add a Song</Button>
       </section>
       <nav className="tools" aria-label="Tools">
         <Button small kind="quiet" onClick={() => go('/tuner')}>Tuner</Button>

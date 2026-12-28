@@ -1,0 +1,330 @@
+/**
+ * Finds tab staves: evenly spaced lines, solid as in print or made of dashes as in typed tabs. Works in small vertical
+ * strips, so lines may lean and bend as they do on photos.
+ */
+import { turn, type Ink } from './bitmap';
+
+export interface Staff {
+  /** How many lines: 6 = guitar tab, 5 = notes, 4 = bass tab. */
+  lines: number;
+  /** Middle of each strip. */
+  xs: number[];
+  /** Top line there. */
+  top: number[];
+  /** Distance between lines there. */
+  gap: number[];
+  x0: number;
+  x1: number;
+}
+
+/** Pixels in the middle of thin horizontal strokes, weighted 0..1. */
+function thinLines(g: Ink, thick: number): Uint8Array {
+  const { w, h, data } = g;
+  const out = new Uint8Array(w * h);
+  for (let y = 1; y < h - 1; y++) {
+    const up = Math.max(0, y - thick) * w;
+    const down = Math.min(h - 1, y + thick) * w;
+    const row = y * w;
+    for (let x = 0; x < w; x++) {
+      const v = data[row + x];
+      if (v < 28) continue;
+      const rise = Math.min(v - data[up + x], v - data[down + x]);
+      if (rise > v * 0.45 && v >= data[row + x - w] && v >= data[row + x + w]) out[row + x] = 1;
+    }
+  }
+  return out;
+}
+
+/** Angle by which the picture leans, in radians: the one at which thin strokes line up best. */
+export function leanOf(g: Ink, limit = 0.21): { angle: number; strength: number } {
+  const thin = thinLines(g, Math.max(3, Math.round(g.w / 260)));
+  const px: number[] = [];
+  const py: number[] = [];
+  // Only strokes that go on for a bit: letters have none, lines and dashes do.
+  for (let y = 0; y < g.h; y++) for (let x = 0; x < g.w; x++) {
+    if (!thin[y * g.w + x]) continue;
+    let run = 0;
+    for (let k = -4; k <= 4; k++) {
+      const xx = x + k;
+      if (xx < 0 || xx >= g.w) continue;
+      if (thin[y * g.w + xx] || (y > 0 && thin[(y - 1) * g.w + xx]) || (y < g.h - 1 && thin[(y + 1) * g.w + xx])) run++;
+    }
+    if (run >= 7) {
+      px.push(x);
+      py.push(y);
+    }
+  }
+  if (px.length < 50) return { angle: 0, strength: 0 };
+  const step = Math.max(1, Math.floor(px.length / 40_000));
+  const size = g.h + g.w;
+  const bins = new Float64Array(size);
+  const score = (a: number): number => {
+    bins.fill(0);
+    const t = Math.tan(a);
+    for (let i = 0; i < px.length; i += step) {
+      const b = Math.round(py[i] - px[i] * t + g.w * 0.5);
+      if (b >= 0 && b < size) bins[b]++;
+    }
+    let s = 0;
+    for (const b of bins) s += b * b;
+    return s;
+  };
+  let best = 0;
+  const flat = score(0);
+  let top = flat * 1.02;
+  for (const [span, inc] of [[limit, 0.006], [0.006, 0.0008], [0.0008, 0.0002]]) {
+    const centre = best;
+    for (let a = centre - span; a <= centre + span; a += inc) {
+      const s = score(a);
+      if (s > top) {
+        top = s;
+        best = a;
+      }
+    }
+  }
+  const n = Math.ceil(px.length / step);
+  // A small gain can come from anything. Lines that really lean fall into place all at once.
+  if (top < flat * 1.2) return { angle: 0, strength: flat / (n * n) };
+  return { angle: best, strength: top / (n * n) };
+}
+
+export function straighten(g: Ink): { ink: Ink; angle: number } {
+  const { angle } = leanOf(g);
+  return Math.abs(angle) < 0.0015 ? { ink: g, angle: 0 } : { ink: turn(g, -angle), angle };
+}
+
+const MIN_GAP = 5;
+const MAX_GAP = 70;
+
+export function findStaves(g: Ink): Staff[] {
+  const { w, h } = g;
+  const strip = Math.max(16, Math.round(w / 48));
+  const count = Math.floor(w / strip);
+  // How much of each strip is covered by a thin stroke, row by row. The rows next to it count too: lines lean and wobble.
+  const fills: Float32Array[] = [];
+  const thin = thinLines(g, Math.max(3, Math.round(w / 260)));
+  for (let s = 0; s < count; s++) {
+    const f = new Float32Array(h);
+    for (let y = 1; y < h - 1; y++) {
+      let n = 0;
+      for (let x = s * strip; x < (s + 1) * strip; x++) n += thin[y * w + x] ? 1 : thin[(y - 1) * w + x] || thin[(y + 1) * w + x] ? 0.6 : 0;
+      f[y] = n / strip;
+    }
+    fills.push(f);
+  }
+  const at = (f: Float32Array, y: number): number => {
+    const r = Math.round(y);
+    return r < 0 || r >= h ? 0 : f[r];
+  };
+
+  // Where do four evenly spaced lines run? Look at stretches of the page, then follow each find sideways.
+  const stretch = Math.max(3, Math.round(count / 8));
+  const seeds: { s: number; y: number; gap: number; score: number }[] = [];
+  const gaps: number[] = [];
+  for (let p = MIN_GAP; p < Math.min(MAX_GAP, h / 4); p *= 1.025) gaps.push(p);
+  for (let s = 0; s + stretch <= count; s += Math.max(1, Math.floor(stretch / 2))) {
+    const f = new Float32Array(h);
+    for (let k = 0; k < stretch; k++) for (let y = 0; y < h; y++) f[y] += fills[s + k][y] / stretch;
+    const mean = f.reduce((a, b) => a + b, 0) / h;
+    for (const gap of gaps) for (let y = 1; y < h - 3 * gap; y++) {
+      if (f[y] < 0.3 || f[y] < at(f, y - 1) || f[y] < at(f, y + 1)) continue;
+      let low = f[y];
+      let between = 0;
+      for (let k = 1; k < 4 && low >= 0.3; k++) low = Math.min(low, Math.max(at(f, y + k * gap - 1) * 0.97, at(f, y + k * gap), at(f, y + k * gap + 1) * 0.97));
+      if (low < 0.3) continue;
+      for (let k = 0; k < 3; k++) between = Math.max(between, at(f, y + (k + 0.5) * gap), gap > 9 ? at(f, y + (k + 0.36) * gap) : 0, gap > 9 ? at(f, y + (k + 0.64) * gap) : 0);
+      const score = low - between - mean * 0.5;
+      if (score > 0.18) seeds.push({ s: s + Math.floor(stretch / 2), y, gap, score });
+    }
+  }
+  seeds.sort((a, b) => b.score - a.score);
+
+  const staves: Staff[] = [];
+  const covered = (s: number, y: number, gap: number): boolean =>
+    staves.some((t) => {
+      const i = t.xs.findIndex((x) => Math.abs(x - (s + 0.5) * strip) < strip);
+      return i >= 0 && y > t.top[i] - gap * 1.2 && y < t.top[i] + (t.lines - 1) * t.gap[i] + gap * 0.5;
+    });
+  for (const seed of seeds) {
+    if (staves.length > 60) break;
+    if (covered(seed.s, seed.y, seed.gap)) continue;
+    const staff = follow(seed, fills, strip, h);
+    if (staff) staves.push(staff);
+  }
+  return dropDoubles(mergeSideways(dropDoubles(staves))).sort((a, b) => a.top[0] - b.top[0] || a.x0 - b.x0);
+}
+
+/** From one find, walk left and right strip by strip, letting position and spacing drift. */
+function follow(seed: { s: number; y: number; gap: number }, fills: Float32Array[], strip: number, h: number): Staff | null {
+  const read = (s: number, y: number): number => {
+    const r = Math.round(y);
+    return r < 0 || r >= h ? 0 : fills[s][r];
+  };
+  type Cell = { y: number; gap: number };
+  const settle = (s: number, y: number, gap: number, loose: number, lines: number): Cell & { fill: number } => {
+    let best = { y, gap, fill: -1 };
+    let top = -1;
+    for (let dy = -loose; dy <= loose; dy += 0.5) for (const f of [0.97, 0.98, 0.99, 1, 1.01, 1.02, 1.03]) {
+      const yy = y + dy + ((1 - f) * gap * (lines - 1)) / 2;
+      let v = 0;
+      for (let k = 0; k < lines; k++) v += read(s, yy + k * gap * f);
+      v /= lines;
+      const score = v - Math.abs(dy) * 0.012 - Math.abs(f - 1) * 1.5;
+      if (score > top) {
+        top = score;
+        best = { y: yy, gap: gap * f, fill: v };
+      }
+    }
+    return best;
+  };
+  const walk = (from: Cell, lines: number): Map<number, Cell> => {
+    let middle = settle(seed.s, from.y, from.gap, 2, lines);
+    for (let k = 0; k < 3; k++) middle = settle(seed.s, middle.y, middle.gap, 1, lines);
+    const cells = new Map<number, Cell>([[seed.s, middle]]);
+    for (const dir of [-1, 1]) {
+      let here: Cell = middle;
+      let slope = 0;
+      let missing = 0;
+      for (let s = seed.s + dir; s >= 0 && s < fills.length && missing < 4; s += dir) {
+        const got = settle(s, here.y + slope, here.gap, 2.5, lines);
+        if (got.fill < 0.22) {
+          missing++;
+          here = { ...here, y: here.y + slope };
+          continue;
+        }
+        missing = 0;
+        slope = slope * 0.7 + (got.y - here.y) * 0.3;
+        here = { y: got.y, gap: here.gap * 0.6 + got.gap * 0.4 };
+        cells.set(s, here);
+      }
+    }
+    return cells;
+  };
+
+  // Four lines were found. Follow them, then see which neighbours run along the whole way: a real line does, a beam,
+  // a row of words or a slur doesn't.
+  let cells = walk(seed, 4);
+  if (cells.size < 4) return null;
+  let first = 0;
+  let last = 3;
+  let from: Cell = cells.get(seed.s)!;
+  const runs = (k: number): boolean => {
+    let good = 0;
+    let sum = 0;
+    let own = 0;
+    for (const [s, c] of cells) {
+      const v = Math.max(read(s, c.y + k * c.gap - 1), read(s, c.y + k * c.gap), read(s, c.y + k * c.gap + 1));
+      if (v >= 0.3) good++;
+      sum += v;
+      own += (read(s, c.y) + read(s, c.y + c.gap * (last - first))) / 2;
+    }
+    return good >= cells.size * 0.8 && sum > own * 0.6;
+  };
+  for (let changed = true; changed && last - first < 8;) {
+    changed = false;
+    // Lines are counted from the current top one.
+    if (runs(-1)) {
+      first--;
+      changed = true;
+    }
+    if (runs(last - first + (changed ? 0 : 1))) {
+      last++;
+      changed = true;
+    }
+    if (changed) {
+      const c = cells.get(seed.s)!;
+      from = { y: c.y + (first < 0 ? first * c.gap : 0), gap: c.gap };
+      last -= first;
+      first = 0;
+      cells = walk(from, last + 1);
+      if (cells.size < 4) return null;
+    }
+  }
+  const lines = last + 1;
+  const order = [...cells].sort((a, b) => a[0] - b[0]);
+  const smooth = (v: number[]): number[] => v.map((_, i) => {
+    const near = v.slice(Math.max(0, i - 2), i + 3);
+    return near.reduce((a, b) => a + b, 0) / near.length;
+  });
+  return {
+    lines, xs: order.map(([s]) => (s + 0.5) * strip), top: smooth(order.map(([, c]) => c.y)), gap: smooth(order.map(([, c]) => c.gap)),
+    x0: order[0][0] * strip, x1: (order[order.length - 1][0] + 1) * strip,
+  };
+}
+
+/** The same staff found twice: keep the one with more lines, then the longer one. */
+function dropDoubles(staves: Staff[]): Staff[] {
+  const out: Staff[] = [];
+  for (const s of [...staves].sort((a, b) => b.lines * 1e5 + b.x1 - b.x0 - (a.lines * 1e5 + a.x1 - a.x0))) {
+    const mid = (s.x0 + s.x1) / 2;
+    const own = lineAt(s, mid);
+    const twice = out.some((t) => {
+      if (Math.min(t.x1, s.x1) - Math.max(t.x0, s.x0) < 0.3 * (s.x1 - s.x0)) return false;
+      const x = Math.min(t.x1, Math.max(t.x0, mid));
+      const other = lineAt(t, x);
+      return own.top < other.top + (t.lines - 1) * other.gap + 0.3 * other.gap && own.top + (s.lines - 1) * own.gap > other.top - 0.3 * other.gap;
+    });
+    if (!twice) out.push(s);
+  }
+  return out;
+}
+
+/** Pieces of one staff that were found separately. */
+function mergeSideways(staves: Staff[]): Staff[] {
+  const out: Staff[] = [];
+  for (const s of [...staves].sort((a, b) => a.x0 - b.x0)) {
+    const before = out.find((t) => {
+      const gap = t.gap[t.gap.length - 1];
+      const end = t.top[t.top.length - 1];
+      return t.lines === s.lines && t.x1 <= s.x0 + gap * 2 && s.x0 - t.x1 < gap * 6 && Math.abs(end - s.top[0]) < gap * 0.35 && Math.abs(gap / s.gap[0] - 1) < 0.08;
+    });
+    if (before) {
+      before.xs.push(...s.xs);
+      before.top.push(...s.top);
+      before.gap.push(...s.gap);
+      before.x1 = s.x1;
+    } else out.push(s);
+  }
+  return out;
+}
+
+/** Top line and spacing at any x. */
+export function lineAt(staff: Staff, x: number): { top: number; gap: number } {
+  const { xs, top, gap } = staff;
+  let i = xs.findIndex((v) => v > x);
+  if (i < 0) i = xs.length;
+  if (i === 0) i = 1;
+  if (i === xs.length) i = xs.length - 1;
+  const f = (x - xs[i - 1]) / Math.max(1, xs[i] - xs[i - 1]);
+  const bounded = Math.max(-1.5, Math.min(2.5, f));
+  return { top: top[i - 1] + (top[i] - top[i - 1]) * bounded, gap: gap[i - 1] + (gap[i] - gap[i - 1]) * Math.max(0, Math.min(1, f)) };
+}
+
+/** How much of its length each line is really there, 0 to 1. Thin grey lines count as much as black ones. */
+export function lineCover(g: Ink, staff: Staff): number[] {
+  return Array.from({ length: staff.lines }, (_, k) => {
+    const ink: number[] = [];
+    for (let x = Math.max(0, staff.x0); x < Math.min(g.w, staff.x1); x += 2) {
+      const l = lineAt(staff, x);
+      const y = Math.round(l.top + k * l.gap);
+      let v = 0;
+      for (let d = -2; d <= 2; d++) if (y + d >= 0 && y + d < g.h) v = Math.max(v, g.data[(y + d) * g.w + x]);
+      ink.push(v);
+    }
+    const usual = [...ink].sort((a, b) => a - b)[Math.floor(ink.length * 0.6)] ?? 0;
+    const enough = Math.min(70, Math.max(22, usual * 0.5));
+    return ink.filter((v) => v > enough).length / Math.max(1, ink.length);
+  });
+}
+
+/** Low notes stand on short lines of their own. Those can look like a sixth line, but most of it is missing. */
+export function dropLedgers(g: Ink, staff: Staff): Staff {
+  const cover = lineCover(g, staff);
+  const inner = [...cover].sort((a, b) => b - a)[Math.min(3, cover.length - 1)];
+  let first = 0;
+  let last = staff.lines - 1;
+  while (last - first > 3 && cover[last] < inner * 0.72) last--;
+  while (last - first > 3 && cover[first] < inner * 0.72) first++;
+  if (first === 0 && last === staff.lines - 1) return staff;
+  return { ...staff, lines: last - first + 1, top: staff.top.map((t, i) => t + first * staff.gap[i]) };
+}

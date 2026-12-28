@@ -7,3 +7,4 @@ playwright-report
 /recordings
 /tmp
 *.tsbuildinfo
+__pycache__/

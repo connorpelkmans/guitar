@@ -340,7 +340,7 @@ export function readTextTab(raw: string): Sheet {
 
     const bars: SheetBar[] = cells.map((row, b) => {
       const { from, to } = spans[b];
-      const bar: SheetBar = { x0: from + shift, x1: to + shift, notes: [], chords: [] };
+      const bar: SheetBar = { x0: from + shift, x1: to + shift, notes: [], chords: [], row: top };
       row.forEach((text, k) => {
         const inner = text.replace(/^(\s*)[:*oO.](?=[-\s]|$)/, '$1-').replace(/[:*oO.](\s*)$/, '-$1');
         for (const n of readString(inner, lineOf(k), from + shift, say)) bar.notes.push({ ...n, row: lines[k].row, ...(crooked[b] && !n.doubt ? { doubt: DOUBT.widths } : {}) });

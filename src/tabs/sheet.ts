@@ -65,6 +65,10 @@ export interface SheetBar {
   /** Bit 0 = first ending. */
   endings?: number;
   box?: Box;
+  /** Row of the text its top line is on. */
+  row?: number;
+  /** Set by the player: what is played when, in beats. Replaces anything worked out from the spacing. */
+  fixed?: { at: number; notes: SheetNote[] }[];
 }
 
 export interface Sheet {

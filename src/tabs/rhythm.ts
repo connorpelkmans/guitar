@@ -4,7 +4,7 @@
  * Every bar has to add up, so this looks for the row of note lengths that fills the bar exactly and fits the
  * spacing (and any stems, letters or counting the sheet has) best. Shortest path over positions in the bar.
  */
-import type { SheetBar, SheetNote } from './sheet';
+import type { RhythmHint, SheetBar, SheetNote } from './sheet';
 
 /** Steps per quarter note: fits 32nds and triplets of 16ths. */
 const PER_BEAT = 24;
@@ -80,7 +80,29 @@ function offBeat(at: number, steps: number, total: number): number {
   return 0;
 }
 
+function hintFor(bar: SheetBar, m: Moment, spacing: 'even' | 'engraved'): RhythmHint | undefined {
+  const own = bar.rhythm?.filter((h) => Math.abs(h.x - m.x) <= (spacing === 'even' ? 1.01 : unitWidth(m.notes[0])));
+  return own?.sort((a, b) => Math.abs(a.x - m.x) - Math.abs(b.x - m.x))[0];
+}
+
+/** What the note lengths of a bar add up to, when the sheet shows one for every note. In quarter notes. */
+export function writtenLength(bar: SheetBar): number | null {
+  const moments = momentsOf(bar);
+  if (moments.length === 0) return null;
+  let sum = 0;
+  for (const m of moments) {
+    const options = hintFor(bar, m, 'engraved')?.options;
+    if (!options) return null;
+    sum += [...options].sort((a, b) => a[1] - b[1])[0][0];
+  }
+  return round(sum);
+}
+
 export function timeBar(bar: SheetBar, o: RhythmOptions): TimedBar {
+  if (bar.fixed) {
+    const kept = bar.fixed.filter((m) => m.at < o.beats && m.notes.length > 0);
+    return { moments: kept.map((m, i) => ({ notes: m.notes, x: m.notes[0].x, extra: 0, at: m.at, len: round((kept[i + 1]?.at ?? o.beats) - m.at) })), misfit: 0 };
+  }
   const moments = momentsOf(bar);
   const total = Math.round(o.beats * PER_BEAT);
   const n = moments.length;
@@ -95,10 +117,7 @@ export function timeBar(bar: SheetBar, o: RhythmOptions): TimedBar {
   });
   const width = bar.x1 - bar.x0 - squeezed;
   const gaps = xs.map((x, i) => Math.max(1e-6, (i + 1 < n ? xs[i + 1] : width) - x));
-  const hints = moments.map((m) => {
-    const own = bar.rhythm?.filter((h) => Math.abs(h.x - m.x) <= (o.spacing === 'even' ? 1.01 : unitWidth(m.notes[0])));
-    return own?.sort((a, b) => Math.abs(a.x - m.x) - Math.abs(b.x - m.x))[0];
-  });
+  const hints = moments.map((m) => hintFor(bar, m, o.spacing));
 
   const solve = (scale: number, lead: number): { at: number[]; cost: number } => {
     // best[i][p]: cheapest way to have note i start at p.
@@ -136,7 +155,7 @@ export function timeBar(bar: SheetBar, o: RhythmOptions): TimedBar {
           let least = Infinity;
           for (const [len, extra] of hint.options) {
             const off = Math.log2(steps / PER_BEAT / len);
-            least = Math.min(least, extra + (off > 0.01 ? (lastOne ? 0.1 : 0.9 + off * 0.8) : -off * 6));
+            least = Math.min(least, extra + (off > 0.01 ? (lastOne ? 0.45 : 0.9 + off * 0.8) : -off * 6));
           }
           cost += least * 1.6;
         }

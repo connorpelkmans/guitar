@@ -1,7 +1,6 @@
 /** Reads a file with alphaTab (MPL-2.0), fetched only when it's needed. Nothing leaves this computer. */
 import type { model } from '@coderline/alphatab';
 
-export const FILE_TYPES = '.gp,.gp3,.gp4,.gp5,.gpx,.gp7,.gp8,.xml,.musicxml,.mxl';
 const MAX_BYTES = 20 * 1024 * 1024;
 
 export async function readScore(bytes: Uint8Array): Promise<model.Score> {

@@ -281,8 +281,50 @@ td.r, th.r { text-align: right; font-variant-numeric: tabular-nums; }
 .scroll { overflow: auto; }
 
 /* import */
-.drop { display: flex; align-items: center; justify-content: center; gap: var(--gap); padding: 3.2rem 1.6rem; border-radius: var(--round); background: var(--panel); outline: 2px dashed var(--line); outline-offset: -10px; }
-.drop.small { padding: 1.2rem 1.6rem; justify-content: flex-start; outline: 0; }
+.drop { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.8rem; padding: 2.2rem 1.8rem; min-height: 24rem; text-align: center; border-radius: var(--round); background: var(--panel); outline: 2px dashed var(--line); outline-offset: -10px; }
+.kinds { list-style: none; margin: 1.1rem 0 0; padding: 0; display: grid; grid-template-columns: auto auto; gap: 0.35rem 1.2rem; text-align: left; font-size: 0.95rem; }
+.kinds li { display: contents; }
+.kinds span { color: var(--soft); }
+.pastebox { display: flex; flex-direction: column; gap: 0.7rem; min-height: 24rem; }
+.pastebox textarea { flex: 1; font: 500 0.95rem/1.35 ui-monospace, 'DejaVu Sans Mono', Consolas, Menlo, monospace; color: var(--cream); background: var(--panel); border: 0; border-radius: var(--round); padding: 1rem 1.2rem; resize: none; min-height: 14rem; }
+.pastebox textarea::placeholder { color: var(--line); opacity: 1; }
+.pastebox .btn { align-self: flex-start; }
+.addband { display: flex; align-items: center; gap: 1.4rem; padding: 1rem 1.4rem; background: var(--panel); border-radius: var(--round); }
+
+/* what I read, next to the original */
+.songbar { display: flex; flex-wrap: wrap; gap: 0.9rem 1.4rem; align-items: flex-end; }
+.songbar .field { flex-direction: column; align-items: flex-start; gap: 0.3rem; }
+.songbar .field > span { font-size: 0.86rem; color: var(--soft); }
+.songbar .field.grow { flex: 1 1 16rem; }
+.songbar .field.grow input { width: 100%; }
+.songbar input[type='number'] { width: 7rem; }
+.barcards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(23rem, 100%), 1fr)); gap: 1rem; padding-bottom: 6rem; }
+.barcard { background: var(--panel); border-radius: var(--round); padding: 0.7rem 0.9rem 0.5rem; display: flex; flex-direction: column; gap: 0.5rem; scroll-margin: 6rem; }
+.barcard.playing { box-shadow: 0 0 0 3px var(--pilot); }
+.barcard header { display: flex; align-items: center; gap: 0.6rem; min-height: 1.6rem; }
+.crop { width: 100%; max-height: 13rem; object-fit: contain; background: #fff; border-radius: 8px; }
+.snippet { margin: 0; padding: 0.6rem 0.8rem; background: var(--bg); border-radius: 8px; font: 500 0.86rem/1.25 ui-monospace, 'DejaVu Sans Mono', Consolas, Menlo, monospace; color: var(--soft); overflow-x: auto; }
+.snippet mark { background: var(--warn); color: var(--ink); border-radius: 3px; }
+.readbar { width: 100%; margin-top: auto; cursor: copy; }
+.readbar .string, .readbar .edge { stroke: var(--line); stroke-width: 1.4; }
+.readbar .beat { stroke: var(--raised); stroke-width: 2; }
+.readbar .count { font: 500 12px var(--body); fill: var(--soft); text-anchor: middle; }
+.readbar .rest { font: 500 15px var(--body); fill: var(--soft); text-anchor: middle; }
+.readbar .note { cursor: pointer; }
+.readbar .note rect { fill: var(--panel); }
+.readbar .note text { font: 600 18px var(--display); fill: var(--cream); text-anchor: middle; }
+.readbar .note:hover rect { fill: var(--hover); }
+.readbar .note.doubt rect { stroke: var(--warn); stroke-width: 1.6; stroke-dasharray: 3 2; }
+.readbar .note.doubt text { fill: var(--warn); }
+.readbar .note.on rect { fill: var(--pilot); stroke: none; }
+.readbar .note.on text { fill: var(--pilot-ink); }
+.readbar .note .q, .readbar .note.on .q { font-size: 14px; fill: var(--warn); text-anchor: start; }
+.readbar .note .how, .readbar .note.on .how { font: 500 11px var(--body); fill: var(--soft); text-anchor: start; }
+.fixbar { position: sticky; bottom: 0; display: flex; align-items: center; flex-wrap: wrap; gap: 0.6rem; margin: 0 calc(var(--side) * -1) -2rem; padding: 0.8rem var(--side); background: var(--raised); box-shadow: 0 -10px 30px rgb(0 0 0 / 0.45); z-index: 3; }
+.fixbar .btn, .fixbar select { background-color: var(--hover); }
+.fixbar .what { display: flex; flex-direction: column; min-width: 13rem; max-width: 22rem; }
+.fixbar .fret { display: flex; align-items: center; gap: 0.4rem; }
+.fixbar output { font: 700 1.9rem/1 var(--display); min-width: 2.2rem; text-align: center; }
 .drop.over { outline-color: var(--pilot); background: var(--raised); }
 .tracks { border: 0; padding: 0; margin: 0; display: grid; gap: 0.5rem; }
 .tracks legend { font: 600 1.75rem/1.2 var(--display); padding: 0; margin-bottom: 0.7rem; }
@@ -291,7 +333,7 @@ td.r, th.r { text-align: right; font-variant-numeric: tabular-nums; }
 .tracks label.off { cursor: not-allowed; color: var(--soft); background: none; box-shadow: inset 0 0 0 1px var(--hair); }
 .tracks input { width: 1.3rem; height: 1.3rem; margin: 0.15rem 0 0; }
 .tracks b, .tracks .why { display: block; }
-.import ul { margin: 0.4rem 0 0; padding-left: 1.2rem; }
+.remarks ul { margin: 0.4rem 0 0; padding-left: 1.2rem; }
 .field { display: flex; gap: 0.8rem; align-items: center; }
 
 /* echo */

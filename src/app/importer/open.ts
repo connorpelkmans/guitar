@@ -1,0 +1,176 @@
+/** Turns whatever the player hands over (files, a pasted picture, pasted text) into something to review. */
+import type { model } from '@coderline/alphatab';
+import type { PictureResult } from '../../tabs/image/index';
+import { SheetError, type Sheet } from '../../tabs/sheet';
+import { readTextTab } from '../../tabs/text';
+import { listTracks, type TrackInfo } from './convert';
+import { decodeText, detect, rtfText, wordText } from './detect';
+import { readScore } from './load';
+import type { ReadAnswer, ReadJob } from './reader.worker';
+
+export interface PageView {
+  /** The page the way it was read: straightened and upright. */
+  canvas: HTMLCanvasElement;
+}
+
+export type Opened =
+  | { kind: 'score'; name: string; score: model.Score; tracks: TrackInfo[] }
+  | { kind: 'sheet'; name: string; source: 'text' | 'picture' | 'pdf'; sheet: Sheet; pages: PageView[]; skipped: string[] };
+
+export const ACCEPT = '.gp,.gp3,.gp4,.gp5,.gpx,.gp7,.gp8,.xml,.musicxml,.mxl,.pdf,.txt,.tab,.crd,.btab,.md,.rtf,.docx,.html,.htm,image/*';
+const MAX_BYTES = 60 * 1024 * 1024;
+
+export type Progress = (words: string) => void;
+
+export async function openText(text: string, name = 'Pasted Tab'): Promise<Opened> {
+  return { kind: 'sheet', name, source: 'text', sheet: readTextTab(text), pages: [], skipped: [] };
+}
+
+export async function openFiles(files: readonly File[], progress: Progress): Promise<Opened> {
+  if (files.length === 0) throw new SheetError('There was no file in that.');
+  const inside = await Promise.all(files.map(async (file) => {
+    if (file.size > MAX_BYTES) throw new SheetError(`${file.name} is over 60 MB. That’s too big for a tab.`);
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    return { file, bytes, kind: detect(bytes, file.name) };
+  }));
+  for (const { file, kind } of inside) if (typeof kind === 'object') throw new SheetError(files.length > 1 ? `${file.name}: ${kind.cannot}` : kind.cannot);
+  const name = files[0].name.replace(/\.[^.]+$/, '');
+  if (inside.every((f) => f.kind === 'picture')) {
+    // Photos of a book: page 2 after page 1, page 10 after page 9.
+    const sorted = [...inside].sort((a, b) => a.file.name.localeCompare(b.file.name, undefined, { numeric: true }));
+    const pictures: Picture[] = [];
+    for (const f of sorted) pictures.push({ image: await decode(f.file) });
+    return readPictures(name, 'picture', pictures, progress);
+  }
+  if (files.length > 1) throw new SheetError('Add one file at a time. Only pictures can come as a set, one for each page.');
+  const { bytes, kind } = inside[0];
+  switch (kind) {
+    case 'empty': throw new SheetError('That file is empty.');
+    case 'score': {
+      progress('Opening the score…');
+      const score = await readScore(bytes);
+      return { kind: 'score', name, score, tracks: listTracks(score) };
+    }
+    case 'text': return openText(decodeText(bytes), name);
+    case 'rtf': return openText(rtfText(decodeText(bytes)), name);
+    case 'word': return openText(await wordText(bytes), name);
+    default: return openPages(bytes, name, progress);
+  }
+}
+
+async function openPages(bytes: Uint8Array, name: string, progress: Progress): Promise<Opened> {
+  progress('Opening the PDF…');
+  const { openPdf } = await import('./pdf');
+  const pages = await openPdf(bytes);
+  const text = pages.map((p) => p.text ?? '').join('\n\n');
+  // A typed tab saved as PDF still has all its characters: no need to look at the picture.
+  if (/[-–—|]{3}/.test(text)) {
+    try {
+      const opened = await openText(text, name);
+      if (opened.kind === 'sheet' && opened.sheet.bars.some((b) => b.notes.length)) return { ...opened, source: 'pdf' };
+    } catch {
+      // Dashes in ordinary text. Look at the pages instead.
+    }
+  }
+  const pictures = pages.map((p): Picture => ({ image: p.draw, pieces: p.pieces.map((t) => ({ str: t.str, x: t.x * p.scale, y: t.y * p.scale, w: t.w * p.scale, h: t.h * p.scale })) }));
+  return readPictures(name, 'pdf', pictures, progress);
+}
+
+interface Picture {
+  image: ImageData | (() => Promise<ImageData>);
+  pieces?: ReadJob['pieces'];
+}
+
+const LARGEST = 3200;
+
+/** Any picture Chrome can show, the right way up, as pixels. */
+async function decode(file: Blob): Promise<ImageData> {
+  let source: CanvasImageSource & { width: number; height: number };
+  try {
+    source = await createImageBitmap(file, { imageOrientation: 'from-image' });
+  } catch {
+    // SVG only opens through an image element.
+    const img = new Image();
+    const url = URL.createObjectURL(file);
+    try {
+      await new Promise((ok, no) => {
+        img.onload = ok;
+        img.onerror = no;
+        img.src = url;
+      });
+    } catch {
+      throw new SheetError('Chrome can’t open that picture. Save it as PNG or JPEG and try again.');
+    } finally {
+      URL.revokeObjectURL(url);
+    }
+    source = img;
+  }
+  const scale = Math.min(1, LARGEST / Math.max(source.width, source.height));
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.max(1, Math.round(source.width * scale));
+  canvas.height = Math.max(1, Math.round(source.height * scale));
+  const g = canvas.getContext('2d', { willReadFrequently: true })!;
+  g.imageSmoothingQuality = 'high';
+  g.drawImage(source, 0, 0, canvas.width, canvas.height);
+  return g.getImageData(0, 0, canvas.width, canvas.height);
+}
+
+/** The picture turned the way the reader turned it, so that its boxes fit. */
+function straightened(image: ImageData, t: PictureResult['turned']): HTMLCanvasElement {
+  const from = document.createElement('canvas');
+  from.width = image.width;
+  from.height = image.height;
+  from.getContext('2d')!.putImageData(image, 0, 0);
+  const canvas = document.createElement('canvas');
+  canvas.width = t.w;
+  canvas.height = t.h;
+  const g = canvas.getContext('2d')!;
+  g.fillStyle = '#fff';
+  g.fillRect(0, 0, t.w, t.h);
+  g.translate(t.w / 2, t.h / 2);
+  g.rotate(-t.angle);
+  g.scale(t.scale, t.scale);
+  g.rotate((t.quarters * Math.PI) / 2);
+  g.drawImage(from, -image.width / 2, -image.height / 2);
+  return canvas;
+}
+
+async function readPictures(name: string, source: 'picture' | 'pdf', pictures: Picture[], progress: Progress): Promise<Opened> {
+  const worker = new Worker(new URL('./reader.worker.ts', import.meta.url), { type: 'module' });
+  const pages: PageView[] = [];
+  const skipped: string[] = [];
+  const sheets: Sheet[] = [];
+  try {
+    for (const [i, p] of pictures.entries()) {
+      progress(pictures.length > 1 ? `Reading page ${i + 1} of ${pictures.length}…` : 'Reading the tab…');
+      const image = typeof p.image === 'function' ? await p.image() : p.image;
+      const answer = await new Promise<ReadAnswer>((ok, no) => {
+        worker.onmessage = (e: MessageEvent<ReadAnswer>) => ok(e.data);
+        worker.onerror = (e) => no(new Error(e.message || 'The reader stopped.'));
+        const copy = image.data.slice().buffer;
+        worker.postMessage({ page: pages.length, w: image.width, h: image.height, rgba: copy, pieces: p.pieces } satisfies ReadJob, [copy]);
+      });
+      if ('error' in answer) {
+        skipped.push(pictures.length > 1 ? `Page ${i + 1}: ${answer.error}` : answer.error);
+        continue;
+      }
+      sheets.push(answer.result.sheet);
+      pages.push({ canvas: straightened(image, answer.result.turned) });
+    }
+  } finally {
+    worker.terminate();
+  }
+  if (sheets.length === 0) throw new SheetError(pictures.length > 1 ? `I found no tab on any of the ${pictures.length} pages. ${skipped[0]}` : skipped[0]);
+  return { kind: 'sheet', name, source, sheet: joinPages(sheets), pages, skipped };
+}
+
+/** Page after page, one song. */
+export function joinPages(sheets: readonly Sheet[]): Sheet {
+  const first = sheets[0];
+  return {
+    ...first,
+    title: sheets.find((s) => s.title)?.title, artist: sheets.find((s) => s.artist)?.artist, bpm: sheets.find((s) => s.bpm)?.bpm,
+    meter: first.meter ?? sheets.find((s) => s.meter)?.meter, tuning: sheets.find((s) => s.tuning)?.tuning, capo: sheets.find((s) => s.capo)?.capo,
+    bars: sheets.flatMap((s) => s.bars), remarks: [...new Set(sheets.flatMap((s) => s.remarks))],
+  };
+}

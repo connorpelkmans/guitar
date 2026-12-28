@@ -1,7 +1,7 @@
 /** Turns a tab sheet into a chart the app can play and score. Whatever doesn't carry over is reported. */
 import { compareTuning, letters, repair, unfold, type Remark } from '../app/importer/convert';
 import { CHART_FORMAT, CHART_VERSION, barBeats, validateChart, type Chart, type ChartBar, type ChartNote } from '../engine/chart';
-import { momentsOf, timeBar, type RhythmOptions, type TimedBar } from './rhythm';
+import { momentsOf, timeBar, writtenLength, type RhythmOptions, type TimedBar } from './rhythm';
 import { STANDARD_LINES, type ChartOptions, type Sheet, type SheetBar } from './sheet';
 
 export interface TabConversion {
@@ -32,7 +32,7 @@ const median = (xs: readonly number[]): number => [...xs].sort((a, b) => a - b)[
 export function addBarLines(sheet: Sheet, beats: number): Sheet {
   const played = sheet.bars.filter((b) => b.notes.length > 0);
   const lone = played.length > 0 && played.every((b) => momentsOf(b).length > 16 || b.x1 - b.x0 > 56) && sheet.spacing === 'even';
-  if (!lone) return sheet;
+  if (!lone || sheet.bars.some((b) => b.fixed)) return sheet;
   const gaps = played.flatMap((b) => {
     const xs = momentsOf(b).map((m) => m.x);
     return xs.slice(1).map((x, i) => x - xs[i]);
@@ -77,6 +77,23 @@ const partMeter = (beats: number): [number, number] => {
 };
 const beatsOf = ([n, d]: [number, number]): number => (n * 4) / d;
 
+/**
+ * Sheets with stems say how long every note is, so most bars add up to the time signature by themselves. That is worth
+ * more than a time signature read from the picture, which may only hold for the first bar.
+ */
+function fromStems(sheet: Sheet): { meter: [number, number]; pickup?: [number, number] } | null {
+  if (sheet.spacing !== 'engraved') return null;
+  const sums = sheet.bars.map(writtenLength);
+  const known = sums.filter((s): s is number => s !== null && s > 0);
+  const usual = mode(known);
+  if (known.length < 3 || known.filter((s) => s === usual).length < Math.max(3, sheet.bars.filter((b) => b.notes.length > 1).length * 0.4)) return null;
+  const eighths = Math.round(usual * 2);
+  if (Math.abs(usual * 2 - eighths) > 0.01 || eighths < 2 || eighths > 16) return null;
+  const first = sums[0];
+  const pickup = first !== null && first < usual && Math.abs(first * 2 - Math.round(first * 2)) < 0.01 ? partMeter(first) : undefined;
+  return { meter: partMeter(usual), pickup };
+}
+
 /** Times every bar, choosing how this sheet was typed and, if it doesn't say, its time signature. */
 function timeSheet(sheet: Sheet, meters: [number, number][]): { timed: TimedBar[]; meter: [number, number]; meters: ([number, number] | undefined)[] } {
   const even = sheet.spacing === 'even';
@@ -108,8 +125,10 @@ export function sheetToChart(source: Sheet, options: ChartOptions): TabConversio
     if (bar !== undefined) set.add(bar + 1);
     found.set(text, set);
   };
-  const wanted = options.meter ?? source.meter;
-  const sheet = addBarLines(source, wanted ? (wanted[0] * 4) / wanted[1] : 4);
+  const stems = fromStems(source);
+  const wanted = options.meter ?? (stems && beatsOf(source.meter ?? [1, 64]) !== beatsOf(stems.meter) ? stems.meter : source.meter);
+  let sheet = addBarLines(source, wanted ? beatsOf(wanted) : 4);
+  if (stems?.pickup && !sheet.bars[0].meter && wanted && beatsOf(stems.pickup) < beatsOf(wanted)) sheet = { ...sheet, bars: sheet.bars.map((b, i) => (i === 0 ? { ...b, meter: stems.pickup } : b)) };
   for (const r of sheet.remarks) say(r);
 
   const { timed, meter, meters } = timeSheet(sheet, wanted ? [wanted] : [[4, 4], [3, 4]]);
