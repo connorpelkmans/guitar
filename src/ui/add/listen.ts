@@ -22,7 +22,7 @@ export function useListen(): { bar: number | null; start: (chart: Chart, from: n
       const end = line.bars[to] ?? line.seconds;
       if (!guitar.current) {
         guitar.current = new SimInput(audio.ctx!, { guitar: 7, gainDb: -5, latency: 0 });
-        guitar.current.monitor.connect(audio.master!);
+        guitar.current.monitor.connect(audio.demoGuitar);
       }
       const at = audio.ctx!.currentTime + 0.35;
       const notes = line.notes.filter((n) => n.time >= begin - 1e-3 && n.time < end - 1e-3).map((n) => ({ ...n, time: n.time - begin }));
