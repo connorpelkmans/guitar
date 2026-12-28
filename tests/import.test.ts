@@ -97,6 +97,12 @@ describe('Guitar Pro import', () => {
     const all = await run(`${seven}0.1.4 0.2.4 0.6.4 1.7.4 | 0.1.1`);
     expect(all.chart!.bars[0].notes.map((n) => [n.string, n.fret])).toEqual([[1, 0], [2, 0], [6, 0], [5, 3]]);
   });
+  it('takes unusual time signatures', async () => {
+    const { chart, blocked } = await run(`${HEAD}\\ts 17 16 ${Array.from({ length: 17 }, (_, i) => `${i % 5}.1.16`).join(' ')} | \\ts 4 4 0.1.1`);
+    expect(blocked).toBeNull();
+    expect(chart!.bars[0].notes).toHaveLength(17);
+    expect(validateChart(chart)).toEqual([]);
+  });
   it('reports what it leaves out, with the bars', async () => {
     const r = await run(`${HEAD}0.6.1 | 12.6{nh}.2 3.6.2 | 3.6{tr 5}.1`);
     expect(r.remarks.find((x) => x.text.startsWith('Harmonics'))?.bars).toEqual([2]);

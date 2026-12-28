@@ -96,6 +96,18 @@ function bestWindow(group: TabLine[], size: number, rows: string[]): TabLine[] |
   return best && best.score >= 1.1 ? best.lines : null;
 }
 
+/** The same for one line too many right above or below: all the others have names, or bar lines in the same places, and it hasn't. */
+function withoutBracket(group: TabLine[], rows: string[]): TabLine[] {
+  const bars = group.map((l) => barsIn(rows[l.row]).join());
+  for (const k of [0, group.length - 1]) {
+    const rest = group.filter((_, i) => i !== k);
+    const named = rest.every((l) => l.label) && !group[k].label;
+    const other = bars.filter((_, i) => i !== k);
+    if (named || (!group[k].label && other[0] !== '' && other.every((b) => b === other[0]) && bars[k] !== other[0])) return rest;
+  }
+  return group;
+}
+
 /** Instruments that share a number of strings with those, told apart by the names of the lines. */
 const OTHERS: Record<string, readonly number[]> = { AECG: [69, 64, 60, 67], EADG: [76, 69, 62, 55], DBGDG: [62, 59, 55, 50, 67], CGDAE: [48, 43, 38, 33, 28] };
 
@@ -125,6 +137,7 @@ function findBlocks(rows: string[]): { blocks: Block[]; odd: Map<number, number>
   let group: TabLine[] = [];
   const groups: TabLine[][] = [];
   const flush = (): void => {
+    if (group.length === 5 || group.length === 7) group = withoutBracket(group, rows);
     if (group.length) groups.push(group);
     group = [];
   };

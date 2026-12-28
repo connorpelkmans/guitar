@@ -7,13 +7,15 @@ import { USUAL } from '../sheet';
 
 /** Width of a character in the network's window. */
 const CELL = 12;
+/** Darker than this belongs to a shape. */
+const EDGE = 50;
 /** The name of a string in front of its line, and what divides the two. */
 const NAME_CHARS = new Set([...'EADGBCFeadgbcf#1234567|:-[]( )']);
 /** What can stand on a line behind the name of the string. */
 const ON_LINE = new Set([...'0123456789-|hpbrstvxXoOHPBS~/\\()<>[]{}:*=^.+T "\'ful']);
 /** Read in small print, these are the same thing. */
 const DIVIDER: Record<string, string> = { '.': ':', ';': ':', '!': '|', l: '|', I: '|' };
-const SAME: Record<string, string> = { o: '0', O: '0', _: '-', '–': '-', '—': '-' };
+const SAME: Record<string, string> = { o: '0', O: '0', _: '-', '–': '-', '—': '-', '.': '-' };
 
 export interface TypedPage {
   rows: string[];
@@ -116,7 +118,47 @@ export function gridOf(page: Ink, staff: Staff): Grid | null {
   return { cell, at, strength: even.p, local: local.p };
 }
 
-export function readTyped(page: Ink, staves: Staff[], net: Net): TypedPage {
+/** Takes out the edge of the paper, a table or a shadow: one connected shape, far taller than any character. */
+function withoutEdges(page: Ink, tall: number): Ink {
+  const { w, h } = page;
+  const seen = new Uint8Array(w * h);
+  const stack: number[] = [];
+  let data: Uint8Array | null = null;
+  // Long shapes cross one of these rows, so looking there finds them all.
+  for (let y0 = 0; y0 < h; y0 += Math.max(1, Math.floor(tall / 2))) for (let x0 = 0; x0 < w; x0++) {
+    const from = y0 * w + x0;
+    if (seen[from] || page.data[from] < EDGE) continue;
+    const shape: number[] = [];
+    let top = y0;
+    let bottom = y0;
+    seen[from] = 1;
+    stack.push(from);
+    while (stack.length) {
+      const i = stack.pop()!;
+      shape.push(i);
+      const x = i % w;
+      const y = (i - x) / w;
+      if (y < top) top = y;
+      if (y > bottom) bottom = y;
+      for (const j of [x > 0 ? i - 1 : -1, x < w - 1 ? i + 1 : -1, i - w, i + w]) if (j >= 0 && j < seen.length && !seen[j] && page.data[j] >= EDGE) {
+        seen[j] = 1;
+        stack.push(j);
+      }
+    }
+    if (bottom - top < tall) continue;
+    data ??= Uint8Array.from(page.data);
+    // Its soft outline goes too.
+    for (const i of shape) for (let dy = -3; dy <= 3; dy++) for (let dx = -3; dx <= 3; dx++) {
+      const x = (i % w) + dx;
+      const j = i + dy * w + dx;
+      if (x >= 0 && x < w && j >= 0 && j < data.length) data[j] = 0;
+    }
+  }
+  return data ? { ...page, data } : page;
+}
+
+export function readTyped(source: Ink, staves: Staff[], net: Net): TypedPage {
+  const page = withoutEdges(source, Math.max(...staves.map((s) => s.gap[0] * (s.lines + 2))));
   const grids = staves.map((s) => gridOf(page, s));
   const known = grids.filter((g) => g !== null).sort((a, b) => b.strength - a.strength);
   const middle = [...known].sort((a, b) => a.cell - b.cell)[Math.floor(known.length / 2)];

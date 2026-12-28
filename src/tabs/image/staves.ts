@@ -240,10 +240,15 @@ function follow(seed: { s: number; y: number; gap: number }, fills: Float32Array
     let sum = 0;
     let own = 0;
     for (const [s, c] of cells) {
-      const v = Math.max(read(s, c.y + k * c.gap - 1), read(s, c.y + k * c.gap), read(s, c.y + k * c.gap + 1));
-      if (v >= 0.3) good++;
+      // On photos of curved paper the next line is a little off from where the others point.
+      const off = Math.max(1, Math.round(c.gap * 0.07));
+      let v = 0;
+      for (let d = -off; d <= off; d++) v = Math.max(v, read(s, c.y + k * c.gap + d));
+      const here = (read(s, c.y) + read(s, c.y + c.gap * (last - first))) / 2;
+      // Dashes fill less than a printed line does.
+      if (v >= Math.min(0.3, here * 0.55)) good++;
       sum += v;
-      own += (read(s, c.y) + read(s, c.y + c.gap * (last - first))) / 2;
+      own += here;
     }
     return good >= cells.size * 0.8 && sum > own * 0.6;
   };

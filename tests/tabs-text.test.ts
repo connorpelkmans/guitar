@@ -205,6 +205,52 @@ E|-----------------|-----------------|`).bars[0].notes[0].doubt).toMatch(/don’
     expect(fail('G      D      Em     C\nHere are some words to sing')).toMatch(/chord names and words/);
     expect(fail(['e', 'B', 'G', 'D', 'A', 'E'].map((n) => `${n}|-----------|`).join('\n'))).toMatch(/no fret numbers/);
   });
+  it('reads lines that hold notes with ~ instead of dashes', () => {
+    expect(bars(`
+E|--0~~~~~~~~~~~~-|
+B|------1---1-----|
+G|----0---0---0---|
+D|----------------|
+A|----------------|
+E|----------------|`)[0]).toMatch(/^0:1\/0v? 0\.\d+:3\/0 .*:2\/1 .*:3\/0 .*:2\/1 .*:3\/0$/);
+  });
+  it('isn\'t thrown by triplet brackets and barre lines that touch the tab', () => {
+    const plain = `
+E|-0---1---3---1---|
+B|-----------------|
+G|-----------------|
+D|-----------------|
+A|-----------------|
+E|-3-------3-------|`;
+    const want = bars(plain);
+    expect(bars(`\n   |--3--|   |--3--|${plain}`)).toEqual(want);
+    expect(bars(`\n  CIII-------------${plain}`)).toEqual(want);
+    expect(bars(`${plain}\n   p   i   m   a`)).toEqual(want);
+  });
+  it('reads a line with a word in it like its neighbours', () => {
+    const got = bars(`
+E|-----------------|-----------------|
+B|-1---1---1---1---|-1---1---1---1---|
+G|-----------------|---(let ring)----|
+D|-2---2---2---2---|-2---2---2---2---|
+A|-3-------3-------|-3-------3-------|
+E|-----------------|-----------------|`);
+    expect(got).toHaveLength(2);
+    expect(got[1]).toBe(got[0]);
+  });
+  it('finds tuning and capo wherever they stand in the first lines', () => {
+    const sheet = readTextTab(`Paper Boat
+Tuning: D-A-D-G-B-D, Capo 4th fret
+
+D|-0---1---3---1---|
+B|-----------------|
+G|-----------------|
+D|-----------------|
+A|-----------------|
+D|-3-------3-------|`);
+    expect(sheet.capo).toBe(4);
+    expect(sheet.tuning?.map((m) => m % 12)).toEqual([2, 11, 7, 2, 9, 2]);
+  });
   it('keeps text between the lines out of the music', () => {
     const c = chartOf(`
 You should practise this slowly - it gets easier.

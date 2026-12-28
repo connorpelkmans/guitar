@@ -33,12 +33,12 @@ export interface TimedBar {
 /** Notes that start together: their numbers overlap from left to right. */
 export function momentsOf(bar: SheetBar): Moment[] {
   const out: Moment[] = [];
-  for (const n of [...bar.notes].sort((a, b) => a.x + a.w / 2 - (b.x + b.w / 2))) {
+  // Bends and vibrato make a note wide; only the number itself counts here.
+  const middle = (n: SheetNote): number => n.x + Math.min(n.w, digitsOf(n) * unitWidth(n)) / 2;
+  for (const n of [...bar.notes].sort((a, b) => middle(a) - middle(b))) {
     const last = out[out.length - 1];
-    const digits = n.dead || n.fret < 10 ? 1 : 2;
-    // Bends and vibrato make a note wide; only the number itself counts here.
-    const own = Math.min(n.w, digits * unitWidth(n));
-    const centre = n.x + own / 2;
+    const digits = digitsOf(n);
+    const centre = middle(n);
     if (last && Math.abs(centre - (last.x + unitWidth(last.notes[0]) * (1 + last.extra) / 2)) < unitWidth(n) * 0.75 && !last.notes.some((m) => m.line === n.line)) {
       last.notes.push(n);
       last.x = Math.min(last.x, n.x);
@@ -48,8 +48,9 @@ export function momentsOf(bar: SheetBar): Moment[] {
   return out;
 }
 
+const digitsOf = (n: SheetNote): number => (n.dead || n.fret < 10 ? 1 : 2);
 /** Width of one digit. Printed sheets say so with `box`; typed ones have 1. */
-const unitWidth = (n: SheetNote): number => (n.box ? n.w / (n.dead || n.fret < 10 ? 1 : 2) : 1);
+const unitWidth = (n: SheetNote): number => (n.box ? n.w / digitsOf(n) : 1);
 
 export interface RhythmOptions {
   beats: number;
@@ -197,7 +198,7 @@ export function timeBar(bar: SheetBar, o: RhythmOptions): TimedBar {
     for (const lead of xs[0] > o.lead ? [o.lead, xs[0]] : [xs[0]]) {
       const span = Math.max(1e-6, width - lead);
       const own = span / o.beats;
-      for (const columns of [own, ...[1, 1.5, 2, 3, 4, 5, 6, 8, 10, 12, 16].filter((c) => c !== own && Math.abs(c * o.beats - span) <= Math.max(1, span * 0.13))]) {
+      for (const columns of [own, ...[1, 1.5, 2, 3, 4, 5, 6, 8, 10, 12, 16].filter((c) => c !== own && Math.abs(c * o.beats - span) <= Math.max(1, span * 0.15))]) {
         const r = solve(1 / columns, lead);
         // Starting later than other bars is a rest, unless it's just a dash or two.
         const cost = r.cost + (Math.abs(columns - own) / own) * 1.5 + (lead > o.lead ? 0.15 + (lead - o.lead) / columns : 0);
