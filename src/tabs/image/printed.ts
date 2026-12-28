@@ -4,7 +4,7 @@ import type { Ink } from './bitmap';
 import type { Net } from './net';
 import { findGlyphs, joinDigits, type FretNumber } from './numbers';
 import type { Staff } from './staves';
-import { stemsBelow, stemsFrom } from './stems';
+import { stemsAt, stemsBelow, stemsFrom } from './stems';
 import { GAP, cutStrip, nudge, type Strip } from './strip';
 import { markTechniques } from './marks';
 
@@ -99,8 +99,9 @@ export function readPrinted(page: Ink, staff: Staff, notes: Staff | null, net: N
   const strip = cutStrip(page, staff, 4.2, 5);
   const shift = nudge(strip);
   const glyphs = findGlyphs(strip, net);
-  const lines = findBarLines(strip, shift);
   let numbers = joinDigits(glyphs);
+  // Bar lines keep clear of numbers; stems hang on them.
+  const lines = findBarLines(strip, shift).filter((l) => !numbers.some((n) => n.sure > 0.9 && Math.abs(n.x + n.w / 2 - l.x) < GAP * 0.4));
   const firstX = strip.fromPageX(staff.x0);
   const lastX = strip.fromPageX(staff.x1);
 
@@ -113,8 +114,8 @@ export function readPrinted(page: Ink, staff: Staff, notes: Staff | null, net: N
   const edges = lines.filter((l) => l.x > startLine + GAP * 0.8);
   const music = numbers.map((n) => toNote(n, strip, shift, pageNumber));
   markTechniques(strip, shift, music, numbers);
-  const below = notes ? [] : stemsBelow(strip, shift, numbers);
-  const rhythm = notes ? stemsFrom(page, notes, strip, numbers) : below.length >= Math.max(2, columnsOf(numbers) * 0.4) ? below : [];
+  const own = notes ? [] : [stemsBelow(strip, shift, numbers), stemsAt(strip, shift, numbers)].sort((a, b) => b.length - a.length)[0];
+  const rhythm = notes ? stemsFrom(page, notes, strip, numbers) : own.length >= Math.max(2, columnsOf(numbers) * 0.4) ? own : [];
   const written = meter ?? (notes ? meterAbove(page, notes, net) : undefined);
   let x0 = from;
   let open = lines[0] && Math.abs(lines[0].x - startLine) < 1 && lines[0].start;
@@ -192,10 +193,20 @@ function readHead(strip: Strip, shift: number, startLine: number, net: Net): { f
     }
     return n;
   };
+  // One patch of ink from there on: the first number may stand right behind it, so stop at the first bit of paper.
   let clefEnd = -1;
-  for (let x = Math.round(startLine + 3); x < startLine + GAP * 4.2 && x < w; x++) if (tall(x) >= 9) clefEnd = x;
   let clefRun = 0;
-  for (let x = Math.round(startLine + 3); x <= clefEnd; x++) if (tall(x) >= 6) clefRun++;
+  let paper = 0;
+  for (let x = Math.round(startLine + 4); x < startLine + GAP * 4.5 && x < w; x++) {
+    const n = tall(x);
+    if (n >= 3) {
+      if (clefEnd < 0 && x > startLine + GAP * 2.2) break;
+      if (clefEnd > 0 && paper > 3) break;
+      clefEnd = x;
+      paper = 0;
+      if (n >= 6) clefRun++;
+    } else paper++;
+  }
   if (clefEnd > 0 && clefRun >= 7) from = clefEnd + 3;
 
   let found: { x: number; n: number; d: number; p: number } | null = null;

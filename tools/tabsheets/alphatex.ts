@@ -33,5 +33,6 @@ export function alphaTex(chart: Chart): string | null {
     }
     return out;
   }).join('| ');
-  return `\\title "${chart.title}" \\artist "${chart.composer}" \\tempo ${chart.bpm} \\tuning (E4 B3 G3 D3 A2 E2)\n.\n${body}`;
+  const quote = (text: string): string => `"${text.replace(/"/g, "'")}"`;
+  return `\\title ${quote(chart.title)} \\artist ${quote(chart.composer)} \\tempo ${chart.bpm} \\tuning (E4 B3 G3 D3 A2 E2)\n.\n${body}`;
 }

@@ -1,6 +1,6 @@
 /**
  * Reads test sheets and compares with the pieces they were printed from.
- *   npx tsx tools/tabsheets/score.ts <folder from make.ts> [--photo] [--only text] [--verbose]
+ *   npx tsx tools/tabsheets/score.ts <folder from make.ts> [--photo] [--only text] [--pieces a,b] [--not text] [--verbose]
  */
 import { readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -97,9 +97,12 @@ export const line = (name: string, t: Tally): string =>
 if (process.argv[1]?.endsWith('score.ts')) {
   const folder = resolve(process.argv[2]);
   const has = (f: string): boolean => process.argv.includes(f);
-  const only = has('--only') ? process.argv[process.argv.indexOf('--only') + 1] : '';
+  const value = (f: string): string => (has(f) ? process.argv[process.argv.indexOf(f) + 1] : '');
+  const only = value('--only');
+  const not = value('--not');
+  const some = value('--pieces').split(',').filter(Boolean);
   const nets = loadNets();
-  const list = (JSON.parse(readFileSync(join(folder, 'sheets.json'), 'utf8')) as { file: string; piece: string; kind: string; shown?: ChartBar['notes'][] }[]).filter((s) => s.file.includes(only));
+  const list = (JSON.parse(readFileSync(join(folder, 'sheets.json'), 'utf8')) as { file: string; piece: string; kind: string; shown?: ChartBar['notes'][] }[]).filter((s) => s.file.includes(only) && !(not && s.file.includes(not)) && (!some.length || some.includes(s.piece)));
   const kinds = new Map<string, Tally>();
   const all = empty();
   let ms = 0;

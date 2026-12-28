@@ -6,6 +6,8 @@ import type { Staff } from './staves';
 import { GAP, cutStrip, type Strip } from './strip';
 
 const DARK = 95;
+/** Two beams with a line of the staff between them run together. */
+const THICK = 12;
 
 interface Stem {
   x: number;
@@ -53,11 +55,11 @@ function strokes(strip: Strip, x: number, y0: number, y1: number, least: number)
   for (let y = Math.max(0, y0); y <= Math.min(strip.h - 1, y1); y++) {
     if (data[y * w + x] > DARK) run++;
     else {
-      if (run >= least) n++;
+      if (run >= least) n += run >= THICK ? 2 : 1;
       run = 0;
     }
   }
-  return n + (run >= least ? 1 : 0);
+  return n + (run >= THICK ? 2 : run >= least ? 1 : 0);
 }
 
 const centres = (numbers: readonly FretNumber[]): number[] => {
@@ -72,7 +74,7 @@ const centres = (numbers: readonly FretNumber[]): number[] => {
 const leftOf = (numbers: readonly FretNumber[], c: number): number => Math.min(...numbers.filter((n) => Math.abs(n.x + n.w / 2 - c) < GAP * 0.55).map((n) => n.x));
 
 const OPTIONS: Record<number, [number, number][]> = {
-  0: [[1, 0], [2, 0.4], [1.5, 0.8], [3, 0.9]],
+  0: [[1, 0], [2, 0.18], [1.5, 0.8], [3, 0.9]],
   1: [[0.5, 0], [0.75, 0.8], [1 / 3, 0.9], [2 / 3, 1.2], [1, 1.1]],
   2: [[0.25, 0], [0.375, 0.9], [0.5, 1.1], [1 / 6, 1.1], [1 / 3, 1.4]],
   3: [[0.125, 0], [0.25, 1.1]],
@@ -101,15 +103,52 @@ export function stemsBelow(strip: Strip, shift: number, numbers: readonly FretNu
   if (stems.length === 0) return [];
   const lengths = stems.map((s) => s.to - s.from).sort((a, b) => a - b);
   const usual = lengths[Math.floor(lengths.length * 0.7)];
-  const floor = stems.map((s) => s.to).sort((a, b) => a - b)[Math.floor(stems.length * 0.7)];
-  void floor;
   return stems.map((s): RhythmHint => {
     const short = s.to - s.from < usual * 0.72;
     const tip = s.to;
     const count = beams(strip, s.x, tip - Math.round(GAP * 1.35), tip + 3, 3);
-    const dot = dotBeside(strip, s.x, s.from - 2, s.to);
+    const dot = dotBeside(strip, s.x, s.from - 2, s.to + Math.round(GAP * 0.45));
     return { x: leftOf(numbers, s.c), options: weigh(count, dot, short && count === 0 ? 'half' : null) };
   });
+}
+
+/** Tabs whose stems start right at the numbers, up or down, crossing the lines. */
+export function stemsAt(strip: Strip, shift: number, numbers: readonly FretNumber[]): RhythmHint[] {
+  const { w, h, data } = strip;
+  const out: RhythmHint[] = [];
+  const lineY = (n: FretNumber): number => strip.top + shift + (n.line - 1) * GAP;
+  for (const c of centres(numbers)) {
+    const own = numbers.filter((n) => Math.abs(n.x + n.w / 2 - c) < GAP * 0.55).map(lineY);
+    let best: (Stem & { up: boolean }) | null = null;
+    for (const up of [false, true]) {
+      const y = up ? Math.min(...own) : Math.max(...own);
+      const y0 = Math.max(0, up ? 0 : y + 6);
+      const y1 = Math.min(h - 1, up ? y - 6 : h - 1);
+      for (let x = Math.round(c) - 5; x <= c + 5; x++) {
+        if (x < 6 || x >= w - 6) continue;
+        const r = runIn(strip, x, y0, y1);
+        if (!r || r.to - r.from < GAP * 1.2 || (up ? y1 - r.to : r.from - y0) > GAP * 0.55) continue;
+        if (!best || r.to - r.from > best.to - best.from + 1) best = { x, ...r, up };
+      }
+    }
+    if (!best) continue;
+    // Paper on both sides near the number, or it isn't a line. Two lines close together are a half note.
+    const y = best.up ? best.to - 4 : best.from + 4;
+    const across: number[] = [];
+    let inside = false;
+    for (let x = Math.round(c) - 9; x <= c + 9; x++) {
+      const on = Math.min(data[(y - 1) * w + x] ?? 0, data[y * w + x] ?? 0, data[(y + 1) * w + x] ?? 0) > 60;
+      if (on && !inside) across.push(x);
+      inside = on;
+    }
+    if (across.length === 0 || across.length > 2) continue;
+    best = { ...centred(strip, best), up: best.up };
+    const tip = best.up ? best.from : best.to;
+    const side = across.length === 2 ? 0 : best.up ? beams(strip, best.x, tip - 3, tip + Math.round(GAP * 1.35), 3) : beams(strip, best.x, tip - Math.round(GAP * 1.35), tip + 3, 3);
+    const dot = dotBeside(strip, best.x, Math.min(...own) - GAP, Math.max(...own) + GAP) || dotBeside(strip, best.x, tip - GAP * 0.45, tip + GAP * 0.45);
+    out.push({ x: leftOf(numbers, c), options: weigh(side, dot, across.length === 2 ? 'half' : null) });
+  }
+  return out;
 }
 
 /** Beams or flags at the far end of a stem: look a few pixels to either side. */
@@ -124,7 +163,7 @@ function beams(strip: Strip, x: number, y0: number, y1: number, least: number): 
 
 function dotBeside(strip: Strip, x: number, y0: number, y1: number): boolean {
   const { w, h, data } = strip;
-  for (let y = Math.max(6, y0); y < Math.min(h - 6, y1 + 2); y++) for (let dx = 4; dx <= GAP * 1.1; dx++) {
+  for (let y = Math.max(6, Math.round(y0)); y < Math.min(h - 6, y1 + 2); y++) for (let dx = 4; dx <= GAP * 1.1; dx++) {
     const px = Math.round(x + dx);
     if (px >= w - 6) break;
     if (data[y * w + px] < 150) continue;

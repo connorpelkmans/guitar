@@ -93,7 +93,10 @@ export function writtenLength(bar: SheetBar): number | null {
   for (const m of moments) {
     const options = hintFor(bar, m, 'engraved')?.options;
     if (!options) return null;
-    sum += [...options].sort((a, b) => a[1] - b[1])[0][0];
+    const [first, second] = [...options].sort((a, b) => a[1] - b[1]);
+    // Under a tab, half notes often look just like quarters.
+    if (second && second[1] - first[1] < 0.3) return null;
+    sum += first[0];
   }
   return round(sum);
 }
