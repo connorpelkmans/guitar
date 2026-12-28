@@ -24,6 +24,8 @@ export interface Timing {
   spreadMs: number;
   taps: number;
   at: string;
+  /** What the browser said the speakers lag by at that moment, ms. Headphones today, speakers tomorrow: the difference is allowed for. */
+  outputMs?: number;
 }
 
 export interface ItemProgress {
@@ -166,9 +168,10 @@ export const getState = (): AppState => state;
 
 /** Seconds between a sound leaving the app and the note played to it being heard back. */
 export function timingOffset(): number {
-  if (state.timing) return state.timing.offsetMs / 1000;
+  const out = audio.outputDelay;
+  if (state.timing) return state.timing.offsetMs / 1000 + (state.timing.outputMs === undefined ? 0 : out - state.timing.outputMs / 1000);
   // Not calibrated: what the browser says about both directions, plus the detector's own few milliseconds.
-  return audio.status.outputLatency + (audio.status.inputLatency ?? 0.01) + 0.01;
+  return out + (audio.status.inputLatency ?? 0.01) + 0.01;
 }
 
 export function useApp(): AppState {

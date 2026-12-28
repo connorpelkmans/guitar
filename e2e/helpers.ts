@@ -20,7 +20,7 @@ export async function openWithSim(page: Page, path = '/', extra: Kv = {}): Promi
   const kv: Kv = {
     settings: { input: { kind: 'sim', deviceId: 'sim', label: 'Simulated Guitar', channel: 0 }, simAudible: false },
     'profile:sim': profile,
-    'timing:sim': { offsetMs: 28, spreadMs: 5, taps: 12, at: new Date().toISOString() },
+    'timing:sim': { offsetMs: 28, spreadMs: 5, taps: 12, at: new Date().toISOString(), outputMs: 0 },
     ...extra,
   };
   await page.evaluate(async (entries) => {

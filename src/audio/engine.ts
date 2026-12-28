@@ -5,7 +5,7 @@ import AnalysisWorker from './analysis.worker?worker';
 import type { RigReport } from './rig.worklet';
 import rigUrl from './rig.worklet.ts?worker&url';
 import type { Rig } from './rig/state';
-import { SimInput } from './simInput';
+import { SIM_LATENCY, SimInput } from './simInput';
 
 export type InputKind = 'device' | 'sim';
 
@@ -127,7 +127,28 @@ export class AudioEngine {
   /** The moment on the audio clock that is coming out of the speakers right now. */
   get heardTime(): number {
     if (!this.ctx) return 0;
-    return this.ctx.currentTime - (this.ctx.outputLatency || this.ctx.baseLatency || 0);
+    return this.ctx.currentTime - this.outputDelay;
+  }
+
+  /**
+   * Seconds from the audio clock to the speakers. Chrome doesn't know it at first and wavers later,
+   * so this is the middle of what it said in the last seconds.
+   */
+  get outputDelay(): number {
+    if (!this.ctx) return 0;
+    const s = [...this.delays].sort((a, b) => a - b);
+    return s.length ? s[s.length >> 1] : this.ctx.outputLatency || this.ctx.baseLatency || 0;
+  }
+
+  private readonly delays: number[] = [];
+
+  private measureDelay(): void {
+    const now = this.ctx?.state === 'running' ? this.ctx.outputLatency : 0;
+    if (!(now > 0 && now < 1)) return;
+    this.delays.push(now);
+    if (this.delays.length > 15) this.delays.shift();
+    // Only for showing it, so small changes don't matter.
+    if (Math.abs(this.outputDelay - this.status.outputLatency) > 0.003) this.setStatus({ outputLatency: this.outputDelay });
   }
 
   /** Must be called from a click or key press the first time (browser rule). */
@@ -169,7 +190,8 @@ export class AudioEngine {
     this.monitorGain.connect(this.listen.input);
     this.simMonitor.connect(this.listen.input);
     if (this.rig) this.setRig(this.rig);
-    this.setStatus({ contextRate: ctx.sampleRate, outputLatency: ctx.outputLatency || ctx.baseLatency });
+    this.setStatus({ contextRate: ctx.sampleRate, outputLatency: this.outputDelay });
+    setInterval(() => this.measureDelay(), 200);
     if (this.profile) this.command({ type: 'profile', profile: this.profile });
   }
 
@@ -212,7 +234,7 @@ export class AudioEngine {
     this.capture!.port.postMessage({ channel: 0 });
     this.setStatus({
       kind: 'sim', state: 'on', problem: null, label: 'Simulated Guitar', deviceId: 'sim', channels: 1, channel: 0,
-      deviceRate: this.ctx!.sampleRate, processingStuck: [], inputLatency: null,
+      deviceRate: this.ctx!.sampleRate, processingStuck: [], inputLatency: SIM_LATENCY,
     });
   }
 
@@ -250,7 +272,7 @@ export class AudioEngine {
       this.setStatus({
         state: 'on', problem: null, kind: 'device', label: track.label || 'Audio input', deviceId: s.deviceId ?? deviceId ?? '',
         channels: s.channelCount ?? 1, channel, deviceRate: s.sampleRate ?? null, processingStuck: stuck,
-        inputLatency: s.latency ?? null, outputLatency: this.ctx!.outputLatency || this.ctx!.baseLatency,
+        inputLatency: s.latency ?? null, outputLatency: this.outputDelay,
       });
     } catch (e) {
       const name = (e as DOMException).name;
@@ -334,7 +356,7 @@ export class AudioEngine {
   /** From the string to your ears through the browser, milliseconds. `sure`: Chrome told us both halves. */
   get throughDelay(): { ms: number; sure: boolean } {
     const into = this.status.inputLatency;
-    const out = this.ctx ? this.ctx.outputLatency || this.ctx.baseLatency : this.status.outputLatency;
+    const out = this.outputDelay;
     const rig = this.rig?.on && this.ctx ? this.rigReport.delay / this.ctx.sampleRate : 0;
     return { ms: ((into ?? 0.01) + out + rig) * 1000, sure: into !== null && out > 0 };
   }

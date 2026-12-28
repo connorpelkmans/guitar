@@ -32,6 +32,8 @@ class CaptureProcessor extends AudioWorkletProcessor {
       this.peaks[c] = p;
     }
     const source = input[this.channel];
+    // A block has to be one piece: after a gap of the browser's making, start a new one.
+    if (this.fill > 0 && currentFrame > this.frame + this.fill) this.fill = 0;
     if (this.fill === 0) this.frame = currentFrame;
     for (let i = 0; i < n; i++) this.buffer[this.fill++] = source ? source[i] : 0;
     if (this.fill >= this.size) {

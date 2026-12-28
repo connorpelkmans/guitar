@@ -34,7 +34,7 @@ export function Echo(): ReactNode {
       else {
         if (!output) synth.current?.on(m.midi, m.velocity);
         // What you hear: from picking the string to the synth leaving the speakers.
-        const lag = (audio.time - m.playedAt) * 1000 + (output ? 0 : status.outputLatency * 1000);
+        const lag = (audio.time - m.playedAt) * 1000 + (output ? 0 : audio.outputDelay * 1000);
         setHeard({ midi: m.midi, lag, at: m.playedAt });
         setLags((all) => [...all, lag].slice(-50));
       }

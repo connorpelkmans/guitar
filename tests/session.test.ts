@@ -21,6 +21,22 @@ function run(x: Float32Array, commands: Command[], startFrame = 96_000, block = 
 const only = <T extends SessionEvent['type']>(e: SessionEvent[], type: T) => e.filter((x): x is Extract<SessionEvent, { type: T }> => x.type === type);
 
 describe('live analysis session (synthetic audio)', () => {
+  it('stays on the audio clock when the browser skips some audio, and ignores wobbling labels', () => {
+    const x = renderGuitar(guitar, [{ time: 0.7, string: 1, fret: 3, duration: 0.8 }], { sampleRate: SR, seconds: 1.8, seed: 3 });
+    const noteAt = (label: (i: number) => number, from = 0): number => {
+      const s = new AnalysisSession(SR);
+      s.command({ type: 'profile', profile });
+      const out: SessionEvent[] = [];
+      for (let i = 0; i < x.length; i += 256) if (i < 1536 || i >= from) out.push(...s.process(x.subarray(i, i + 256), label(i)));
+      return only(out, 'note')[0].note.time;
+    };
+    const right = noteAt((i) => i);
+    // 2048 samples never arrive.
+    expect(noteAt((i) => i, 1536 + 2048)).toBeCloseTo(right, 2);
+    // One label in a while is 128 too low.
+    expect(noteAt((i) => (i % 10240 === 0 && i > 0 ? i - 128 : i))).toBeCloseTo(right, 4);
+  });
+
   it('reports notes on the audio clock', () => {
     const x = renderGuitar(guitar, [{ time: 0.5, string: 1, fret: 3, duration: 0.8 }], { sampleRate: SR, seconds: 1.6, seed: 3 });
     const notes = only(run(x, [{ type: 'profile', profile }]), 'note');

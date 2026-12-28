@@ -103,4 +103,16 @@ describe('pictures of tabs', () => {
     expect(sheet.tuning?.at(-1)).toBe(38);
     expect(sheet.bars[0].notes[0].fret).toBe(7);
   });
+
+  test('a PDF fills in numbers the picture did not give away', () => {
+    const name = 'g3-iron-stairs.gp-stems';
+    // As if a PDF had every number of the sheet as text, and some of them were covered in the picture.
+    const p = load(name);
+    const all = readPicture(inkOf(p.rgba, p.w, p.h), nets).sheet.bars.flatMap((b) => b.notes);
+    const text: TextPiece[] = all.map((n) => ({ str: String(n.fret), x: n.box!.x + n.box!.w * 0.2, y: n.box!.y + n.box!.h * 0.8, w: n.box!.w * 0.6, h: n.box!.h * 0.8 }));
+    for (const n of [all[1], all[7]]) for (let y = Math.floor(n.box!.y); y < n.box!.y + n.box!.h; y++) for (let x = Math.floor(n.box!.x - 1); x < n.box!.x + n.box!.w + 1; x++) p.rgba.fill(255, (y * p.w + x) * 4, (y * p.w + x) * 4 + 4);
+    expect(readPicture(inkOf(p.rgba, p.w, p.h), nets).sheet.bars.flatMap((b) => b.notes).length).toBe(all.length - 2);
+    const small = { str: '3', x: all[1].box!.x + all[1].box!.w * 1.6, y: all[1].box!.y + all[1].box!.h * 0.5, w: 3, h: 6 };
+    expect(notesOf(readPicture(inkOf(p.rgba, p.w, p.h), nets, 0, [...text, small]).sheet.bars)).toEqual(truth('g3-iron-stairs'));
+  });
 });

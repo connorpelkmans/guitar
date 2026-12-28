@@ -1,5 +1,5 @@
 /** Puts the loose pieces of text in a PDF page back into lines, with every character in its column. */
-import type { Sheet, SheetNote } from './sheet';
+import type { Sheet, SheetBar, SheetNote } from './sheet';
 import { CHORD, readHeader } from './text';
 
 export interface TextPiece {
@@ -102,6 +102,8 @@ export function checkNumbers(sheet: Sheet, pieces: readonly TextPiece[]): number
   const numbers = words.filter((p) => /^(\d{1,2}|[xX])$/.test(p.str));
   const letters = words.filter((p) => /^[pPhH]$/.test(p.str));
   let fixed = 0;
+  const sure: { bar: SheetBar; note: SheetNote; piece: TextPiece }[] = [];
+  const taken = new Set<TextPiece>();
   for (const bar of sheet.bars) {
     const signs: SheetNote[] = [];
     for (const note of bar.notes) {
@@ -113,6 +115,7 @@ export function checkNumbers(sheet: Sheet, pieces: readonly TextPiece[]): number
         return x > box.x && x < box.x + box.w && y > box.y && y < box.y + box.h;
       };
       const own = numbers.filter(within);
+      for (const p of own) taken.add(p);
       if (own.length === 0 && letters.some(within)) {
         signs.push(note);
         fixed++;
@@ -120,12 +123,14 @@ export function checkNumbers(sheet: Sheet, pieces: readonly TextPiece[]): number
       if (own.length !== 1) continue;
       const word = own[0].str;
       const dead = /x/i.test(word);
-      // One half of "12" can be a piece of its own.
-      if (!dead && Number(word) !== note.fret && String(note.fret).length !== word.length) continue;
+      // One half of "12" can be a piece of its own, with the other half right beside it.
+      const half = numbers.some((q) => q !== own[0] && Math.abs(q.y - own[0].y) < q.h * 0.3 && Math.abs(q.x - own[0].x) < q.h * 0.85);
+      if (!dead && half && Number(word) !== note.fret && String(note.fret).length !== word.length) continue;
       if (Number(word) !== note.fret && !dead) fixed++;
       if (dead) note.dead = true;
       else if (Number(word) <= 24) note.fret = Number(word);
-      if (note.doubt?.startsWith('I’m not sure')) delete note.doubt;
+      if (/^(I’m not sure|Numbers close)/.test(note.doubt ?? '')) delete note.doubt;
+      sure.push({ bar, note, piece: own[0] });
     }
     // A "P" or "H" between two notes was taken for a number.
     if (signs.length === 0) continue;
@@ -136,7 +141,39 @@ export function checkNumbers(sheet: Sheet, pieces: readonly TextPiece[]): number
       if (before && !before.dead && !next.dead && next.fret !== before.fret) next[next.fret > before.fret ? 'hammer' : 'pull'] = true;
     }
   }
-  return fixed;
+  return fixed + addMissed(sheet, numbers.filter((p) => !taken.has(p)), sure);
+}
+
+/** Numbers of the PDF that stand on a line of the tab, but that the picture didn't give away. */
+function addMissed(sheet: Sheet, left: readonly TextPiece[], sure: readonly { bar: SheetBar; note: SheetNote; piece: TextPiece }[]): number {
+  if (sure.length < 6) return 0;
+  const middle = (v: number[]): number => v.sort((a, b) => a - b)[v.length >> 1];
+  const tall = middle(sure.map((s) => s.piece.h));
+  let added = 0;
+  for (const p of left) {
+    // Time signatures, bar numbers and fingerings have another size or stand elsewhere.
+    if (Math.abs(p.h / tall - 1) > 0.12 || Number(p.str) > 24) continue;
+    const cx = p.x + p.w / 2;
+    const bar = sheet.bars.find((b) => b.box && cx > b.box.x && cx < b.box.x + b.box.w && p.y > b.box.y && p.y - p.h * 0.7 < b.box.y + b.box.h);
+    if (!bar?.box) continue;
+    // Which line: the one other numbers at this height are on, in the same row of bars.
+    const box = bar.box;
+    const near = sure.filter((s) => Math.abs(s.bar.box!.y - box.y) < box.h * 0.2 && Math.abs(s.bar.box!.h / box.h - 1) < 0.2);
+    const level = near.filter((s) => Math.abs(s.piece.y - p.y) < tall * 0.3);
+    if (level.length === 0) continue;
+    const line = middle(level.map((s) => s.note.line));
+    if (level.some((s) => s.note.line !== line) || bar.notes.some((n) => n.line === line && n.box && cx > n.box.x - 1 && cx < n.box.x + n.box.w + 1)) continue;
+    const like = level[0].note;
+    const scale = (bar.x1 - bar.x0) / box.w;
+    const w = p.w * scale;
+    const dead = /x/i.test(p.str);
+    bar.notes.push({
+      line, fret: dead ? 0 : Number(p.str), ...(dead ? { dead } : {}), x: bar.x0 + (p.x - box.x) * scale, w,
+      ...(like.box ? { box: { page: like.box.page, x: cx - like.box.w / 2, y: like.box.y, w: like.box.w, h: like.box.h } } : {}),
+    });
+    added++;
+  }
+  return added;
 }
 
 /** Chord names standing over the bars of a PDF. */

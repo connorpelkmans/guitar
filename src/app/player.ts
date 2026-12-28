@@ -199,7 +199,8 @@ export class Player {
     for (const [i, t] of this.countIn.entries()) this.clickAt(t, i === 0);
     this.nextEvent = this.events.findIndex((e) => e.time >= this.begin - 1e-3);
     if (this.nextEvent < 0) this.nextEvent = this.events.length;
-    this.gradeAt = this.anchor + (this.to - this.begin) / this.rate + timingOffset() + TAIL;
+    const offset = timingOffset();
+    this.gradeAt = this.anchor + (this.to - this.begin) / this.rate + offset + TAIL;
     const notes = this.inSection().filter((x) => x.time >= this.begin - 1e-3).map((x) => ({ ...x, time: (x.time - this.begin) / this.rate, duration: x.duration / this.rate }));
     const attack = chart.path === 'fingerstyle' ? 'finger' : 'pick';
     if (this.state.mode === 'demo') {
@@ -210,11 +211,12 @@ export class Player {
       audio.command({
         type: 'judge-add',
         notes: notes.map((x) => ({
-          id: this.pass * PASS_IDS + x.id, time: this.anchor + x.time + timingOffset(), duration: x.duration, string: x.string, fret: engineFret(x, x.fret), how: x.how,
+          id: this.pass * PASS_IDS + x.id, time: this.anchor + x.time + offset, duration: x.duration, string: x.string, fret: engineFret(x, x.fret), how: x.how,
           fromFret: x.fromFret === null ? null : engineFret(x, x.fromFret), palmMute: x.palmMute, dead: x.dead, bend: x.bend, vibrato: x.vibrato,
         })),
       });
-      sim.ask({ kind: 'piece', notes, at: this.anchor, attack });
+      // Like anyone, the simulated player goes by what comes out of the speakers.
+      sim.ask({ kind: 'piece', notes, at: this.anchor + audio.outputDelay, attack });
     }
     this.set({ phase: 'count', count: clicks });
   }

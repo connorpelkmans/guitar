@@ -244,6 +244,7 @@ function TimingStep(props: { onDone: () => void }): ReactNode {
   const [beat, setBeat] = useState(0);
   const [result, setResult] = useState<OffsetResult | null>(null);
   const onsets = useRef<number[]>([]);
+  const lag = useRef(0);
   const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
   useAudioEvents((e) => {
     if (e.type === 'onset') onsets.current.push(e.time);
@@ -264,8 +265,8 @@ function TimingStep(props: { onDone: () => void }): ReactNode {
     });
     const clicks = times.slice(COUNT_IN);
     // The simulated player hears the click after the output delay, and is human about it.
-    const lag = audio.status.outputLatency;
-    const notes: SimNote[] = clicks.map((t, i) => ({ time: t - t0 + lag + [4, -6, 9, 0, -9, 6, 2, -3, 7, -5, 1, -2][i % 12] / 1000, string: 3, fret: 0, duration: BEAT * 0.8 }));
+    lag.current = audio.outputDelay;
+    const notes: SimNote[] = clicks.map((t, i) => ({ time: t - t0 + lag.current + [4, -6, 9, 0, -9, 6, 2, -3, 7, -5, 1, -2][i % 12] / 1000, string: 3, fret: 0, duration: BEAT * 0.8 }));
     sim.ask({ kind: 'notes', notes, at: t0 });
     timers.current.push(
       setTimeout(() => {
@@ -278,7 +279,7 @@ function TimingStep(props: { onDone: () => void }): ReactNode {
   };
   const save = (): void => {
     if (!result) return;
-    void actions.saveTiming({ offsetMs: result.offsetMs, spreadMs: result.spreadMs, taps: result.used, at: new Date().toISOString() }).then(props.onDone);
+    void actions.saveTiming({ offsetMs: result.offsetMs, spreadMs: result.spreadMs, taps: result.used, at: new Date().toISOString(), outputMs: lag.current * 1000 }).then(props.onDone);
   };
   useKeys({ n: phase === 'ready' ? start : phase === 'result' && result && result.used >= 5 ? save : undefined, r: start });
 

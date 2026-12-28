@@ -63,7 +63,7 @@ export function record(p: LabPrompt, signal: AbortSignal): Recording {
   }, 40);
   signal.addEventListener('abort', () => clearInterval(timer));
   const offset = timingOffset();
-  sim.ask({ kind: 'piece', notes: t.notes, at: zero, attack: p.attack === 'fingers' ? 'finger' : 'pick', plain: w.plain });
+  sim.ask({ kind: 'piece', notes: t.notes, at: zero + audio.outputDelay, attack: p.attack === 'fingers' ? 'finger' : 'pick', plain: w.plain });
   const done = audio.request({ type: 'capture', id, seconds: 0.35 + t.seconds + offset, trigger: 'now' }, 'captured', signal)
     .then((r) => finish(r.samples, r.sampleRate, zero + offset - r.startTime))
     .finally(() => clearInterval(timer));

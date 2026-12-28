@@ -165,10 +165,14 @@ export class AnalysisSession {
     });
   }
 
+  private drift = 0;
+  private drifted = 0;
+
   /** `frame` is the audio-clock frame of the block's first sample. */
   process(block: Float32Array, frame?: number): SessionEvent[] {
     this.out.length = 0;
     if (this.base === null) this.base = frame ?? 0;
+    if (frame !== undefined) this.followClock(frame);
     this.ring.write(block);
     const { ring, sampleRate: sr } = this;
     this.measureLevel();
@@ -197,6 +201,21 @@ export class AnalysisSession {
       return false;
     });
     return [...this.out];
+  }
+
+  /**
+   * Browsers now and then skip some audio, mostly while things are being connected. Counting samples would
+   * then put everything that follows too early, for as long as the app is open. The label of a single block
+   * can be off by a little without anything missing, so only a lasting difference counts.
+   */
+  private followClock(frame: number): void {
+    const drift = frame - (this.base! + this.ring.end);
+    if (drift === 0 || drift !== this.drift) this.drifted = 0;
+    this.drift = drift;
+    if (drift !== 0 && ++this.drifted >= 4) {
+      this.base! += drift;
+      this.drifted = 0;
+    }
   }
 
   private measureLevel(): void {
