@@ -5,7 +5,7 @@ import type { Net } from './net';
 import { findGlyphs, joinDigits, type FretNumber } from './numbers';
 import type { Staff } from './staves';
 import { stemsAt, stemsBelow, stemsFrom } from './stems';
-import { GAP, cutStrip, nudge, type Strip } from './strip';
+import { GAP, cutStrip, leanIn, nudge, type Strip } from './strip';
 import { markTechniques } from './marks';
 
 export interface BarLine {
@@ -95,14 +95,16 @@ export interface PrintedStaff {
 }
 
 export function readPrinted(page: Ink, staff: Staff, notes: Staff | null, net: Net, pageNumber: number): PrintedStaff {
-  const strip = cutStrip(page, staff, 4.2, 5);
+  const lean = leanIn(page, staff);
+  const strip = cutStrip(page, staff, 4.2, 5, lean);
   const shift = nudge(strip);
   const glyphs = findGlyphs(strip, net);
   let numbers = joinDigits(glyphs);
-  // Bar lines keep clear of numbers; stems hang on them.
-  const lines = findBarLines(strip, shift).filter((l) => !numbers.some((n) => n.sure > 0.9 && Math.abs(n.x + n.w / 2 - l.x) < GAP * 0.4));
   const firstX = strip.fromPageX(staff.x0);
   const lastX = strip.fromPageX(staff.x1);
+  // Bar lines keep clear of numbers; stems hang on them.
+  // Beyond the ends of the lines there is only the edge of the paper.
+  const lines = findBarLines(strip, shift).filter((l) => l.x > firstX - GAP * 0.8 && l.x < lastX + GAP * 0.8 && !numbers.some((n) => n.sure > 0.9 && Math.abs(n.x + n.w / 2 - l.x) < GAP * 0.4));
 
   // Left edge, clef and time signature come before the music.
   const startLine = lines[0] && lines[0].x < firstX + GAP * 3 ? lines[0].x : firstX;
@@ -123,7 +125,7 @@ export function readPrinted(page: Ink, staff: Staff, notes: Staff | null, net: N
   let open = lines[0] && Math.abs(lines[0].x - startLine) < 1 && lines[0].start;
   const close = (x1: number, line: BarLine | null): void => {
     const inside = music.filter((n) => n.x + n.w / 2 >= x0 && n.x + n.w / 2 < x1);
-    if (inside.length > 0 || (x1 - x0 > GAP * 2.5 && line)) {
+    if (inside.length > 0 || (x1 - x0 > GAP * 2.5 && line && ruled(strip, shift, x0, x1))) {
       const a = strip.toPage(x0, strip.top - GAP);
       const b = strip.toPage(x1, strip.top + (strip.lines - 1) * GAP + GAP);
       const bar: SheetBar = { x0, x1, notes: inside, chords: [], rhythm: rhythm.filter((r) => r.x >= x0 - 2 && r.x < x1), box: { page: pageNumber, x: a.x, y: Math.min(a.y, b.y - 1), w: b.x - a.x, h: Math.abs(b.y - a.y) } };
@@ -151,6 +153,18 @@ export function readPrinted(page: Ink, staff: Staff, notes: Staff | null, net: N
   if (music.some((n) => n.x > x0)) close(lastX, null);
   const good = numbers.filter((n) => n.sure > 0.8).length;
   return { bars, quality: numbers.length ? good / numbers.length : 0, numbers: numbers.length };
+}
+
+/** Do the lines really go on here? Between the last bar line and the edge of the paper they don't. */
+function ruled(strip: Strip, shift: number, x0: number, x1: number): boolean {
+  let on = 0;
+  let n = 0;
+  for (let k = 0; k < strip.lines; k++) for (let x = Math.ceil(x0 + 4); x < x1 - 4; x += 2) {
+    const y = strip.top + shift + k * GAP;
+    n++;
+    if (Math.max(strip.data[(y - 1) * strip.w + x], strip.data[y * strip.w + x], strip.data[(y + 1) * strip.w + x]) > 60) on++;
+  }
+  return on > n * 0.6;
 }
 
 /** Could a bar in this time have so many notes after each other? Counting sixteenths as the shortest. */

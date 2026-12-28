@@ -37,6 +37,8 @@
   --body: 'Barlow', system-ui, sans-serif;
   --gap: 1rem;
   --side: 2.2rem;
+  /* Height of the simulated guitar's bar, kept up to date by the shell. */
+  --dock: 3.6rem;
   --round: 16px;
 }
 
@@ -320,6 +322,8 @@ td.r, th.r { text-align: right; font-variant-numeric: tabular-nums; }
 .readbar .note.on text { fill: var(--pilot-ink); }
 .readbar .note .q, .readbar .note.on .q { font-size: 14px; fill: var(--warn); text-anchor: start; }
 .readbar .note .how, .readbar .note.on .how { font: 500 11px var(--body); fill: var(--soft); text-anchor: start; }
+/* Sits on top of the simulated guitar's bar when that is there. */
+body:has(.dock) .fixbar { bottom: var(--dock, 3.6rem); }
 .fixbar { position: sticky; bottom: 0; display: flex; align-items: center; flex-wrap: wrap; gap: 0.6rem; margin: 0 calc(var(--side) * -1) -2rem; padding: 0.8rem var(--side); background: var(--raised); box-shadow: 0 -10px 30px rgb(0 0 0 / 0.45); z-index: 3; }
 .fixbar .btn, .fixbar select { background-color: var(--hover); }
 .fixbar .what { display: flex; flex-direction: column; min-width: 13rem; max-width: 22rem; }
@@ -370,3 +374,5 @@ td.r, th.r { text-align: right; font-variant-numeric: tabular-nums; }
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; animation: none !important; }
 }
+.addsong h1 + .big { margin: 0.5rem 0 0; max-width: 62rem; text-wrap: pretty; }
+.guesses { margin: 0.35rem 0 0; }
