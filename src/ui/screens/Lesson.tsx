@@ -33,7 +33,7 @@ export function Lesson(props: { id: string }): ReactNode {
 function Head(props: { item: PathItem; pass: string }): ReactNode {
   return (
     <div className="row spread">
-      <div className="row tight">
+      <div className="row tight" style={{ marginLeft: '-0.8rem' }}>
         <Button small kind="quiet" onClick={() => go('/path/foundations')}>‹ Foundations</Button>
         <h2>{props.item.title}</h2>
       </div>
@@ -175,7 +175,7 @@ function ChordLesson(props: { item: PathItem }): ReactNode {
           )}
           {doctor && !done && <div><Button kind="main" hotkey="D" onClick={() => go(`/doctor/${id}`)}>Take {id} to the Chord Doctor</Button></div>}
           {done && next && <div><Button kind="main" hotkey="N" onClick={onward}>Next: {next.title}</Button></div>}
-          <div className="row tight">
+          <div className="row tight" style={{ marginLeft: '-0.8rem' }}>
             <Button small kind="quiet" hotkey="H" onClick={demo}>Hear it</Button>
             <Button small kind="quiet" hotkey="R" onClick={retry}>Start over</Button>
             <Button small kind="quiet" hotkey="P" onClick={() => setPaused(!paused)}>{paused ? 'Go on' : 'Pause'}</Button>

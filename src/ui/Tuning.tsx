@@ -65,11 +65,12 @@ export function TunerView(props: { onAllTuned?: () => void }): ReactNode {
   return (
     <div className="tuner">
       <div className="note" style={{ color: ok ? 'var(--good)' : 'var(--cream)' }}>{now ? STRINGS[now.string].letter : '–'}</div>
-      <svg className="needle" viewBox="-300 -40 600 110" role="img" aria-label={text}>
-        <line x1={-280} x2={280} y1={30} y2={30} stroke="var(--line)" strokeWidth={6} strokeLinecap="round" />
-        {[-50, -25, 25, 50].map((c) => <line key={c} x1={c * 5.6} x2={c * 5.6} y1={14} y2={46} stroke="var(--line)" strokeWidth={4} />)}
-        <rect x={-IN_TUNE_CENTS * 5.6} y={4} width={IN_TUNE_CENTS * 11.2} height={52} rx={8} fill="none" stroke="var(--good)" strokeWidth={4} />
-        {now && <circle cx={x * 5.6} cy={30} r={19} fill={ok ? 'var(--good)' : 'var(--pilot)'} />}
+      <svg className="needle" viewBox="-300 0 600 92" role="img" aria-label={text}>
+        <rect x={-IN_TUNE_CENTS * 5.6} y={10} width={IN_TUNE_CENTS * 11.2} height={72} rx={10} fill="var(--good)" fillOpacity={ok ? 0.34 : 0.16} />
+        {Array.from({ length: 21 }, (_, i) => (i - 10) * 5).map((c) => (
+          <line key={c} x1={c * 5.6} x2={c * 5.6} y1={c % 25 === 0 ? 26 : 36} y2={c % 25 === 0 ? 66 : 56} stroke={c === 0 ? 'var(--good)' : 'var(--line)'} strokeWidth={c % 25 === 0 ? 4 : 3} strokeLinecap="round" />
+        ))}
+        {now && <line x1={x * 5.6} x2={x * 5.6} y1={8} y2={84} stroke={ok ? 'var(--good)' : 'var(--pilot)'} strokeWidth={9} strokeLinecap="round" />}
       </svg>
       <div className="say" role="status">{text}</div>
       <div className="also num">{now ? `${cents > 0 ? '+' : ''}${cents.toFixed(0)} cents` : ' '}</div>
@@ -77,7 +78,7 @@ export function TunerView(props: { onAllTuned?: () => void }): ReactNode {
         {STRINGS.map((s) => (
           <div key={s.index} className={`stringcard ${done[s.index] ? 'ok' : ''} ${now?.string === s.index ? 'on' : ''}`}>
             {s.letter}
-            <small>{done[s.index] ? '✓ tuned' : now?.string === s.index ? 'tuning' : s.name.length > 1 ? s.name.split(' ')[0] : '·'}</small>
+            <small>{done[s.index] ? '✓ tuned' : now?.string === s.index ? 'tuning' : s.name.length > 1 ? s.name.split(' ')[0] : ''}</small>
           </div>
         ))}
       </div>

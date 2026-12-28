@@ -84,13 +84,14 @@ export function Setup(): ReactNode {
   return (
     <main className="screen">
       <h1>Connect your guitar</h1>
-      <div className="stack tight">
+      <div className="stack">
         {!labelled && (
           <div className="row">
-            <Button kind="main" onClick={() => void useDevice(undefined, '')}>Use my audio interface</Button>
+            <Button kind={on ? undefined : 'main'} onClick={() => void useDevice(undefined, '')}>Use my audio interface</Button>
             <span className="soft">Chrome will ask to use your microphone. That’s your interface.</span>
           </div>
         )}
+        <div className="list">
         {labelled && devices.map((d) => (
           <button key={d.id} className={`item ${real && status.deviceId === d.id ? 'next' : ''}`} onClick={() => void useDevice(d.id, d.label)}>
             <span className="tick" aria-hidden>{real && status.deviceId === d.id ? '●' : '○'}</span>
@@ -103,6 +104,7 @@ export function Setup(): ReactNode {
           <span><b>Simulated guitar</b><span className="soft">Try everything without an instrument. Its progress is saved separately.</span></span>
           <span className="soft">{on && status.kind === 'sim' ? 'Playing' : 'Use'}</span>
         </button>
+        </div>
       </div>
 
       {real && <div className="panel"><Channels /></div>}
@@ -126,9 +128,9 @@ export function Setup(): ReactNode {
           <span className="mark" aria-hidden>{amp === 'off' ? 'i' : '!'}</span>
           <div className="grow">
             <b>Amp sound</b> <span className="soft">for your ears only. FretCoach always listens to the dry guitar.</span>
-            <div className="row" role="group" aria-label="Amp sound" style={{ margin: '0.6rem 0' }}>
+            <div style={{ margin: '0.7rem 0 0.2rem' }}><div className="seg" role="group" aria-label="Amp sound">
               {AMPS.map((a) => <Button key={a.id} small on={amp === a.id} onClick={() => void actions.updateSettings({ amp: a.id })}>{a.name}</Button>)}
-            </div>
+            </div></div>
             {amp !== 'off' && real && (
               <span data-testid="amp-warning">
                 You’ll hear yourself about {Math.max(10, Math.round(((status.inputLatency ?? 0.01) + status.outputLatency) * 1000))} ms late, because this sound goes through the browser. Turn direct monitoring on your interface off while you use it.{' '}

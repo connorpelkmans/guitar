@@ -44,7 +44,7 @@ const wanted = SHOTS.filter((s) => only.length === 0 || only.includes(s.name));
 const queue = [...wanted];
 await Promise.all(Array.from({ length: 3 }, async () => {
   for (let s = queue.shift(); s; s = queue.shift()) {
-    const page = await browser.newPage({ baseURL: base, viewport: { width: 1440, height: 900 } });
+    const page = await browser.newPage({ baseURL: base, viewport: { width: Number(process.env.W ?? 1440), height: Number(process.env.H ?? 900) } });
     try {
       if (s.sim === false) {
         await page.goto('/');

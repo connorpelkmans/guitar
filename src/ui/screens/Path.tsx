@@ -55,7 +55,7 @@ export function Path(props: { id: string }): ReactNode {
               </div>
             </section>
           )}
-          <div><Button onClick={() => go(`/import/${path.id}`)}>Add my own song (Guitar Pro, MusicXML)</Button></div>
+          <div><Button kind="quiet" onClick={() => go(`/import/${path.id}`)}>+ Add my own song (Guitar Pro, MusicXML)</Button></div>
         </div>
       </div>
     </main>
@@ -71,8 +71,8 @@ function Row(props: { item: PathItem; next: boolean; n: number | null }): ReactN
       <span className="tick" aria-label={p?.passedAt ? 'passed' : 'not passed yet'}>{p?.passedAt ? '✓' : (props.n ?? '♪')}</span>
       <span><b>{item.title}</b><span className="soft small">{item.goal}</span></span>
       <span className="soft small num" style={{ textAlign: 'right' }}>
-        {props.next && <span className="badge warn">next</span>}{' '}
-        {item.type === 'chart' && p && p.attempts > 0 && <>{stars > 0 && <span aria-label={`${stars} of 3 stars`}>{'★'.repeat(stars)}{'☆'.repeat(3 - stars)}</span>} best {p.best}</>}
+        {props.next && <span className="badge next">Next</span>}{' '}
+        {item.type === 'chart' && p && p.attempts > 0 && <>{stars > 0 && <span className="stars" aria-label={`${stars} of 3 stars`}>{'★'.repeat(stars)}{'☆'.repeat(3 - stars)}</span>} best {p.best}</>}
       </span>
     </button>
   );

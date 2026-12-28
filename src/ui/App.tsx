@@ -2,6 +2,7 @@ import { useEffect, type ReactNode } from 'react';
 import { actions, useApp } from '../app/state';
 import { PATHS } from '../coach/lessons';
 import { Button } from './bits';
+import { Neck } from './Neck';
 import { go, useRoute } from './route';
 import { Calibrate } from './screens/Calibrate';
 import { Debug } from './screens/Debug';
@@ -19,14 +20,16 @@ import { Shell, useAutoStart } from './Shell';
 
 function Welcome(): ReactNode {
   return (
-    <main className="screen" style={{ justifyContent: 'center' }}>
-      <h1 style={{ fontSize: '4.6rem' }}>Play. I’ll listen.</h1>
-      <p className="big soft">FretCoach hears your electric guitar through your audio interface, tells you which string isn’t ringing, and helps you fix it. Nothing leaves this computer.</p>
-      <div className="row">
-        <Button kind="main" onClick={() => go('/setup')}>Connect my guitar</Button>
-        <Button onClick={() => void actions.updateSettings({ input: { kind: 'sim', deviceId: 'sim', label: 'Simulated guitar', channel: 0 } }).then(actions.startInput).then(() => go('/'))}>Look around with a simulated guitar</Button>
+    <main className="welcome">
+      <div className="words">
+        <h1>Play. I’ll listen.</h1>
+        <p className="big soft">FretCoach hears your electric guitar through your audio interface, tells you which string isn’t ringing, and helps you fix it. Nothing leaves this computer.</p>
+        <div className="row">
+          <Button kind="main" onClick={() => go('/setup')}>Connect my guitar</Button>
+          <Button onClick={() => void actions.updateSettings({ input: { kind: 'sim', deviceId: 'sim', label: 'Simulated guitar', channel: 0 } }).then(actions.startInput).then(() => go('/'))}>Look around with a simulated guitar</Button>
+        </div>
       </div>
-      <p className="soft small">Works in Chrome on a desktop or laptop.</p>
+      <Neck />
     </main>
   );
 }

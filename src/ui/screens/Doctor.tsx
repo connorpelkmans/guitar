@@ -145,7 +145,7 @@ export function Doctor(props: { chord: string }): ReactNode {
   return (
     <main className="screen">
       <div className="row spread">
-        <div className="row tight">
+        <div className="seg">
           {CHORD_ORDER.map((c, i) => <Button key={c} small on={c === id} onClick={() => go(`/doctor/${c}`)} hotkey={String(i + 1)}>{c}</Button>)}
         </div>
         <div className="steps" aria-label="Progress">
@@ -193,7 +193,7 @@ export function Doctor(props: { chord: string }): ReactNode {
               <Button kind="main" hotkey="N" onClick={next}>Next: {nextChord}</Button>
             </div>
           )}
-          <div className="row tight">
+          <div className="row tight" style={{ marginLeft: '-0.8rem' }}>
             <Button small kind="quiet" hotkey="H" onClick={demo}>Hear it</Button>
             <Button small kind="quiet" hotkey="R" onClick={retry}>Start over</Button>
             <Button small kind="quiet" hotkey="P" onClick={() => setPaused(!paused)}>{paused ? 'Go on' : 'Pause'}</Button>

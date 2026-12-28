@@ -37,10 +37,10 @@ export function Calibrate(props: { start?: string }): ReactNode {
     );
   }
   return (
-    <main className="screen">
+    <main className={`screen ${step === 'tune' ? '' : 'step'}`}>
       <div className="steps">
         {STEPS.map((s) => (
-          <button key={s.id} className={`stepname ${step === s.id ? 'on' : ''}`} style={{ background: step === s.id ? undefined : 'none', cursor: 'pointer' }} onClick={() => setStep(s.id)}>{s.name}</button>
+          <button key={s.id} className={`stepname ${step === s.id ? 'on' : ''}`} aria-current={step === s.id ? 'step' : undefined} onClick={() => setStep(s.id)}>{s.name}</button>
         ))}
       </div>
       {step === 'level' && <LevelStep onDone={(db) => { noise.current = db; setStep('tune'); }} />}
@@ -222,7 +222,7 @@ function StringsStep(props: { noise: number; onDone: () => void }): ReactNode {
       <div className="strings">
         {STRINGS.map((x) => (
           <div key={x.index} className={`stringcard ${x.index < at.string ? 'ok' : ''} ${x.index === at.string ? 'on' : ''}`}>
-            {x.letter}<small>{x.index < at.string ? '✓ learned' : x.name}</small>
+            {x.letter}<small>{x.index < at.string ? '✓ learned' : x.name.length > 1 ? x.name.split(' ')[0] : ''}</small>
           </div>
         ))}
       </div>

@@ -168,7 +168,7 @@ export function TestLab(): ReactNode {
           </div>
           {error && <Notice kind="bad">{error}</Notice>}
           {phase === 'check' && <p className="soft">Keep it if you played it right, even if you think I won’t get it. Those takes teach me most.</p>}
-          <div className="row">
+          <div className="row tight">
             {phase === 'ready' && <Button kind="main" hotkey="Space" onClick={start}>Record</Button>}
             {phase === 'recording' && <Button kind="main" hotkey="Space" onClick={() => { cancel(); setPhase('ready'); }}>Stop</Button>}
             {phase === 'check' && <>
@@ -193,8 +193,8 @@ export function TestLab(): ReactNode {
 
         <section className="stack tight" aria-label="All prompts">
           <div className="row">
-            <Button small on={!all} onClick={() => { setAll(false); if (!prompt.first) choose(LAB_PROMPTS[0].id); }}>First session</Button>
-            <Button small on={all} onClick={() => setAll(true)}>Everything</Button>
+            <div className="seg"><Button small on={!all} onClick={() => { setAll(false); if (!prompt.first) choose(LAB_PROMPTS[0].id); }}>First session</Button>
+            <Button small on={all} onClick={() => setAll(true)}>Everything</Button></div>
             <span className="soft num" data-testid="finished">{finished} of {list.length} done</span>
           </div>
           <div className="prompts">

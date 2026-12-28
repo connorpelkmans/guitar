@@ -8,7 +8,7 @@ import { IN_A_ROW } from '../../coach/trainer';
 import type { Chart, TimedNote } from '../../engine/chart';
 import { placeName } from '../../engine/chart';
 import { noteName } from '../../engine/music';
-import { Button, Notice, useKeys } from '../bits';
+import { Button, Notice, PauseIcon, PlayIcon, useKeys } from '../bits';
 import { Stage, type View } from '../play/Stage';
 import { go } from '../route';
 
@@ -118,7 +118,7 @@ function PlayChart(props: { chart: Chart; trainer: boolean }): ReactNode {
       <div className="row spread">
         <div className="row tight">
           <Button small kind="quiet" onClick={() => go(`/path/${item.path}`)}>‹ {path.title}</Button>
-          <h2>{chart.title}</h2>
+          <h2 className="title">{chart.title}</h2>
           {done?.passedAt && <span className="badge good">✓ passed, best {done.best}</span>}
           {trainer && <span className="badge warn">Riff Trainer</span>}
         </div>
@@ -138,7 +138,7 @@ function PlayChart(props: { chart: Chart; trainer: boolean }): ReactNode {
       <div className="under">
         {showMessage && <Message s={s} item={item} result={result} trouble={trouble} />}
         <div className="row tight controls">
-          <Button kind="main" hotkey="Space" onClick={toggle}>{busy ? 'Pause' : s.phase === 'paused' ? 'Go on' : s.phase === 'done' ? 'Play again' : 'Play'}</Button>
+          <Button kind={s.phase === 'done' && next && result?.passed ? undefined : 'main'} hotkey="Space" onClick={toggle}>{busy ? <PauseIcon /> : <PlayIcon />}{busy ? 'Pause' : s.phase === 'paused' ? 'Go on' : s.phase === 'done' ? 'Play again' : 'Play'}</Button>
           <Button hotkey="R" onClick={() => start(s.mode === 'wait' ? 'wait' : 'perform')}>From the top</Button>
           {!trainer && <Button hotkey="W" on={s.mode === 'wait'} onClick={() => (s.mode === 'wait' && busy ? player.stop() : start('wait'))}>Wait for me</Button>}
           <Button hotkey="H" on={s.mode === 'demo' && busy} onClick={() => (busy && s.mode === 'demo' ? player.stop() : start('demo'))}>Hear it</Button>
@@ -148,7 +148,7 @@ function PlayChart(props: { chart: Chart; trainer: boolean }): ReactNode {
           {focus && <Speed s={s} setSpeed={setSpeed} />}
           {trainer && trouble.length > 0 && <Button hotkey="M" onClick={() => player.loopTrouble()}>Loop the {trouble.length === 1 ? 'note' : `${trouble.length} notes`} I miss</Button>}
         </div>
-        {!focus && !busy && <div className="row tight controls">
+        {!focus && !busy && <div className="row controls minor">
           <Speed s={s} setSpeed={setSpeed} />
           <label className="check">Loop
             <select aria-label="Loop length" value={count} onChange={(e) => section(from, Number(e.target.value))}>
@@ -173,7 +173,7 @@ function PlayChart(props: { chart: Chart; trainer: boolean }): ReactNode {
 }
 
 const Speed = (props: { s: PlayerState; setSpeed: (v: number) => void }): ReactNode => (
-  <span className="row tight">
+  <span className="row speed">
     <Button small onClick={() => props.setSpeed(props.s.speed - 5)} hotkey="−">Slower</Button>
     <Button small onClick={() => props.setSpeed(props.s.speed + 5)} hotkey="+">Faster</Button>
   </span>
@@ -241,7 +241,7 @@ function Numbers(props: { r: Report; mode: string; result: { passed: boolean; re
   }
   if (r.timing) rows.push(['Timing', `${Math.abs(r.timing.offsetMs) < 12 ? 'on the beat' : `${Math.round(Math.abs(r.timing.offsetMs))} ms ${r.timing.offsetMs > 0 ? 'late' : 'early'}`}, ±${Math.round(r.timing.spreadMs)} ms`]);
   if (r.cutShort.length > 0) rows.push(['Cut short', String(r.cutShort.length)]);
-  for (const [name, t] of Object.entries(r.techniques)) rows.push([`${name[0].toUpperCase()}${name.slice(1).replace('-', ' ')}s`, `${t.ok} good${t.off ? `, ${t.off} not yet` : ''}${t.uncertain ? `, ${t.uncertain} unsure` : ''}${name === 'bend' && t.value !== null ? `, ${t.value > 0 ? '+' : ''}${Math.round(t.value)} cents` : ''}`]);
+  for (const [name, t] of Object.entries(r.techniques)) rows.push([`${name[0].toUpperCase()}${name.slice(1).replace('-', ' ')}${name === 'vibrato' ? '' : 's'}`, `${t.ok} good${t.off ? `, ${t.off} not yet` : ''}${t.uncertain ? `, ${t.uncertain} unsure` : ''}${name === 'bend' && t.value !== null ? `, ${t.value > 0 ? '+' : ''}${Math.round(t.value)} cents` : ''}`]);
   return (
     <div className="numbers" data-testid="report">
       <div className="bigscore"><b data-testid="score">{r.score}</b><small>of 100</small></div>

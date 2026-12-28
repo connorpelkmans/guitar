@@ -33,13 +33,15 @@ function LevelString(): ReactNode {
     let raf = 0;
     let shown = 0;
     const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const css = getComputedStyle(canvas.current!);
+    const colors = { still: css.getPropertyValue('--line'), '': css.getPropertyValue('--pilot'), warn: css.getPropertyValue('--warn'), bad: css.getPropertyValue('--bad') };
     const draw = (t: number): void => {
       raf = requestAnimationFrame(draw);
       const c = canvas.current;
       if (!c) return;
-      const dpr = devicePixelRatio;
-      const w = c.clientWidth * dpr;
-      const h = c.clientHeight * dpr;
+      const dpr = Math.min(2, devicePixelRatio);
+      const w = Math.round(c.clientWidth * dpr);
+      const h = Math.round(c.clientHeight * dpr);
       if (c.width !== w || c.height !== h) {
         c.width = w;
         c.height = h;
@@ -48,27 +50,36 @@ function LevelString(): ReactNode {
       shown += (target - shown) * (target > shown ? 0.6 : 0.12);
       const g = c.getContext('2d')!;
       g.clearRect(0, 0, w, h);
-      g.lineWidth = 3.2 * dpr;
-      g.strokeStyle = getComputedStyle(c).color;
+      const wobble = calm ? 0 : Math.sin(t / 21);
       g.beginPath();
-      const wobble = calm ? 1 : Math.sin(t / 21);
-      for (let i = 0; i <= 60; i++) {
-        const u = i / 60;
-        const y = h / 2 + Math.sin(Math.PI * u) * wobble * shown * h * 0.44 * (0.75 + 0.25 * Math.sin(Math.PI * 3 * u + t / 90));
-        if (i === 0) g.moveTo(u * w, y);
-        else g.lineTo(u * w, y);
+      for (let i = 0; i <= 72; i++) {
+        const u = i / 72;
+        g.lineTo(u * w, h / 2 + Math.sin(Math.PI * u) * wobble * shown * h * 0.42 * (0.75 + 0.25 * Math.sin(Math.PI * 3 * u + t / 90)));
       }
-      g.stroke();
+      const stroke = (color: string, width: number, alpha: number): void => {
+        g.globalAlpha = alpha;
+        g.strokeStyle = color;
+        g.lineWidth = width * dpr;
+        g.stroke();
+      };
+      stroke(colors.still, 1.5, 1);
+      // A still string is grey; the harder you play, the more it lights up.
+      const glow = Math.min(1, shown * 2.2);
+      if (glow > 0.02) {
+        stroke(colors[tone.current], 9, glow * 0.16);
+        stroke(colors[tone.current], 2.6, glow);
+      }
     };
     raf = requestAnimationFrame(draw);
     return () => cancelAnimationFrame(raf);
   }, []);
 
-  const color = word.tone === 'bad' ? 'var(--bad)' : word.tone === 'warn' ? 'var(--warn)' : 'var(--pilot)';
+  const tone = useRef<LevelWord['tone']>('');
+  tone.current = word.tone;
   return (
     <div className="meter" aria-label="Input level">
-      <canvas ref={canvas} style={{ color: status.state === 'on' ? color : 'var(--line)' }} />
       <span className={`word ${word.tone}`} role="status">{status.state === 'on' ? word.text : 'Not listening'}</span>
+      <canvas ref={canvas} />
     </div>
   );
 }
@@ -118,6 +129,15 @@ export function Shell(props: { children: ReactNode }): ReactNode {
   const status = useInputStatus();
   const app = useApp();
   useKeys({ escape: () => go('/') });
+  // A clicked button would show a focus ring at the next shortcut key. Tab still starts from where the click was.
+  useEffect(() => {
+    const drop = (e: MouseEvent): void => {
+      const el = document.activeElement as HTMLElement | null;
+      if (e.detail > 0 && el?.matches('button, input[type="checkbox"], input[type="radio"]')) el.blur();
+    };
+    addEventListener('click', drop);
+    return () => removeEventListener('click', drop);
+  }, []);
   const p = status.problem;
   return (
     <>

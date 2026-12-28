@@ -40,7 +40,7 @@ export function readLook(el: HTMLElement): Look {
   const c = getComputedStyle(el);
   const v = (n: string): string => c.getPropertyValue(n).trim();
   return {
-    bg: '#0a110e', staff: '#131d18', now: '#35351f', line: '#51685c', cream: v('--cream'), soft: v('--soft'), pilot: v('--pilot'), good: v('--good'), warn: v('--warn'),
+    bg: v('--well'), staff: v('--well'), now: '#1c2d26', line: '#466056', cream: v('--cream'), soft: v('--soft'), pilot: v('--pilot'), good: v('--good'), warn: v('--warn'),
     bad: v('--bad'), unsure: v('--unsure'), strings: [0, 1, 2, 3, 4, 5].map((i) => v(`--s${i}`)), display: v('--display'), body: v('--body'),
   };
 }
@@ -64,7 +64,8 @@ export function drawTab(g: CanvasRenderingContext2D, w: number, h: number, dpr: 
   const u = Math.min(h / (18.4 + strip), w / 46);
   const gap = u * 2.05;
   const digit = u * 1.72;
-  const top = u * (3 + strip);
+  // Room to spare goes above and below the staff.
+  const top = u * (3 + strip) + (h - u * (18.4 + strip)) * 0.42;
   const bottom = top + gap * 5;
   const y = (s: number): number => top + (5 - s) * gap;
   const pps = scaleFor(player, digit * 0.62, w);
@@ -94,7 +95,9 @@ export function drawTab(g: CanvasRenderingContext2D, w: number, h: number, dpr: 
   const bx0 = barX(bar);
   const bx1 = barX(bar + 1);
   g.fillStyle = look.now;
-  g.fillRect(bx0, u * strip, bx1 - bx0, bottom + gap * 0.6 - u * strip);
+  g.beginPath();
+  g.roundRect(bx0, top - u * 2.8, bx1 - bx0, bottom + gap * 0.6 - top + u * 2.8, u * 0.5);
+  g.fill();
 
   // What is outside the practised part stays readable but steps back.
   const section = player.state.section;
@@ -146,7 +149,7 @@ export function drawTab(g: CanvasRenderingContext2D, w: number, h: number, dpr: 
 
   // Playhead behind the numbers.
   g.strokeStyle = look.pilot;
-  g.lineWidth = u * 0.26;
+  g.lineWidth = u * 0.2;
   g.lineCap = 'round';
   g.beginPath();
   g.moveTo(head, top - u * 0.7);
@@ -170,7 +173,7 @@ export function drawTab(g: CanvasRenderingContext2D, w: number, h: number, dpr: 
     const nx = x(list[0].time);
     const dim = !!section && (list[0].time < section.from - 1e-3 || list[0].time >= section.to - 1e-3);
     g.globalAlpha = dim ? 0.35 : 1;
-    if (list.length > 3) strumArrow(g, nx - u * 1.35, y(list[0].string), y(list[list.length - 1].string), u, list[0].pick === 'up', look.cream);
+    if (list.length > 3) strumArrow(g, nx - u * 1.35, y(list[0].string), y(list[list.length - 1].string), u, list[0].pick === 'up', look.soft);
     for (const n of list) {
       const ny = y(n.string);
       const mark = marks.get(n.id);
@@ -216,6 +219,22 @@ export function drawTab(g: CanvasRenderingContext2D, w: number, h: number, dpr: 
     }
   }
 
+  // The playhead lights up what it is passing, and the music fades in and out at the edges.
+  const glow = g.createLinearGradient(head - u * 1.7, 0, head + u * 1.7, 0);
+  glow.addColorStop(0, 'rgb(255 139 61 / 0)');
+  glow.addColorStop(0.5, 'rgb(255 139 61 / 0.17)');
+  glow.addColorStop(1, 'rgb(255 139 61 / 0)');
+  g.fillStyle = glow;
+  g.fillRect(head - u * 1.7, top - u * 0.7, u * 3.4, bottom - top + u * 1.9);
+  const edge = Math.min(w * 0.07, u * 4);
+  for (const [x0, x1] of [[0, edge], [w, w - edge]]) {
+    const fade = g.createLinearGradient(x0, 0, x1, 0);
+    fade.addColorStop(0, look.staff);
+    fade.addColorStop(1, `${look.staff}00`);
+    g.fillStyle = fade;
+    g.fillRect(Math.min(x0, x1), 0, edge, h);
+  }
+
   // Title strip.
   if (strip) {
     g.fillStyle = look.bg;
@@ -228,7 +247,7 @@ export function drawTab(g: CanvasRenderingContext2D, w: number, h: number, dpr: 
 
   const { count, last } = player.state;
   if (count !== null) {
-    g.fillStyle = 'rgb(10 17 14 / 0.72)';
+    g.fillStyle = 'rgb(11 20 18 / 0.82)';
     g.beginPath();
     g.arc(head, (top + bottom) / 2, u * 4, 0, 7);
     g.fill();
@@ -276,7 +295,7 @@ function strumArrow(g: CanvasRenderingContext2D, x: number, yLow: number, yHigh:
   const [a, b] = up ? [yHigh, yLow] : [yLow, yHigh];
   const dir = Math.sign(b - a);
   g.strokeStyle = color;
-  g.lineWidth = u * 0.16;
+  g.lineWidth = u * 0.11;
   g.beginPath();
   const n = 26;
   for (let i = 0; i <= n; i++) {
@@ -289,8 +308,8 @@ function strumArrow(g: CanvasRenderingContext2D, x: number, yLow: number, yHigh:
   g.stroke();
   g.fillStyle = color;
   g.beginPath();
-  g.moveTo(x - u * 0.45, b - dir * u * 0.5);
-  g.lineTo(x + u * 0.45, b - dir * u * 0.5);
+  g.moveTo(x - u * 0.36, b - dir * u * 0.4);
+  g.lineTo(x + u * 0.36, b - dir * u * 0.4);
   g.lineTo(x, b + dir * u * 0.45);
   g.fill();
 }

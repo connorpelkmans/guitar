@@ -104,10 +104,10 @@ export function Debug(): ReactNode {
           </table>
           {notes.length === 0 && <p className="soft">Play something.</p>}
         </div>
-        <div className="panel" style={{ width: '24rem' }}>
-          <div className="row tight">
-            <h2 className="grow">Chord check</h2>
-            {CHORD_ORDER.map((id) => <Button small key={id} on={id === chordId} onClick={() => setChordId(id)}>{id}</Button>)}
+        <div className="panel" style={{ width: '25rem' }}>
+          <div className="row tight spread">
+            <h2>Chords</h2>
+            <div className="seg">{CHORD_ORDER.map((id) => <Button small key={id} on={id === chordId} onClick={() => setChordId(id)}>{id}</Button>)}</div>
           </div>
           <ChordDiagram chord={CHORDS[chordId]} marks={marks} label={`${chordId} chord check`} />
           {chord && (

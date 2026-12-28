@@ -84,10 +84,12 @@ export function ChordDiagram(props: {
   const bottom = top + frets * fretH;
   return (
     <svg className="diagram" viewBox={`0 0 440 ${bottom + 84}`} role="img" aria-label={props.label ?? 'Chord diagram'}>
-      <rect x={x(0) - 4} y={top - 8} width={x(5) - x(0) + 8} height={9} rx={3} fill="var(--cream)" />
+      <rect x={x(0) - 22} y={top} width={x(5) - x(0) + 44} height={bottom - top + 14} rx={12} fill="var(--panel)" />
+      {frets >= 3 && <circle cx={(x(2) + x(3)) / 2} cy={top + 2.5 * fretH} r={11} fill="var(--hover)" />}
       {Array.from({ length: frets }, (_, i) => (
-        <line key={i} x1={x(0)} x2={x(5)} y1={top + (i + 1) * fretH} y2={top + (i + 1) * fretH} stroke="var(--line)" strokeWidth={3} />
+        <line key={i} x1={x(0) - 22} x2={x(5) + 22} y1={top + (i + 1) * fretH} y2={top + (i + 1) * fretH} stroke="var(--line)" strokeWidth={3} />
       ))}
+      <rect x={x(0) - 22} y={top - 9} width={x(5) - x(0) + 44} height={10} rx={3} fill="var(--cream)" />
       {STRINGS.map((str) => {
         const f = chord.frets[str.index];
         const mark = marks?.[str.index] ?? null;
@@ -97,23 +99,22 @@ export function ChordDiagram(props: {
         const isAsked = asking === str.index;
         return (
           <g key={str.index}>
-            {isAsked && <rect x={x(str.index) - 29} y={6} width={58} height={bottom + 72} rx={14} fill="none" stroke="var(--pilot)" strokeWidth={5} />}
+            {isAsked && <rect x={x(str.index) - 30} y={4} width={60} height={bottom + 76} rx={18} fill="var(--pilot)" fillOpacity={0.14} stroke="var(--pilot)" strokeWidth={3.5} />}
             <line
               x1={x(str.index)} x2={x(str.index)} y1={top} y2={bottom} stroke={color}
               strokeWidth={7 - str.index * 0.8}
               strokeDasharray={mark === 'dead' ? '3 13' : mark === 'uncertain' ? '14 9' : off ? '2 10' : undefined}
               strokeLinecap="round"
             />
-            <text x={x(str.index)} y={36} textAnchor="middle" fontFamily="var(--display)" fontWeight={700} fontSize={30} fill={off ? 'var(--soft)' : 'var(--cream)'}>
+            <text x={x(str.index)} y={36} textAnchor="middle" fontFamily="var(--display)" fontWeight={600} fontSize={31} fill={off ? 'var(--soft)' : 'var(--cream)'}>
               {str.letter}
             </text>
-            <text x={x(str.index)} y={72} textAnchor="middle" fontFamily="var(--display)" fontWeight={700} fontSize={26} fill="var(--soft)">
-              {f === null ? 'x' : f === 0 ? 'o' : ''}
-            </text>
+            {f === 0 && <circle cx={x(str.index)} cy={64} r={7.5} fill="none" stroke="var(--soft)" strokeWidth={3} />}
+            {f === null && <path d={`M${x(str.index) - 7} 57l14 14m0-14l-14 14`} stroke="var(--soft)" strokeWidth={3} strokeLinecap="round" />}
             {f !== null && f > 0 && (
               <>
                 <circle cx={x(str.index)} cy={top + (f - 0.5) * fretH} r={25} fill="var(--cream)" />
-                <text x={x(str.index)} y={top + (f - 0.5) * fretH + 11} textAnchor="middle" fontFamily="var(--display)" fontWeight={700} fontSize={32} fill="#14201a">
+                <text x={x(str.index)} y={top + (f - 0.5) * fretH + 11} textAnchor="middle" fontFamily="var(--display)" fontWeight={600} fontSize={33} fill="var(--ink)">
                   {chord.fingers[str.index]}
                 </text>
               </>
@@ -130,3 +131,26 @@ export function ChordDiagram(props: {
     </svg>
   );
 }
+
+/** The shape of a chord at a glance, for buttons. */
+export function ChordGlyph(props: { frets: readonly (number | null)[] }): ReactNode {
+  const x = (s: number): number => 10 + s * 16;
+  const y = (f: number): number => 19 + f * 20;
+  return (
+    <svg className="glyph" viewBox="0 0 100 102" aria-hidden>
+      {[1, 2, 3, 4].map((f) => <line key={f} x1={x(0)} x2={x(5)} y1={y(f)} y2={y(f)} stroke="var(--line)" strokeWidth={1.6} />)}
+      {props.frets.map((f, s) => (
+        <g key={s}>
+          <line x1={x(s)} x2={x(s)} y1={y(0)} y2={y(4)} stroke="var(--line)" strokeWidth={1.6} />
+          {f === 0 && <circle cx={x(s)} cy={8} r={3.4} fill="none" stroke="var(--soft)" strokeWidth={1.6} />}
+          {f === null && <path d={`M${x(s) - 3} 5l6 6m0-6l-6 6`} stroke="var(--soft)" strokeWidth={1.6} strokeLinecap="round" />}
+          {f !== null && f > 0 && <circle cx={x(s)} cy={y(f - 0.5)} r={7} fill="var(--cream)" />}
+        </g>
+      ))}
+      <rect x={x(0) - 1} y={y(0) - 3.5} width={x(5) - x(0) + 2} height={4} rx={1.5} fill="var(--cream)" />
+    </svg>
+  );
+}
+
+export const PlayIcon = (): ReactNode => <svg viewBox="0 0 16 16" aria-hidden><path d="M3 1.8v12.4a.8.8 0 0 0 1.2.7l10-6.2a.8.8 0 0 0 0-1.4l-10-6.2a.8.8 0 0 0-1.2.7z" /></svg>;
+export const PauseIcon = (): ReactNode => <svg viewBox="0 0 16 16" aria-hidden><rect x="2.5" y="1.5" width="4" height="13" rx="1" /><rect x="9.5" y="1.5" width="4" height="13" rx="1" /></svg>;

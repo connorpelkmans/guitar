@@ -29,7 +29,7 @@ export function drawHighway(g: CanvasRenderingContext2D, w: number, h: number, p
 
   g.fillStyle = look.bg;
   g.fillRect(0, 0, w, h);
-  g.fillStyle = look.staff;
+  g.fillStyle = look.now;
   g.beginPath();
   g.moveTo(cx - far / 2, horizon);
   g.lineTo(cx + far / 2, horizon);
@@ -41,6 +41,7 @@ export function drawHighway(g: CanvasRenderingContext2D, w: number, h: number, p
     const d = depth(b.time);
     if (d < -0.2 || d > 1) continue;
     const y = yAt(d);
+    if (y > h * 0.895) continue;
     const half = widthAt(y) / 2;
     g.strokeStyle = b.first ? look.soft : look.line;
     g.globalAlpha = b.first ? 0.9 : 0.5;
@@ -69,13 +70,19 @@ export function drawHighway(g: CanvasRenderingContext2D, w: number, h: number, p
   }
 
   // Strike line with the string names.
+  const light = g.createLinearGradient(0, strike - h * 0.07, 0, strike + h * 0.05);
+  light.addColorStop(0, 'rgb(255 139 61 / 0)');
+  light.addColorStop(0.58, 'rgb(255 139 61 / 0.2)');
+  light.addColorStop(1, 'rgb(255 139 61 / 0)');
+  g.fillStyle = light;
+  g.fillRect(cx - widthAt(strike) / 2, strike - h * 0.07, widthAt(strike), h * 0.12);
   g.fillStyle = look.pilot;
-  g.fillRect(cx - widthAt(strike) / 2 - 8, strike - 3, widthAt(strike) + 16, 6);
+  g.fillRect(cx - widthAt(strike) / 2 - 8, strike - 2.5, widthAt(strike) + 16, 5);
   for (let s = 0; s < 6; s++) {
     const y = h * 0.945;
-    g.fillStyle = look.bg;
+    g.fillStyle = look.now;
     g.beginPath();
-    g.arc(xAt(s, y), y, h * 0.034, 0, 7);
+    g.arc(xAt(s, y), y, h * 0.036, 0, 7);
     g.fill();
     text(STRINGS[s].letter, xAt(s, y), y + 2, h * 0.05, look.strings[s]);
   }
@@ -143,6 +150,13 @@ export function drawHighway(g: CanvasRenderingContext2D, w: number, h: number, p
     if (tag) text(tag, x + size * 1.2, y - tall * 0.7, tall * 0.85, look.cream, 'left', look.body);
     if (mark && !good && d > -0.16) text(mark.verdict === 'uncertain' ? '?' : mark.verdict === 'wrong' ? '✕' : '–', x, y - tall * 1.9, tall * 1.6, mark.verdict === 'uncertain' ? look.unsure : look.bad);
   }
+
+  // Notes come out of the dark.
+  const fog = g.createLinearGradient(0, horizon - 2, 0, horizon + h * 0.2);
+  fog.addColorStop(0, look.bg);
+  fog.addColorStop(1, `${look.bg}00`);
+  g.fillStyle = fog;
+  g.fillRect(cx - near, 0, near * 2, horizon + h * 0.2);
 
   const { count, last } = player.state;
   if (count !== null) text(String(count), cx, h * 0.45, h * 0.32, look.pilot);
