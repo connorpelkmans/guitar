@@ -1,0 +1,182 @@
+/** Turns a tab sheet into a chart the app can play and score. Whatever doesn't carry over is reported. */
+import { compareTuning, letters, repair, unfold, type Remark } from '../app/importer/convert';
+import { CHART_FORMAT, CHART_VERSION, barBeats, validateChart, type Chart, type ChartBar, type ChartNote } from '../engine/chart';
+import { momentsOf, timeBar, type RhythmOptions, type TimedBar } from './rhythm';
+import { STANDARD_LINES, type ChartOptions, type Sheet, type SheetBar } from './sheet';
+
+export interface TabConversion {
+  chart: Chart | null;
+  blocked: string | null;
+  remarks: Remark[];
+  /** What each bar of the sheet became. */
+  timed: TimedBar[];
+  /** For each bar of the chart, the bar of the sheet it comes from. Repeats are written out. */
+  order: number[];
+  meter: [number, number];
+  /** The sheet didn't say, so this was worked out from the spacing. */
+  guessed: { meter: boolean; bpm: boolean };
+}
+
+/** Bars whose rhythm deserves a look. */
+export const UNSURE = 0.9;
+const DEFAULT_BPM = 100;
+
+const mode = (xs: readonly number[]): number => {
+  const count = new Map<number, number>();
+  for (const x of xs) count.set(x, (count.get(x) ?? 0) + 1);
+  return [...count].sort((a, b) => b[1] - a[1] || a[0] - b[0])[0]?.[0] ?? 0;
+};
+const median = (xs: readonly number[]): number => [...xs].sort((a, b) => a - b)[Math.floor(xs.length / 2)] ?? 0;
+
+/** A long line without bar lines: put them in every four beats, taking the usual distance as an eighth note. */
+export function addBarLines(sheet: Sheet, beats: number): Sheet {
+  const played = sheet.bars.filter((b) => b.notes.length > 0);
+  const lone = played.length > 0 && played.every((b) => momentsOf(b).length > 16 || b.x1 - b.x0 > 56) && sheet.spacing === 'even';
+  if (!lone) return sheet;
+  const gaps = played.flatMap((b) => {
+    const xs = momentsOf(b).map((m) => m.x);
+    return xs.slice(1).map((x, i) => x - xs[i]);
+  });
+  const width = Math.max(1, mode(gaps)) * 2 * beats;
+  const bars = sheet.bars.flatMap((b): SheetBar[] => {
+    const first = b.notes.length ? Math.min(...b.notes.map((n) => n.x)) : b.x0;
+    const parts = Math.max(1, Math.round((b.x1 - first) / width));
+    return Array.from({ length: parts }, (_, k) => {
+      const x0 = k === 0 ? b.x0 : first + k * width;
+      const x1 = k === parts - 1 ? b.x1 : first + (k + 1) * width;
+      const inside = (x: number): boolean => (x >= x0 || k === 0) && (x < x1 || k === parts - 1);
+      return {
+        ...(k === 0 ? b : {}), x0, x1, notes: b.notes.filter((n) => inside(n.x)), chords: b.chords.filter((c) => inside(c.x)), rhythm: b.rhythm?.filter((h) => inside(h.x)),
+        repeatEnd: k === parts - 1 ? b.repeatEnd : undefined,
+      };
+    });
+  });
+  return { ...sheet, bars, remarks: [...sheet.remarks, 'This tab has no bar lines, so I put one in every four beats. Check the rhythm.'] };
+}
+
+/**
+ * Bars that are typed clearly shorter than the others, in proportion to the full ones: pickups, and the odd bar with
+ * fewer beats. Only when nearly all bars have the same width, or it would mean nothing.
+ */
+function shortBars(sheet: Sheet, lead: number): Map<number, number> {
+  const out = new Map<number, number>();
+  const widths = sheet.bars.map((b) => b.x1 - b.x0 - lead);
+  const full = mode(widths);
+  if (sheet.bars.length < 3 || widths.filter((w) => Math.abs(w - full) <= 1).length < sheet.bars.length * 0.5) return out;
+  widths.forEach((w, i) => {
+    const count = momentsOf(sheet.bars[i]).length;
+    if (w < full * 0.9 && w > 0 && (i === 0 || i === widths.length - 1 || count > 1) && count > 0) out.set(i, w / full);
+  });
+  return out;
+}
+
+/** The time signature of a shortened bar, to the nearest eighth note. */
+const partMeter = (beats: number): [number, number] => {
+  const eighths = Math.max(1, Math.round(beats * 2));
+  return eighths % 2 === 0 ? [eighths / 2, 4] : [eighths, 8];
+};
+const beatsOf = ([n, d]: [number, number]): number => (n * 4) / d;
+
+/** Times every bar, choosing how this sheet was typed and, if it doesn't say, its time signature. */
+function timeSheet(sheet: Sheet, meters: [number, number][]): { timed: TimedBar[]; meter: [number, number]; meters: ([number, number] | undefined)[] } {
+  const even = sheet.spacing === 'even';
+  const leads = sheet.bars.filter((b) => b.notes.length).map((b) => Math.min(...b.notes.map((n) => n.x)) - b.x0);
+  // Many bars may start with a rest. The smallest distance that isn't a one-off is where beat one stands.
+  const lead = even ? Math.min(...leads.filter((x) => leads.filter((y) => y === x).length >= leads.length * 0.1)) : median(leads);
+  let best: { timed: TimedBar[]; meter: [number, number]; cost: number } | null = null;
+  const short = even ? shortBars(sheet, lead) : new Map<number, number>();
+  for (const [k, meter] of meters.entries()) for (const narrow of even ? [false, true] : [false]) {
+    const timed = sheet.bars.map((bar, i) => {
+      const part = bar.meter ? undefined : short.get(i);
+      const full = barBeats({ meter }, { meter: bar.meter });
+      const options: RhythmOptions = { beats: part === undefined ? full : beatsOf(partMeter(part * full)), spacing: sheet.spacing, lead, narrow };
+      return timeBar(bar, options);
+    });
+    const played = timed.filter((t) => t.moments.length);
+    const cost = played.reduce((a, t) => a + Math.min(3, t.misfit), 0) / Math.max(1, played.length) + (k > 0 ? 0.12 : 0) + (narrow ? 0.01 : 0);
+    if (!best || cost < best.cost - 1e-9) best = { timed, meter, cost };
+  }
+  const { timed, meter } = best!;
+  const beats = beatsOf(meter);
+  return { timed, meter, meters: sheet.bars.map((b, i) => b.meter ?? (short.has(i) && beatsOf(partMeter(short.get(i)! * beats)) !== beats ? partMeter(short.get(i)! * beats) : undefined)) };
+}
+
+export function sheetToChart(source: Sheet, options: ChartOptions): TabConversion {
+  const found = new Map<string, Set<number>>();
+  const say = (text: string, bar?: number): void => {
+    const set = found.get(text) ?? new Set<number>();
+    if (bar !== undefined) set.add(bar + 1);
+    found.set(text, set);
+  };
+  const wanted = options.meter ?? source.meter;
+  const sheet = addBarLines(source, wanted ? (wanted[0] * 4) / wanted[1] : 4);
+  for (const r of sheet.remarks) say(r);
+
+  const { timed, meter, meters } = timeSheet(sheet, wanted ? [wanted] : [[4, 4], [3, 4]]);
+  const result = (chart: Chart | null, blocked: string | null, order: number[] = []): TabConversion => ({
+    chart, blocked, remarks: [...found].map(([text, set]) => ({ text, bars: [...set].sort((a, b) => a - b) })), timed, order, meter,
+    guessed: { meter: !wanted, bpm: !options.bpm && !sheet.bpm },
+  });
+
+  const tuning = sheet.tuning ?? STANDARD_LINES;
+  const { shift, odd } = compareTuning(tuning);
+  const used = new Set(sheet.bars.flatMap((b) => b.notes.filter((n) => !n.dead).map((n) => n.line)));
+  if (odd.some((s) => used.has(s))) return result(null, `This tab is tuned ${letters(tuning)}. FretCoach only knows standard tuning (E A D G B E), so the frets would sound wrong.`);
+  if (shift !== 0) say(`Written for a guitar tuned ${letters(tuning)}. Stay in standard tuning here: the frets are the same, it just sounds ${Math.abs(shift)} semitone${Math.abs(shift) === 1 ? '' : 's'} ${shift < 0 ? 'higher' : 'lower'} than the recording.`);
+  if (sheet.capo) say(`Written with a capo on fret ${sheet.capo}. Play it without one: the frets are the same, it just sounds lower than the recording.`);
+
+  const order = unfold(sheet.bars.map((b) => ({ isRepeatStart: !!b.repeatStart, repeatCount: b.repeatEnd ?? 0, alternateEndings: b.endings ?? 0 })));
+  const bars = order.map((i): ChartBar => {
+    const from = sheet.bars[i];
+    const bar: ChartBar = { notes: [] };
+    const own = meters[i];
+    if (own && (own[0] !== meter[0] || own[1] !== meter[1])) bar.meter = [...own];
+    if (own && !from.meter) say(`Shorter than the other bars, so I counted fewer beats.`, i);
+    if (from.section) bar.section = from.section;
+    if (from.chords[0]) bar.chord = from.chords[0].name;
+    if (from.lyric) bar.lyric = from.lyric;
+    for (const m of timed[i].moments) for (const n of m.notes) {
+      if (n.fret > 22) {
+        say('Notes above fret 22 are left out.', i);
+        continue;
+      }
+      const c: ChartNote = { at: m.at, len: m.len, string: n.line, fret: n.dead ? 0 : n.fret };
+      if (n.dead) c.dead = true;
+      else {
+        if (n.palmMute) c.palmMute = true;
+        else if (n.letRing) c.letRing = true;
+        if (n.vibrato) c.vibrato = true;
+        if (n.bend && n.fret > 0) c.bend = Math.min(3, n.bend);
+        if (n.hammer) c.hammerOn = true;
+        else if (n.pull) c.pullOff = true;
+        else if (n.slide) c.slide = true;
+      }
+      if (options.path === 'fingerstyle') c.voice = n.line >= 4 ? 'bass' : 'melody';
+      bar.notes.push(c);
+    }
+    return bar;
+  });
+  if (bars.every((b) => b.notes.length === 0)) return result(null, 'There are no notes to play in this tab.', order);
+
+  const bpm = Math.round(Math.min(320, Math.max(20, options.bpm ?? sheet.bpm ?? DEFAULT_BPM)));
+  const chart: Chart = {
+    format: CHART_FORMAT, version: CHART_VERSION, id: options.id, title: (options.title ?? sheet.title)?.trim() || 'Untitled', path: options.path, kind: 'song', level: 3,
+    composer: sheet.artist ?? '', rights: 'Imported by you, stays on this computer', bpm, meter, bars, backing: { style: 'click' },
+  };
+  stretchSlurs(chart);
+  repair(chart, (text, bar) => say(text, order[bar]));
+  const problems = validateChart(chart);
+  for (const p of problems) if (p.hand) say('Hard or impossible for one hand, by my rules. Check whether I read it right.', p.bar === null ? undefined : order[p.bar]);
+  const broken = problems.find((p) => !p.hand);
+  if (broken) return result(null, `I couldn’t turn this into a playable song: ${broken.message}${broken.bar === null ? '' : ` (bar ${order[broken.bar] + 1})`}.`, order);
+  return result(chart, null, order);
+}
+
+/** On a sheet a slur can start in one bar and end in the next. The first note then has to ring over the bar line. */
+function stretchSlurs(chart: Chart): void {
+  chart.bars.forEach((bar, b) => bar.notes.forEach((n) => {
+    if (!(n.hammerOn || n.pullOff || n.slide) || bar.notes.some((m) => m.string === n.string && m.at < n.at)) return;
+    const before = chart.bars[b - 1]?.notes.filter((m) => m.string === n.string).at(-1);
+    if (before && !before.dead && !before.palmMute) before.letRing = true;
+  }));
+}

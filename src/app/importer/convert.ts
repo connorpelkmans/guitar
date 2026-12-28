@@ -49,7 +49,7 @@ export interface Conversion {
 }
 
 const tuningOf = (staff: Staff): number[] => [...(staff.tuning ?? [])];
-const letters = (t: readonly number[]): string => [...t].reverse().map((m) => noteName(m).replace(/-?\d+$/, '')).join(' ');
+export const letters = (t: readonly number[]): string => [...t].reverse().map((m) => noteName(m).replace(/-?\d+$/, '')).join(' ');
 /** Chart string (1 = thinnest) of an alphaTab note (1 = thickest). */
 const stringOf = (n: Note, strings: number): number => strings + 1 - n.string;
 
@@ -58,7 +58,7 @@ function* notesOf(staff: Staff): Generator<{ note: Note; beat: Beat; bar: number
 }
 
 /** How the track's tuning relates to standard: every string moved alike, and which strings differ from that. */
-function compareTuning(tuning: readonly number[]): { shift: number; odd: number[] } {
+export function compareTuning(tuning: readonly number[]): { shift: number; odd: number[] } {
   const diff = STANDARD.map((m, i) => (tuning[i] ?? NaN) - m);
   const count = new Map<number, number>();
   for (const d of diff) count.set(d, (count.get(d) ?? 0) + 1);
@@ -308,7 +308,7 @@ export function convert(score: Score, track: number, staffIndex: number, options
 }
 
 /** Fix what real files get wrong, or write differently: overlaps on a string, slurs from nowhere, clashing marks. */
-function repair(chart: Chart, say: (text: string, bar: number) => void): void {
+export function repair(chart: Chart, say: (text: string, bar: number) => void): void {
   let last: (ChartNote & { start: number })[] = [];
   let start = 0;
   chart.bars.forEach((bar, b) => {
