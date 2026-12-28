@@ -123,7 +123,7 @@ export function Review(props: { opened: Extract<Opened, { kind: 'sheet' }>; path
 
   useKeys({
     n: open.length ? () => nextDoubt() : undefined, space: chart ? hear : undefined, u: past.length ? undo : undefined,
-    enter: note ? act.right : chart ? () => void save() : undefined, escape: spot ? () => setSpot(null) : undefined,
+    enter: note ? act.right : chart ? () => void save() : undefined, escape: () => setSpot(null),
     ...(note ? {
       ...Object.fromEntries([...'0123456789'].map((d) => [d, () => digit(d)])), x: act.dead, delete: act.remove, backspace: act.remove,
       arrowup: () => act.string(-1), arrowdown: () => act.string(1), arrowleft: () => act.step(-1), arrowright: () => act.step(1), ',': () => act.time(-STEP), '.': () => act.time(STEP),

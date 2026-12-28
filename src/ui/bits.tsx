@@ -9,12 +9,13 @@ import type { SessionEvent } from '../engine/session';
 export type KeyMap = Record<string, (() => void) | undefined>;
 
 /** Keys are lower-case `event.key` values; "space" for the space bar. */
-export function useKeys(map: KeyMap): void {
+/** `last`: only when no screen used the key. */
+export function useKeys(map: KeyMap, last = false): void {
   const ref = useRef(map);
   ref.current = map;
   useEffect(() => {
     const onKey = (e: KeyboardEvent): void => {
-      if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
+      if (e.ctrlKey || e.metaKey || e.altKey || e.repeat || e.defaultPrevented) return;
       const t = e.target as HTMLElement;
       if (/^(INPUT|SELECT|TEXTAREA)$/.test(t.tagName) && (t as HTMLInputElement).type !== 'checkbox') return;
       const key = e.key === ' ' ? 'space' : e.key.toLowerCase();
@@ -23,8 +24,8 @@ export function useKeys(map: KeyMap): void {
       e.preventDefault();
       fn();
     };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
+    window.addEventListener('keydown', onKey, !last);
+    return () => window.removeEventListener('keydown', onKey, !last);
   }, []);
 }
 

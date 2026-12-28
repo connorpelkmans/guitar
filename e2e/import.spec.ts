@@ -5,8 +5,8 @@ test('a Guitar Pro file: choose the track, read what is different, play it, remo
   await openWithSim(page, '/path/riffs');
   await page.getByRole('button', { name: /Add a Song/ }).click();
   await page.getByTestId('file').setInputFiles({ name: 'garage.gp', mimeType: 'application/octet-stream', buffer: guitarPro() });
-  await expect(page.getByText('Standard · 11 notes')).toBeVisible({ timeout: 20_000 });
-  await expect(page.getByText(/This track is tuned D A D G B E/)).toBeVisible();
+  await expect(page.getByText('Standard · 11 Notes')).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByText('Drop D · 4 Notes')).toBeVisible();
   await expect(page.getByText('This is a drum track.')).toBeVisible();
   await expect(page.getByTestId('remarks')).toContainText('Harmonics are left out');
   await expect(page.getByTestId('remarks')).toContainText('(bar 3)');
@@ -23,13 +23,15 @@ test('a Guitar Pro file: choose the track, read what is different, play it, remo
   await page.evaluate(() => (location.hash = '/path/riffs'));
   await expect(page.getByRole('button', { name: /Garage Door/ }).first()).toBeVisible();
   await page.getByTitle('Remove Garage Door').click();
-  await page.getByRole('button', { name: 'Remove it' }).click();
+  await page.getByRole('button', { name: 'Remove It' }).click();
   await expect(page.getByRole('button', { name: /Garage Door/ })).toHaveCount(0);
 });
 
 test('a file that is not music is explained', async ({ page }) => {
   await openWithSim(page, '/add/fingerstyle');
   await page.getByTestId('file').setInputFiles({ name: 'notes.xml', mimeType: 'text/xml', buffer: Buffer.from('<?xml version="1.0"?><html></html>') });
+  await expect(page.getByRole('alert')).toContainText('can’t find a tab in this text', { timeout: 20_000 });
+  await page.getByTestId('file').setInputFiles({ name: 'broken.gp5', mimeType: 'application/octet-stream', buffer: Buffer.concat([Buffer.from('\x18FICHIER GUITAR PRO v5.10'), Buffer.alloc(200, 7)]) });
   await expect(page.getByRole('alert')).toContainText('can’t read that file', { timeout: 20_000 });
 });
 
