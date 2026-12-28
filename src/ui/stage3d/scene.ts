@@ -317,9 +317,13 @@ export class StageScene {
       c.position.x += 0.012 * Math.sin(m.now * 0.7);
       c.position.y += 0.008 * Math.sin(m.now * 0.9 + 1);
     }
-    c.lookAt(v(0, 0, 0).lerpVectors(s.look, s.end, k));
+    // A long low strip has room to spare at the sides: come closer, from the knees up.
+    const close = s.wide ? Math.max(0, Math.min(1, (c.aspect - 6.5) / 2)) : 0;
+    const look = v(0, 0, 0).lerpVectors(s.look, s.end, k);
+    look.y += close * 0.16;
+    c.lookAt(look);
     // A narrow picture needs a wider lens to keep everybody in it.
-    let fov = s.fov;
+    let fov = s.fov * (1 - close * 0.34);
     if (s.wide) fov = Math.max(fov, (2 * Math.atan(s.wide / 2 / c.aspect / c.position.distanceTo(s.look)) * 180) / Math.PI);
     if (Math.abs(c.fov - fov) > 0.01) {
       c.fov = fov;
