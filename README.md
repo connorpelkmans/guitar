@@ -116,7 +116,7 @@ interface ─► AudioWorklet (one channel, dry) ─► Web Worker: src/engine �
 - **Songs**: a note counts when *new* energy arrives at its pitch, so strings that are still ringing are no mistake.
 - **Timing** follows the audio clock, never animation frames.
 
-More: [chart format](docs/CHART_FORMAT.md), [accuracy](docs/ACCURACY.md), [decisions](DECISIONS.md), [plan](PLAN.md).
+More: [chart format](docs/CHART_FORMAT.md), [accuracy](docs/ACCURACY.md), [how well tabs are read](docs/TAB_READING.md), [decisions](DECISIONS.md), [plan](PLAN.md).
 
 ## Checks
 
