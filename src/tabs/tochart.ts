@@ -1,8 +1,9 @@
 /** Turns a tab sheet into a chart the app can play and score. Whatever doesn't carry over is reported. */
-import { compareTuning, letters, repair, unfold, type Remark } from '../app/importer/convert';
-import { CHART_FORMAT, CHART_VERSION, barBeats, validateChart, type Chart, type ChartBar, type ChartNote } from '../engine/chart';
+import { NO_ROOM, repair, unfold, type Remark } from '../app/importer/convert';
+import { placeAll, planStrings } from '../app/importer/strings';
+import { CHART_FORMAT, CHART_VERSION, MAX_FRET, barBeats, validateChart, type Chart, type ChartBar, type ChartNote } from '../engine/chart';
 import { momentsOf, timeBar, writtenLength, type RhythmOptions, type TimedBar } from './rhythm';
-import { STANDARD_LINES, type ChartOptions, type Sheet, type SheetBar } from './sheet';
+import { type ChartOptions, type Sheet, type SheetBar } from './sheet';
 
 export interface TabConversion {
   chart: Chart | null;
@@ -15,6 +16,8 @@ export interface TabConversion {
   meter: [number, number];
   /** The sheet didn't say, so this was worked out from the spacing. */
   guessed: { meter: boolean; bpm: boolean };
+  /** How the recording is tuned, when the chart leaves that out to spare you the retuning. */
+  written?: string;
 }
 
 /** Bars whose rhythm deserves a look. */
@@ -129,20 +132,22 @@ export function sheetToChart(source: Sheet, options: ChartOptions): TabConversio
   const wanted = options.meter ?? (stems && beatsOf(source.meter ?? [1, 64]) !== beatsOf(stems.meter) ? stems.meter : source.meter);
   let sheet = addBarLines(source, wanted ? beatsOf(wanted) : 4);
   if (stems?.pickup && !sheet.bars[0].meter && wanted && beatsOf(stems.pickup) < beatsOf(wanted)) sheet = { ...sheet, bars: sheet.bars.map((b, i) => (i === 0 ? { ...b, meter: stems.pickup } : b)) };
+  // A short time signature misread at the start would squeeze everything. What the stems add up to counts for more.
+  if (stems) sheet = { ...sheet, bars: sheet.bars.map((b) => {
+    const long = b.meter && writtenLength(b);
+    return long && b.meter && Math.abs(long - beatsOf(b.meter)) > 0.01 && Math.abs(long - beatsOf(stems.meter)) < 0.01 ? { ...b, meter: undefined } : b;
+  }) };
   for (const r of sheet.remarks) say(r);
 
   const { timed, meter, meters } = timeSheet(sheet, wanted ? [wanted] : [[4, 4], [3, 4]]);
+  const used = new Map<number, number>();
+  for (const b of sheet.bars) for (const n of b.notes) used.set(n.line, (used.get(n.line) ?? 0) + 1);
+  const strings = planStrings(sheet, used, options.tuneAs);
+  for (const r of strings.remarks) say(r);
   const result = (chart: Chart | null, blocked: string | null, order: number[] = []): TabConversion => ({
     chart, blocked, remarks: [...found].map(([text, set]) => ({ text, bars: [...set].sort((a, b) => a - b) })), timed, order, meter,
-    guessed: { meter: !wanted, bpm: !options.bpm && !sheet.bpm },
+    guessed: { meter: !wanted, bpm: !options.bpm && !sheet.bpm }, written: strings.written,
   });
-
-  const tuning = sheet.tuning ?? STANDARD_LINES;
-  const { shift, odd } = compareTuning(tuning);
-  const used = new Set(sheet.bars.flatMap((b) => b.notes.filter((n) => !n.dead).map((n) => n.line)));
-  if (odd.some((s) => used.has(s))) return result(null, `This tab is tuned ${letters(tuning)}. FretCoach only knows standard tuning (E A D G B E), so the frets would sound wrong.`);
-  if (shift !== 0) say(`Written for a guitar tuned ${letters(tuning)}. Stay in standard tuning here: the frets are the same, it just sounds ${Math.abs(shift)} semitone${Math.abs(shift) === 1 ? '' : 's'} ${shift < 0 ? 'higher' : 'lower'} than the recording.`);
-  if (sheet.capo) say(`Written with a capo on fret ${sheet.capo}. Play it without one: the frets are the same, it just sounds lower than the recording.`);
 
   const order = unfold(sheet.bars.map((b) => ({ isRepeatStart: !!b.repeatStart, repeatCount: b.repeatEnd ?? 0, alternateEndings: b.endings ?? 0 })));
   const bars = order.map((i): ChartBar => {
@@ -154,12 +159,12 @@ export function sheetToChart(source: Sheet, options: ChartOptions): TabConversio
     if (from.section) bar.section = from.section;
     if (from.chords[0]) bar.chord = from.chords[0].name;
     if (from.lyric) bar.lyric = from.lyric;
-    for (const m of timed[i].moments) for (const n of m.notes) {
-      if (n.fret > 22) {
-        say('Notes above fret 22 are left out.', i);
+    for (const m of timed[i].moments) for (const { note: n, spot } of placeAll(m.notes, strings)) {
+      if (!spot) {
+        say(n.fret > MAX_FRET ? `Notes above fret ${MAX_FRET} are left out.` : NO_ROOM, i);
         continue;
       }
-      const c: ChartNote = { at: m.at, len: m.len, string: n.line, fret: n.dead ? 0 : n.fret };
+      const c: ChartNote = { at: m.at, len: m.len, string: spot.string, fret: n.dead ? 0 : spot.fret };
       if (n.dead) c.dead = true;
       else {
         if (n.palmMute) c.palmMute = true;
@@ -170,7 +175,7 @@ export function sheetToChart(source: Sheet, options: ChartOptions): TabConversio
         else if (n.pull) c.pullOff = true;
         else if (n.slide) c.slide = true;
       }
-      if (options.path === 'fingerstyle') c.voice = n.line >= 4 ? 'bass' : 'melody';
+      if (options.path === 'fingerstyle') c.voice = spot.string >= 4 ? 'bass' : 'melody';
       bar.notes.push(c);
     }
     return bar;
@@ -180,7 +185,7 @@ export function sheetToChart(source: Sheet, options: ChartOptions): TabConversio
   const bpm = Math.round(Math.min(320, Math.max(20, options.bpm ?? sheet.bpm ?? DEFAULT_BPM)));
   const chart: Chart = {
     format: CHART_FORMAT, version: CHART_VERSION, id: options.id, title: (options.title ?? sheet.title)?.trim() || 'Untitled', path: options.path, kind: 'song', level: 3,
-    composer: sheet.artist ?? '', rights: 'Imported by you, stays on this computer', bpm, meter, bars, backing: { style: 'click' },
+    composer: sheet.artist ?? '', rights: 'Imported by you, stays on this computer', bpm, meter, bars, backing: { style: 'click' }, ...(strings.tuning ? { tuning: strings.tuning } : {}), ...(strings.capo ? { capo: strings.capo } : {}),
   };
   stretchSlurs(chart);
   repair(chart, (text, bar) => say(text, order[bar]));

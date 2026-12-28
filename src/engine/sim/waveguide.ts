@@ -25,7 +25,7 @@ export function renderWaveguide(
     const start = Math.round(n.time * sampleRate);
     const s = guitar.strings[n.string];
     const cents = s.tuneCents + (n.detuneCents ?? 0) + (n.fret > 0 ? rng.gauss(1.5, 2) : 0);
-    const f0 = midiToHz(STRINGS[n.string].midi + n.fret + cents / 100);
+    const f0 = midiToHz(STRINGS[n.string].midi + (n.tuned ?? 0) + n.fret + cents / 100);
     const dead = n.condition === 'dead';
 
     // Loss filter y = g * ((1-b) x[n] + b x[n-1]); its phase delay is about b samples.

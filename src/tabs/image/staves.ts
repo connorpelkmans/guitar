@@ -177,17 +177,44 @@ function follow(seed: { s: number; y: number; gap: number }, fills: Float32Array
     }
     return best;
   };
+  /** Position and spacing from where each line really is, instead of from a grid of guesses. */
+  const refine = (s: number, c: Cell, lines: number): Cell => {
+    let n = 0, sk = 0, sy = 0, skk = 0, sky = 0;
+    for (let k = 0; k < lines; k++) {
+      const y = Math.round(c.y + k * c.gap);
+      let sum = 0;
+      let row = 0;
+      for (let d = -2; d <= 2; d++) {
+        const v = read(s, y + d);
+        if (v < 0.4) continue;
+        sum += v * v;
+        row += v * v * (y + d);
+      }
+      if (sum === 0) continue;
+      const at = row / sum;
+      n++;
+      sk += k;
+      sy += at;
+      skk += k * k;
+      sky += k * at;
+    }
+    const den = n * skk - sk * sk;
+    if (n < 3 || den <= 0) return c;
+    const gap = (n * sky - sk * sy) / den;
+    return Math.abs(gap / c.gap - 1) > 0.05 ? c : { gap, y: (sy - gap * sk) / n };
+  };
   const walk = (from: Cell, lines: number): Map<number, Cell> => {
-    let middle = settle(seed.s, from.y, from.gap, 2, lines);
-    for (let k = 0; k < 3; k++) middle = settle(seed.s, middle.y, middle.gap, 1, lines);
+    let middle: Cell = settle(seed.s, from.y, from.gap, 2, lines);
+    for (let k = 0; k < 3; k++) middle = refine(seed.s, settle(seed.s, middle.y, middle.gap, 1, lines), lines);
     const cells = new Map<number, Cell>([[seed.s, middle]]);
     for (const dir of [-1, 1]) {
       let here: Cell = middle;
       let slope = 0;
       let missing = 0;
       for (let s = seed.s + dir; s >= 0 && s < fills.length && missing < 4; s += dir) {
-        const got = settle(s, here.y + slope, here.gap, 2.5, lines);
-        if (got.fill < 0.22) {
+        const { fill, ...near } = settle(s, here.y + slope, here.gap, 2.5, lines);
+        const got = refine(s, near, lines);
+        if (fill < 0.22) {
           missing++;
           here = { ...here, y: here.y + slope };
           continue;

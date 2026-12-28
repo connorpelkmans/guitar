@@ -41,7 +41,7 @@ function Screen(): ReactNode {
   if (!app.settings.input && page !== 'setup') return <Welcome />;
   switch (page) {
     case 'setup': return <Setup />;
-    case 'tuner': return <Tuner />;
+    case 'tuner': return <Tuner key={arg ?? ''} id={arg} />;
     case 'calibrate': return <Calibrate start={arg} />;
     case 'doctor': return <Doctor chord={arg ?? 'Em'} />;
     case 'path': return <Path id={arg ?? 'foundations'} />;

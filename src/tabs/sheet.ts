@@ -2,6 +2,7 @@
  * A tab sheet as it was read, before it becomes a playable chart. Text files, PDFs and photos all end up here.
  * Positions are in whatever the source counts in (characters or pixels); only their proportions matter.
  */
+import type { TuneAs } from '../app/importer/strings';
 import type { PathId } from '../engine/chart';
 
 export interface NoteMarks {
@@ -94,9 +95,11 @@ export interface ChartOptions {
   title?: string;
   bpm?: number;
   meter?: [number, number];
+  /** Retune as little as possible (the default), or like the recording. */
+  tuneAs?: TuneAs;
 }
 
 /** Nothing usable was found; the message says why and what to do. */
 export class SheetError extends Error {}
 
-export const STANDARD_LINES = [64, 59, 55, 50, 45, 40];
+export { STANDARD_LINES } from '../engine/tuning';

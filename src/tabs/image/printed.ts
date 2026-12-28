@@ -89,7 +89,6 @@ const SURE = 0.86;
 
 export interface PrintedStaff {
   bars: SheetBar[];
-  meter?: [number, number];
   /** Share of numbers read with confidence, to tell a tab from something else. */
   quality: number;
   numbers: number;
@@ -116,7 +115,10 @@ export function readPrinted(page: Ink, staff: Staff, notes: Staff | null, net: N
   markTechniques(strip, shift, music, numbers);
   const own = notes ? [] : [stemsBelow(strip, shift, numbers), stemsAt(strip, shift, numbers)].sort((a, b) => b.length - a.length)[0];
   const rhythm = notes ? stemsFrom(page, notes, strip, numbers) : own.length >= Math.max(2, columnsOf(numbers) * 0.4) ? own : [];
-  const written = meter ?? (notes ? meterAbove(page, notes, net) : undefined);
+  // Where there is a staff of notes, the time signature stands there, and rarely on the tab as well.
+  const written = (notes ? meterAbove(page, notes, net) : undefined) ?? meter;
+  const tall = tallAt(strip, shift);
+  let changed = written;
   let x0 = from;
   let open = lines[0] && Math.abs(lines[0].x - startLine) < 1 && lines[0].start;
   const close = (x1: number, line: BarLine | null): void => {
@@ -125,19 +127,36 @@ export function readPrinted(page: Ink, staff: Staff, notes: Staff | null, net: N
       const a = strip.toPage(x0, strip.top - GAP);
       const b = strip.toPage(x1, strip.top + (strip.lines - 1) * GAP + GAP);
       const bar: SheetBar = { x0, x1, notes: inside, chords: [], rhythm: rhythm.filter((r) => r.x >= x0 - 2 && r.x < x1), box: { page: pageNumber, x: a.x, y: Math.min(a.y, b.y - 1), w: b.x - a.x, h: Math.abs(b.y - a.y) } };
+      if (changed && holds(changed, inside)) bar.meter = changed;
+      changed = undefined;
       if (open) bar.repeatStart = true;
       if (line?.end) bar.repeatEnd = 2;
       bars.push(bar);
       open = false;
     }
     x0 = x1;
+    // A new time signature right behind the bar line.
+    let ink = 0;
+    for (let x = Math.round(x1 + 5); x < Math.min(strip.w, x1 + GAP * 2.6); x++) if (tall(x) >= 8) ink++;
+    const next = ink >= 5 ? readMeter(strip, shift, x1 + 5, x1 + GAP * 2.6, net) : null;
+    if (next) {
+      changed = next.meter;
+      // The first beat stands as far behind the time signature as it otherwise does behind the bar line.
+      x0 = Math.max(x1, next.from - GAP * 0.35);
+    }
     if (line?.start) open = true;
   };
   for (const l of edges) close(l.x, l);
   if (music.some((n) => n.x > x0)) close(lastX, null);
   const good = numbers.filter((n) => n.sure > 0.8).length;
-  return { bars, meter: written, quality: numbers.length ? good / numbers.length : 0, numbers: numbers.length };
+  return { bars, quality: numbers.length ? good / numbers.length : 0, numbers: numbers.length };
 }
+
+/** Could a bar in this time have so many notes after each other? Counting sixteenths as the shortest. */
+export const holds = ([n, d]: readonly [number, number], notes: readonly { x: number }[]): boolean => {
+  const starts = [...notes].sort((a, b) => a.x - b.x).filter((m, i, all) => i === 0 || m.x - all[i - 1].x > GAP * 0.6);
+  return (n * 16) / d >= starts.length;
+};
 
 const columnsOf = (numbers: readonly FretNumber[]): number => {
   let n = 0;
@@ -158,42 +177,24 @@ function toNote(n: FretNumber, strip: Strip, shift: number, page: number): Sheet
   return { line: n.line, fret: n.fret, x: n.x, w: n.w, box, ...(n.dead ? { dead: true } : {}), ...(doubt ? { doubt } : {}) };
 }
 
+/** How much ink a column has between the lines, all the way down: a lot in clefs and time signatures. */
+const tallAt = (strip: Strip, shift: number) => (x: number): number => {
+  const y0 = strip.top + shift;
+  let n = 0;
+  for (let y = y0 + 4; y < y0 + 5 * GAP - 3; y++) {
+    const off = (y - y0) % GAP;
+    if (off > 3 && off < GAP - 3 && strip.data[y * strip.w + x] > 90) n++;
+  }
+  return n;
+};
+
 /** Skips the TAB sign and reads a time signature standing on the lines. */
 function readHead(strip: Strip, shift: number, startLine: number, net: Net): { from: number; meter?: [number, number] } {
-  const { w, h, data } = strip;
-  const y0 = strip.top + shift;
-  const window = new Uint8Array(net.w * net.h);
-  /** Best digit around a spot, looking at things `zoom` times larger than fret numbers. */
-  const digit = (cx: number, cy: number, zoom: number): { c: number; p: number } => {
-    let best = { c: -1, p: 0 };
-    for (const dy of [-0.3, -0.15, 0, 0.15, 0.3]) {
-      for (let j = 0; j < net.h; j++) for (let i = 0; i < net.w; i++) {
-        let v = 0;
-        let n = 0;
-        for (let b = 0; b < 2; b++) for (let a = 0; a < 2; a++) {
-          const px = Math.round(cx + (i + (a + 0.5) / 2 - net.w / 2) * zoom);
-          const py = Math.round(cy + dy * GAP + (j + (b + 0.5) / 2 - net.h / 2) * zoom);
-          if (px >= 0 && py >= 0 && px < w && py < h) v += data[py * w + px];
-          n++;
-        }
-        window[j * net.w + i] = v / n;
-      }
-      const p = net.run(window);
-      for (let c = 0; c < 10; c++) if (p[c] > best.p) best = { c, p: p[c] };
-    }
-    return best;
-  };
+  const { w } = strip;
   let from = startLine + GAP * 0.2;
-  // The clef is ink on several lines at once, close to the left edge, taller than any number.
-  const tall = (x: number): number => {
-    let n = 0;
-    for (let y = y0 + 4; y < y0 + 5 * GAP - 3; y++) {
-      const off = (y - y0) % GAP;
-      if (off > 3 && off < GAP - 3 && data[y * w + x] > 90) n++;
-    }
-    return n;
-  };
-  // One patch of ink from there on: the first number may stand right behind it, so stop at the first bit of paper.
+  const tall = tallAt(strip, shift);
+  // The clef is ink on several lines at once, close to the left edge, taller than any number. One patch of ink from
+  // there on: the first number may stand right behind it, so stop at the first bit of paper.
   let clefEnd = -1;
   let clefRun = 0;
   let paper = 0;
@@ -208,20 +209,50 @@ function readHead(strip: Strip, shift: number, startLine: number, net: Net): { f
     } else paper++;
   }
   if (clefEnd > 0 && clefRun >= 7) from = clefEnd + 3;
+  const found = readMeter(strip, shift, Math.max(from + 4, startLine + GAP * 0.7), from + GAP * 4, net);
+  return found ?? { from };
+}
 
+/** Two large digits above each other in the middle of the staff. */
+function readMeter(strip: Strip, shift: number, x0: number, x1: number, net: Net): { from: number; meter: [number, number] } | null {
+  const { w, h, data } = strip;
+  const y0 = strip.top + shift;
+  const window = new Uint8Array(net.w * net.h);
+  /** Best digit around a spot, looking at things `zoom` times larger than fret numbers. */
+  const digit = (cx: number, cy: number, zoom: number): { c: number; p: number } => {
+    let best = { c: -1, p: 0 };
+    for (const dy of [-0.3, -0.15, 0, 0.15, 0.3]) {
+      for (let j = 0; j < net.h; j++) for (let i = 0; i < net.w; i++) {
+        let v = 0;
+        for (let b = 0; b < 2; b++) for (let a = 0; a < 2; a++) {
+          const px = Math.round(cx + (i + (a + 0.5) / 2 - net.w / 2) * zoom);
+          const py = Math.round(cy + dy * GAP + (j + (b + 0.5) / 2 - net.h / 2) * zoom);
+          if (px >= 0 && py >= 0 && px < w && py < h) v += data[py * w + px];
+        }
+        window[j * net.w + i] = v / 4;
+      }
+      const p = net.run(window);
+      for (let c = 0; c < 10; c++) if (p[c] > best.p) best = { c, p: p[c] };
+    }
+    return best;
+  };
+  const tall = tallAt(strip, shift);
   let found: { x: number; n: number; d: number; p: number } | null = null;
-  for (const [zoom, up, down] of [[1.9, 1.5, 3.5], [2.3, 1.3, 3.7], [1.5, 1.7, 3.3], [1.25, 1.95, 3.05]] as const) {
-    for (let x = Math.round(startLine + GAP * 0.7); x < from + GAP * 4 && x < w; x += 2) {
+  for (let x = Math.round(x0); x < x1 && x < w - 4; x += 2) {
+    // Digits this large leave a lot of ink; most places can be skipped right away.
+    let ink = 0;
+    for (let k = -4; k <= 4; k += 2) ink = Math.max(ink, tall(Math.max(0, x + k)));
+    if (ink < 9) continue;
+    for (const [zoom, up, down] of [[1.9, 1.5, 3.5], [2.3, 1.3, 3.7], [1.5, 1.7, 3.3], [1.25, 1.95, 3.05]] as const) {
       const low = digit(x, y0 + down * GAP, zoom);
       if (low.p < 0.8 || ![2, 4, 8].includes(low.c)) continue;
       const high = digit(x, y0 + up * GAP, zoom);
-      if (high.p < 0.8 || high.c < 2) continue;
+      if (high.p < (high.c < 2 ? 0.93 : 0.8) || high.c < 1) continue;
       const p = low.p * high.p;
       if (!found || p > found.p) found = { x, n: high.c, d: low.c, p };
     }
   }
-  if (found && found.p > 0.75) return { from: found.x + GAP * 0.75, meter: [found.n, found.d] };
-  return { from };
+  return found && found.p > 0.75 ? { from: found.x + GAP * 0.75, meter: [found.n, found.d] } : null;
 }
 
 /** The time signature on the staff of notes: two digits, each two spaces tall, right after the clef. */

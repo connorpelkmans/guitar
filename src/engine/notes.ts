@@ -38,12 +38,19 @@ export class NoteTracker {
   private pending: { onset: Onset; look: number; best: PitchEstimate | null }[] = [];
   private noiseFloorDb: number;
 
+  private minHz: number | undefined;
+
   constructor(
     private readonly sampleRate: number,
     opts: NoteTrackerOptions = {},
   ) {
     this.noiseFloorDb = opts.noiseFloorDb ?? -70;
     this.onsets = new OnsetDetector(sampleRate, { noiseFloorDb: opts.noiseFloorDb, thresholdScale: opts.onsetThresholdScale });
+  }
+
+  /** For strings tuned below E. Standard tuning is left as it is: looking lower than needed invites octave errors. */
+  setLowest(hz: number | undefined): void {
+    this.minHz = hz === undefined || hz > 70 ? undefined : hz;
   }
 
   setNoiseFloor(db: number): void {
@@ -101,14 +108,15 @@ export class NoteTracker {
     }
     const afterDb = 10 * Math.log10(after / length + 1e-20);
     if (afterDb < this.noiseFloorDb + 6) return null;
-    const raw = estimatePitch(x, afterOffset, length, sr);
+    const range = this.minHz ? { minHz: this.minHz } : {};
+    const raw = estimatePitch(x, afterOffset, length, sr, range);
     // Nothing much was sounding before: the plain estimate is the best one.
     if (before < after * 0.02) return raw;
-    const fresh = estimateNewPitch(x, 0, afterOffset, length, sr);
+    const fresh = estimateNewPitch(x, 0, afterOffset, length, sr, range);
     if (!fresh) return raw;
     // Same string plucked again: the pitch hasn't changed and is still clean, so unless the new energy
     // points clearly somewhere else, this is a repeat.
-    const old = estimatePitch(x, 0, length, sr);
+    const old = estimatePitch(x, 0, length, sr, range);
     const repeat = raw && old && raw.clarity > 0.88 && Math.abs(centsBetween(raw.hz, old.hz)) < 40;
     if (repeat && raw.clarity > old.clarity - 0.03 && (fresh.clarity < REPEAT_LIMIT || fresh.newShare < 0.05)) return raw;
     if (raw && raw.clarity > 0.9 && Math.abs(centsBetween(raw.hz, fresh.hz)) < 60) return raw;

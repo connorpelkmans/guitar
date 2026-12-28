@@ -4,7 +4,7 @@ import { readTextTab } from '../text';
 import { quarter, turn, type Ink } from './bitmap';
 import type { TextPiece } from '../pdftext';
 import type { Net } from './net';
-import { readPrinted, type PrintedStaff } from './printed';
+import { holds, readPrinted, type PrintedStaff } from './printed';
 import { dropLedgers, findStaves, leanOf, type Staff } from './staves';
 import { isTyped, readTyped } from './typed';
 
@@ -69,8 +69,26 @@ function readUpright(ink: Ink, nets: Nets, page: number): { sheet: Sheet; kind: 
   const good = read.filter((r) => r.numbers === 0 || r.quality > 0.45);
   const numbers = good.reduce((a, r) => a + r.numbers, 0);
   if (numbers === 0) throw new SheetError('I found the lines of a tab, but no fret numbers I can read. A sharper picture may help.');
-  const sheet: Sheet = { spacing: 'engraved', bars: good.flatMap((r) => r.bars), remarks: [], meter: good.find((r) => r.meter)?.meter };
+  const sheet: Sheet = { spacing: 'engraved', bars: good.flatMap((r) => r.bars), remarks: [] };
+  carryMeters(sheet);
   return { sheet, kind: 'printed', score: good.reduce((a, r) => a + r.numbers * r.quality, 0) };
+}
+
+/** A time signature holds until the next one. The most common becomes the sheet's own, the rest stays with the bars. */
+export function carryMeters(sheet: Sheet): void {
+  let now: [number, number] | undefined;
+  const count = new Map<string, number>();
+  for (const bar of sheet.bars) {
+    now = bar.meter ?? now;
+    // More notes than fit: the time must have changed without my seeing it.
+    if (now && !bar.meter && !holds(now, bar.notes)) now = undefined;
+    bar.meter = now;
+    if (now) count.set(now.join('/'), (count.get(now.join('/')) ?? 0) + 1);
+  }
+  const usual = [...count].sort((a, b) => b[1] - a[1])[0]?.[0];
+  if (!usual) return;
+  sheet.meter = usual.split('/').map(Number) as [number, number];
+  for (const bar of sheet.bars) if (!bar.meter || bar.meter.join('/') === usual) delete bar.meter;
 }
 
 /** The staff of notes that belongs to a tab: right above it, same width. */

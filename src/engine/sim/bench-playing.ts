@@ -23,14 +23,14 @@ interface Outcome {
 
 const RIGHT = ['hit', 'early', 'late'];
 
-function outcomes(engine: Engine, kind: PatternKind, first: number, guitars: number, takes: number, flaws: Flaws = {}, rate = BENCH_RATE): Outcome[] {
+function outcomes(engine: Engine, kind: PatternKind, first: number, guitars: number, takes: number, flaws: Flaws = {}, rate = BENCH_RATE, tuning?: number[]): Outcome[] {
   const out: Outcome[] = [];
   for (let g = first; g < first + guitars; g++) {
     const guitar = makeGuitar(g);
     const profile = calibrateSim(engine, guitar, rate);
     for (let t = 0; t < takes; t++) {
       const seed = g * 100 + t;
-      const notes = pattern(kind, seed);
+      const notes = pattern(kind, seed, tuning);
       const fingers = kind === 'arpeggio' || kind === 'pinch' || (kind === 'melody' && t % 2 === 1);
       const p = perform(notes, seed, fingers ? 'finger' : 'pick', flaws);
       const r = playThrough(notes, p.notes, guitar, profile, rate, seed, { engine });
@@ -101,6 +101,25 @@ export function benchLines(engine: Engine, first: number, guitars: number, takes
     metrics.push({ name: `${name} recognised`, value: share(list, right), unit: '%', n: list.length }, { name: `${name} uncertain`, value: share(list, (o) => o.verdict === 'uncertain'), unit: '%' });
   }
   return { id: `play-lines-${engine}`, title: `Melodies, power chords and strums in time (${engine})`, metrics };
+}
+
+/** Tunings a player may meet, string 1 to 6. The guitar was calibrated in standard tuning and then retuned. */
+export const TUNINGS: [name: string, tuning: number[]][] = [
+  ['Drop D', [64, 59, 55, 50, 45, 38]], ['DADGAD', [62, 57, 55, 50, 45, 38]], ['Open G', [62, 59, 55, 50, 43, 38]], ['half a step down', [63, 58, 54, 49, 44, 39]],
+  ['a whole step down', [62, 57, 53, 48, 43, 38]], ['Drop C', [62, 57, 53, 48, 43, 36]], ['Drop B', [61, 56, 52, 47, 42, 35]], ['B to B', [59, 54, 50, 45, 40, 35]],
+];
+
+export function benchTunings(engine: Engine, first: number, guitars: number, takes = 2): Section {
+  const metrics: Metric[] = [];
+  for (const [name, tuning] of TUNINGS) {
+    const clean = (['melody', 'power', 'arpeggio'] as const).flatMap((k) => outcomes(engine, k, first, guitars, takes, {}, BENCH_RATE, tuning));
+    const wrong = (['melody', 'arpeggio'] as const).flatMap((k) => outcomes(engine, k, first, guitars, takes, { wrongFret: 0.25 }, BENCH_RATE, tuning)).filter((o) => o.offBy !== 0);
+    metrics.push(
+      { name: `${name}: notes recognised`, value: share(clean, right), unit: '%', n: clean.length, target: { op: '>=', value: 95 } },
+      { name: `${name}: wrong frets noticed`, value: share(wrong, (o) => o.verdict === 'wrong' || o.verdict === 'miss'), unit: '%', n: wrong.length },
+    );
+  }
+  return { id: `play-tunings-${engine}`, title: `Other tunings (${engine})`, metrics };
 }
 
 const TECHNIQUES: { kind: PatternKind; name: TechniqueName; label: string }[] = [

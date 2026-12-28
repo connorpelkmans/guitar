@@ -1,8 +1,10 @@
 /** Plays expected notes to the live analysis session with the simulated guitar (SYNTHETIC) and collects what the judge says. */
-import type { TimedNote } from '../chart';
+import { engineFret, type TimedNote } from '../chart';
 import type { ExpectedNote, JudgeEvent, JudgeOptions, JudgedNote, NoteDetail } from '../judge';
 import type { GuitarProfile } from '../profile';
 import { AnalysisSession } from '../session';
+import { lowestHz } from '../tuning';
+import { STRINGS } from '../music';
 import type { SimGuitar, SimNote } from './guitar';
 import { render, type Engine } from './corpus';
 
@@ -13,7 +15,7 @@ export interface PlayResult {
 }
 
 export const toExpected = (n: TimedNote, offset: number): ExpectedNote => ({
-  id: n.id, time: n.time + offset, duration: n.duration, string: n.string, fret: n.fret, how: n.how, fromFret: n.fromFret,
+  id: n.id, time: n.time + offset, duration: n.duration, string: n.string, fret: engineFret(n, n.fret), how: n.how, fromFret: n.fromFret === null ? null : engineFret(n, n.fromFret),
   palmMute: n.palmMute, dead: n.dead, bend: n.bend, vibrato: n.vibrato,
 });
 
@@ -31,7 +33,8 @@ export function playThrough(
   const x = render(opts.engine ?? 'modal', guitar, played.map((n) => ({ ...n, time: n.time + lead })), sampleRate, lead + end, seed);
   const s = new AnalysisSession(sampleRate);
   s.command({ type: 'profile', profile });
-  s.command({ type: 'judge-start', run: 1, options: opts.judge });
+  const open = STRINGS.map((t) => expected.find((n) => n.string === t.index)?.open ?? t.midi);
+  s.command({ type: 'judge-start', run: 1, options: opts.judge, lowestHz: lowestHz(open) });
   s.command({ type: 'judge-add', notes: expected.map((n) => toExpected(n, lead)) });
   const out: PlayResult = { judged: new Map(), details: new Map(), extras: [] };
   for (let i = 0; i < x.length; i += 512) {

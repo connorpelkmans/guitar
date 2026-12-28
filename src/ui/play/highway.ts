@@ -1,6 +1,6 @@
 /** Six-lane note highway. Notes come towards the strike line; low E is on the left, as on a chord diagram. */
 import type { Player } from '../../app/player';
-import { STRINGS } from '../../engine/music';
+import { STRINGS, pitchClassName } from '../../engine/music';
 import type { Look } from './tab';
 
 const AHEAD = 3.2;
@@ -84,7 +84,7 @@ export function drawHighway(g: CanvasRenderingContext2D, w: number, h: number, p
     g.beginPath();
     g.arc(xAt(s, y), y, h * 0.036, 0, 7);
     g.fill();
-    text(STRINGS[s].letter, xAt(s, y), y + 2, h * 0.05, look.strings[s]);
+    text(line.open[s] === STRINGS[s].midi ? STRINGS[s].letter : pitchClassName(line.open[s]).replace('#', '♯'), xAt(s, y), y + 2, h * 0.05, look.strings[s]);
   }
 
   const visible = line.notes.filter((n) => depth(n.time) < 1 && depth(n.time + n.duration) > -0.16).reverse();

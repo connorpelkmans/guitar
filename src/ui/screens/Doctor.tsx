@@ -8,6 +8,7 @@ import { recordChordPass, recordFailure } from '../../coach/weakspots';
 import type { StringState } from '../../engine/chord';
 import { CHORDS, CHORD_ORDER, STRINGS } from '../../engine/music';
 import { Button, ChordDiagram, Notice, useAudioEvents, useKeys } from '../bits';
+import { TuneFirst } from '../TuneFirst';
 import { go } from '../route';
 import { headline } from '../title';
 
@@ -153,6 +154,7 @@ export function Doctor(props: { chord: string }): ReactNode {
           {PHASES.map((p) => <span key={p.name} className={`stepname ${p.ids.includes(s.phase) ? 'on' : ''}`}>{p.name}</span>)}
         </div>
       </div>
+      <TuneFirst />
       {!app.profile && (
         <Notice kind="warn">
           I haven’t learned your guitar yet, so I’ll make more mistakes. <Button small onClick={() => go('/calibrate')}>Calibrate, 3 Minutes</Button>

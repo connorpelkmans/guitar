@@ -4,7 +4,8 @@
  * Times and lengths are in quarter notes ("beats"), counted from the start of each bar. Strings are
  * numbered as in tablature: 1 = high e, 6 = low E.
  */
-import { STRINGS, fretMidi } from './music';
+import { STRINGS, pitchClassName } from './music';
+import { isStandard, openMidi, tuningProblem } from './tuning';
 
 export const CHART_FORMAT = 'fretcoach-chart';
 export const CHART_VERSION = 1;
@@ -69,6 +70,10 @@ export interface Chart {
   /** Quarter notes per minute at 100 %. */
   bpm: number;
   meter: [number, number];
+  /** Open strings as MIDI notes, from string 1 (thinnest) to string 6. Left out: standard tuning. */
+  tuning?: number[];
+  /** Frets are counted from here. */
+  capo?: number;
   bars: ChartBar[];
   backing?: { style: BackingStyle; bass?: boolean; drums?: boolean };
 }
@@ -88,6 +93,7 @@ export const barBeats = (chart: Pick<Chart, 'meter'>, bar: Pick<ChartBar, 'meter
 };
 
 const EPS = 1e-3;
+export const MAX_FRET = 24;
 /** Largest distance a fretting hand is asked to span, mm. Frets 1-4 are 97 mm apart, 1-5 are 126 mm. */
 export const MAX_STRETCH_MM = 112;
 /** Fastest hand shift between two notes, mm per second. */
@@ -134,6 +140,8 @@ export function validateChart(value: unknown): ChartProblem[] {
   if (!c || typeof c !== 'object' || c.format !== CHART_FORMAT) return [{ bar: null, note: null, message: 'Not a FretCoach chart (missing "format": "fretcoach-chart")' }];
   if (c.version !== CHART_VERSION) return [{ bar: null, note: null, message: `Chart version ${String(c.version)} is not supported` }];
   if (!c.id || !c.title) bad('Chart needs an id and a title');
+  const tuning = tuningProblem(c);
+  if (tuning) return [...out, { bar: null, note: null, message: tuning }];
   if (typeof c.bpm !== 'number' || c.bpm < 20 || c.bpm > 320) bad('bpm must be between 20 and 320');
   const meterOk = (m: unknown): boolean => Array.isArray(m) && m.length === 2 && m[0] >= 1 && m[0] <= 16 && [2, 4, 8, 16].includes(m[1] as number);
   if (!meterOk(c.meter)) return [...out, { bar: null, note: null, message: 'meter must look like [4, 4]' }];
@@ -159,7 +167,7 @@ export function validateChart(value: unknown): ChartProblem[] {
         return;
       }
       if (n.string < 1 || n.string > 6) say(`String ${n.string} doesn't exist`);
-      if (n.fret < 0 || n.fret > 22) say(`Fret ${n.fret} doesn't exist`);
+      if (n.fret < 0 || n.fret > MAX_FRET) say(`Fret ${n.fret} doesn't exist`);
       if (n.len <= 0) say('Note has no length');
       if (n.at < -EPS || n.at >= length - EPS) say(`Starts at beat ${n.at}, but the bar is ${length} beats long`);
       else if (n.at + n.len > length + EPS) say(`Runs ${(n.at + n.len - length).toFixed(2)} beats past the end of the bar`);
@@ -268,6 +276,8 @@ export interface TimedNote {
   string: number;
   fret: number;
   midi: number;
+  /** What the open string sounds like, as a MIDI note. */
+  open: number;
   voice: Voice;
   how: 'pluck' | 'hammer' | 'pull' | 'slide';
   fromFret: number | null;
@@ -282,6 +292,8 @@ export interface TimedNote {
 
 export interface Timeline {
   notes: TimedNote[];
+  /** Sounding pitch of each open string, 0 = thickest. */
+  open: number[];
   /** Start of every bar, plus the end of the piece. */
   bars: number[];
   /** Every beat (denominator unit), with bar starts marked. */
@@ -294,6 +306,7 @@ export function timeline(chart: Chart, speed = 1): Timeline {
   const { notes, barStarts, total } = placeNotes(chart);
   const spb = 60 / (chart.bpm * speed);
   const previous: (PlacedNote | null)[] = [];
+  const open = openMidi(chart);
   const timed = notes.map((n, id): TimedNote => {
     const string = 6 - n.string;
     const how = n.hammerOn ? 'hammer' : n.pullOff ? 'pull' : n.slide ? 'slide' : 'pluck';
@@ -301,7 +314,7 @@ export function timeline(chart: Chart, speed = 1): Timeline {
     previous[string] = n;
     return {
       id, bar: n.bar, time: n.start * spb, duration: (n.end - n.start) * spb, string, fret: n.fret,
-      midi: fretMidi(string, n.fret), voice: n.voice ?? (n.finger === 'p' ? 'bass' : 'melody'), how, fromFret: from,
+      midi: open[string] + n.fret, open: open[string], voice: n.voice ?? (n.finger === 'p' ? 'bass' : 'melody'), how, fromFret: from,
       finger: n.finger, pick: n.pick, palmMute: n.palmMute ?? false, dead: n.dead ?? false, bend: n.bend ?? null,
       vibrato: n.vibrato ?? false, letRing: n.letRing ?? false,
     };
@@ -311,8 +324,23 @@ export function timeline(chart: Chart, speed = 1): Timeline {
     const [n, d] = bar.meter ?? chart.meter;
     for (let i = 0; i < n; i++) beats.push({ time: (barStarts[b] + (i * 4) / d) * spb, bar: b, first: i === 0 });
   });
-  return { notes: timed, bars: [...barStarts, total].map((x) => x * spb), beats, seconds: total * spb };
+  return { notes: timed, open, bars: [...barStarts, total].map((x) => x * spb), beats, seconds: total * spb };
 }
 
 /** Short tab name of a note's place, e.g. "A string, fret 3". */
-export const placeName = (n: Pick<TimedNote, 'string' | 'fret'>): string => `${STRINGS[n.string].name} string, ${n.fret === 0 ? 'open' : `fret ${n.fret}`}`;
+export const placeName = (n: Pick<TimedNote, 'string' | 'fret' | 'open'>): string => `${stringName(n)} string, ${n.fret === 0 ? 'open' : `fret ${n.fret}`}`;
+
+/** What to call a string. In another tuning its usual name would mislead. */
+export function stringName(n: Pick<TimedNote, 'string' | 'open'>): string {
+  const s = STRINGS[n.string];
+  return n.open === s.midi ? s.name : `${pitchClassName(n.open).replace('#', '♯')} (${['6th', '5th', '4th', '3rd', '2nd', '1st'][n.string]})`;
+}
+
+/**
+ * Detection knows every string by its standard pitch. A string tuned two semitones down plays its fifth fret just
+ * like the third fret of a standard one, so that is what the judge and the simulated guitar are told.
+ */
+export const engineFret = (n: Pick<TimedNote, 'string' | 'open'>, fret: number): number => fret + n.open - STRINGS[n.string].midi;
+
+/** Everything in standard tuning? */
+export const inStandard = (chart: Pick<Chart, 'tuning' | 'capo'>): boolean => isStandard(openMidi(chart));

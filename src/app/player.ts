@@ -9,9 +9,10 @@ import { SimInput } from '../audio/simInput';
 import { backingFor, type BandEvent } from '../coach/backing';
 import { grade, type Report } from '../coach/grade';
 import { miniLoop, startTrainer, afterPass, troubleNotes, type TrainerState } from '../coach/trainer';
-import { barBeats, timeline, type Chart, type TimedNote, type Timeline } from '../engine/chart';
+import { barBeats, engineFret, timeline, type Chart, type TimedNote, type Timeline } from '../engine/chart';
 import type { JudgedNote, NoteDetail } from '../engine/judge';
 import type { SessionEvent } from '../engine/session';
+import { lowestHz } from '../engine/tuning';
 import { perform } from '../engine/sim/performer';
 import { sim } from './sim';
 import { audio, timingOffset } from './state';
@@ -167,7 +168,7 @@ export class Player {
     this.band.output.gain.value = this.state.band ? 0.55 : 0;
     if (resuming) this.set({ mode, last: null });
     else this.set({ mode, streak: 0, bestStreak: 0, points: 0, report: null, last: null, passes: 0, waitingFor: null, heardInstead: null });
-    if (mode !== 'demo') audio.command({ type: 'judge-start', run: this.run, options: { wait: mode === 'wait' } });
+    if (mode !== 'demo') audio.command({ type: 'judge-start', run: this.run, options: { wait: mode === 'wait' }, lowestHz: lowestHz(this.line.open) });
     if (mode === 'wait') this.beginWaiting(resuming);
     else this.beginPass(resumeAt);
     this.timer = setInterval(() => this.tick(), 25);
@@ -209,8 +210,8 @@ export class Player {
       audio.command({
         type: 'judge-add',
         notes: notes.map((x) => ({
-          id: this.pass * PASS_IDS + x.id, time: this.anchor + x.time + timingOffset(), duration: x.duration, string: x.string, fret: x.fret, how: x.how,
-          fromFret: x.fromFret, palmMute: x.palmMute, dead: x.dead, bend: x.bend, vibrato: x.vibrato,
+          id: this.pass * PASS_IDS + x.id, time: this.anchor + x.time + timingOffset(), duration: x.duration, string: x.string, fret: engineFret(x, x.fret), how: x.how,
+          fromFret: x.fromFret === null ? null : engineFret(x, x.fromFret), palmMute: x.palmMute, dead: x.dead, bend: x.bend, vibrato: x.vibrato,
         })),
       });
       sim.ask({ kind: 'piece', notes, at: this.anchor, attack });
@@ -316,11 +317,11 @@ export class Player {
     this.armed = g.map((n) => n.id);
     audio.command({
       type: 'judge-add',
-      notes: g.map((n) => ({ id: this.pass * PASS_IDS + n.id, time: 0, duration: 0.4, string: n.string, fret: n.fret, how: 'pluck' as const, fromFret: null, palmMute: false, dead: n.dead, bend: n.bend, vibrato: false })),
+      notes: g.map((n) => ({ id: this.pass * PASS_IDS + n.id, time: 0, duration: 0.4, string: n.string, fret: engineFret(n, n.fret), how: 'pluck' as const, fromFret: null, palmMute: false, dead: n.dead, bend: n.bend, vibrato: false })),
     });
     this.set({ waitingFor: g });
-    if (g.length === 1) sim.ask({ kind: 'pluck', string: g[0].string, fret: g[0].fret, muted: g[0].dead });
-    else sim.ask({ kind: 'strum', frets: [0, 1, 2, 3, 4, 5].map((s) => g.find((n) => n.string === s)?.fret ?? null), name: 'these strings' });
+    if (g.length === 1) sim.ask({ kind: 'pluck', string: g[0].string, fret: engineFret(g[0], g[0].fret), muted: g[0].dead });
+    else sim.ask({ kind: 'strum', frets: [0, 1, 2, 3, 4, 5].map((s) => { const n = g.find((x) => x.string === s); return n ? engineFret(n, n.fret) : null; }), name: 'these strings' });
   }
 
   private tickWaiting(now: number): void {

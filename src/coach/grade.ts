@@ -2,10 +2,10 @@
  * Turns what the judge heard into a score and ONE thing to work on. Uncertain notes count neither for nor
  * against the player. Fingers are never graded: audio can't show them.
  */
-import type { TimedNote } from '../engine/chart';
+import { placeName, stringName, type TimedNote } from '../engine/chart';
 import { median } from '../engine/fft';
 import type { JudgedNote, NoteDetail, TechniqueName } from '../engine/judge';
-import { STRINGS, noteName } from '../engine/music';
+import { noteName } from '../engine/music';
 
 export interface VoiceReport {
   notes: number;
@@ -163,7 +163,7 @@ function pickFeedback(r: Report, notes: readonly TimedNote[], judged: ReadonlyMa
   const two = !!r.voices.bass && !!r.voices.melody && r.voices.bass.notes >= 3 && r.voices.melody.notes >= 3;
   const good = praise(r, two);
   const where = (n: TimedNote): string => `bar ${n.bar + 1}`;
-  const place = (n: TimedNote): string => `${STRINGS[n.string].name} string, ${n.fret === 0 ? 'open' : `fret ${n.fret}`}`;
+  const place = placeName;
   if (r.accuracy < 0.4) {
     return { focus: 'lost', text: 'That was too fast for now.', tip: 'Slow it down, or turn on “wait for me” and find the notes first.' };
   }
@@ -183,7 +183,7 @@ function pickFeedback(r: Report, notes: readonly TimedNote[], judged: ReadonlyMa
   const perString = [0, 1, 2, 3, 4, 5].map((s) => ({ s, bad: inChords.filter((n) => n.string === s).length, all: notes.filter((n) => n.string === s && chordSize(n) > 3).length }));
   const worst = perString.reduce((a, b) => (b.bad > a.bad ? b : a));
   if (worst.bad >= 3 && worst.bad / worst.all > 0.4) {
-    return { focus: 'chord-string', text: join(good, `your ${STRINGS[worst.s].name} string often isn't ringing`), tip: 'Take that chord to the Chord Doctor for a minute.' };
+    return { focus: 'chord-string', text: join(good, `your ${stringName(notes.find((n) => n.string === worst.s)!)} string often isn't ringing`), tip: 'Take that chord to the Chord Doctor for a minute.' };
   }
   // Off-beat notes cost points too. Talk about missing notes only when they, not the timing, are what costs most points.
   if (r.accuracy < 0.8 && failed.length > (r.early + r.late) * (1 - OFF_BEAT_CREDIT)) {

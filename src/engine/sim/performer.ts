@@ -3,6 +3,7 @@
  * with chosen mistakes. Used by the tests and by the simulated guitar in the app.
  */
 import type { TimedNote } from '../chart';
+import { STRINGS } from '../music';
 import { Rng } from '../rng';
 import type { SimNote } from './guitar';
 
@@ -72,7 +73,7 @@ export function perform(notes: readonly TimedNote[], seed: number, attack: 'pick
     // Leave a hair of space so the next note on this string isn't smothered.
     const duration = Math.max(0.05, n.duration * cut * (cut === 1 ? 0.97 : 1));
     const note: SimNote = {
-      time, string: n.string, fret: n.fret + offset, velocityDb: level, duration, attack,
+      time, string: n.string, fret: n.fret + offset, tuned: n.open - STRINGS[n.string].midi, velocityDb: level, duration, attack,
       condition: n.dead || muted ? 'dead' : 'ringing',
       palmMute: n.palmMute && !plain,
       articulation: slurred && !plain ? (n.how as 'hammer' | 'pull' | 'slide') : 'pluck',

@@ -181,9 +181,11 @@ function dotBeside(strip: Strip, x: number, y0: number, y1: number): boolean {
   return false;
 }
 
-function weigh(count: number, dot: boolean, head: 'half' | 'whole' | null): [number, number][] {
+function weigh(count: number, dot: boolean, head: 'solid' | 'half' | 'whole' | null): [number, number][] {
   let base = OPTIONS[count];
   if (count === 0 && head === 'half') base = [[2, 0], [3, 0.8], [1, 1.2], [4, 1.2]];
+  // A filled head on a bare stem: a quarter note. Tabs have no heads, so there a half note can look the same.
+  if (count === 0 && head === 'solid') base = [[1, 0], [2, 0.7], [1.5, 0.8], [3, 1.1]];
   if (count === 0 && head === 'whole') base = [[4, 0], [3, 0.6], [2, 1], [1, 1.6]];
   if (!dot) return base;
   const plain = base[0][0];
@@ -227,7 +229,7 @@ export function stemsFrom(page: Ink, notes: Staff, tab: Strip, numbers: readonly
     const hollow = count === 0 && hollowHead(strip, best.x, base, up);
     const dot = dotBeside(strip, up ? best.x : best.x + GAP * 1.1, base - 9, base + 7);
     trace?.({ strip, column: x, stem: best, up, count, dot, hollow });
-    out.push({ x: leftOf(numbers, cs[i]), options: weigh(count, dot, hollow ? 'half' : null) });
+    out.push({ x: leftOf(numbers, cs[i]), options: weigh(count, dot, hollow ? 'half' : 'solid') });
   }
   return out;
 }

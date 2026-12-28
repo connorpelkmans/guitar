@@ -52,6 +52,8 @@ export interface SimNote {
   duration?: number;
   condition?: StringCondition;
   attack?: 'pick' | 'finger';
+  /** Semitones this string is tuned away from standard. */
+  tuned?: number;
   /** Distance from bridge in metres. */
   pluckM?: number;
   detuneCents?: number;
@@ -243,8 +245,8 @@ function renderVoice(
   rng: Rng,
 ): void {
   const s = g.strings[string];
-  const openHz = midiToHz(STRINGS[string].midi) * Math.pow(2, s.tuneCents / 1200);
   const first = voice.notes[0];
+  const openHz = midiToHz(STRINGS[string].midi + (first.tuned ?? 0)) * Math.pow(2, s.tuneCents / 1200);
   const finger = first.attack === 'finger';
   // Pressing a string on a fret pulls it a touch sharp, more for some presses than others.
   const detune = voice.notes.map((n) => (n.detuneCents ?? 0) + (n.fret > 0 ? rng.gauss(1.5, 2) : rng.gauss(0, 0.5)));

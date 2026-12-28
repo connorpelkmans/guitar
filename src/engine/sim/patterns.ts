@@ -6,7 +6,7 @@ import { Rng } from '../rng';
 export type PatternKind = 'arpeggio' | 'pinch' | 'power' | 'melody' | 'palm' | 'hammer' | 'pull' | 'slide' | 'bend' | 'vibrato' | 'dead' | 'strum';
 
 /** A short chart of one kind. `index` picks tempo, chord and position. */
-export function pattern(kind: PatternKind, seed: number): TimedNote[] {
+export function pattern(kind: PatternKind, seed: number, tuning?: number[]): TimedNote[] {
   const rng = new Rng(seed * 409 + kind.length * 7919 + kind.charCodeAt(0));
   const bars: ChartNote[][] = [];
   const tab = (engineString: number): number => 6 - engineString;
@@ -86,7 +86,7 @@ export function pattern(kind: PatternKind, seed: number): TimedNote[] {
   }
   const chart: Chart = {
     format: CHART_FORMAT, version: CHART_VERSION, id: `${kind}-${seed}`, title: kind, path: 'riffs', kind: 'riff', level: 1, composer: 'generated', rights: 'generated',
-    bpm: Math.round(bpm), meter: [4, 4], bars: bars.map((notes) => ({ notes })),
+    bpm: Math.round(bpm), meter: [4, 4], bars: bars.map((notes) => ({ notes })), ...(tuning ? { tuning } : {}),
   };
   return timeline(chart).notes;
 }
