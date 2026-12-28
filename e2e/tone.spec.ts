@@ -8,6 +8,11 @@ import { encodeWav } from '../src/engine/wav';
 import { openWithSim, readKv } from './helpers';
 
 const rig = (page: Page): Promise<Rig> => readKv<Rig>(page, 'rig');
+/** Waits until the screen is there: a key pressed before that goes nowhere. */
+const openTone = async (page: Page, extra?: Record<string, unknown>): Promise<void> => {
+  await openWithSim(page, '/tone', extra);
+  await expect(page.getByRole('heading', { name: 'Tone', exact: true })).toBeVisible();
+};
 const sound = (page: Page) => page.locator('.outword');
 const board = (page: Page) => page.getByRole('region', { name: 'From the Guitar to the Speaker' });
 const names = (page: Page): Promise<string[]> => board(page).locator('.pick').evaluateAll((all) => all.map((b) => b.getAttribute('aria-label')!.split(',')[0]));
@@ -32,7 +37,7 @@ test('opens from Home, is off until you turn it on, and can be tried without a g
 });
 
 test('knobs turn with the keyboard, the wheel and by dragging, and stay turned', async ({ page }) => {
-  await openWithSim(page, '/tone');
+  await openTone(page);
   const treble = page.getByRole('slider', { name: 'Treble' });
   const before = Number(await treble.getAttribute('aria-valuenow'));
   await treble.focus();
@@ -60,7 +65,7 @@ test('knobs turn with the keyboard, the wheel and by dragging, and stay turned',
 });
 
 test('swap the amp and the speakers', async ({ page }) => {
-  await openWithSim(page, '/tone');
+  await openTone(page);
   await page.keyboard.press('a');
   await page.getByRole('dialog').getByRole('button', { name: 'Tangerine 120' }).click();
   await expect(page.getByRole('heading', { name: 'Tangerine 120' })).toBeVisible();
@@ -75,7 +80,7 @@ test('swap the amp and the speakers', async ({ page }) => {
 });
 
 test('build a board: add, switch, move, drag and remove pedals', async ({ page }) => {
-  await openWithSim(page, '/tone', { rig: { on: false, preset: null, amp: { id: 'plexi', values: {} }, pedals: [], front: 0 } });
+  await openTone(page, { rig: { on: false, preset: null, amp: { id: 'plexi', values: {} }, pedals: [], front: 0 } });
   await expect.poll(() => names(page)).toEqual(['Gold Panel 100']);
   for (const name of ['Mirror Delay', 'Jade Drive', 'Even Keel']) {
     await page.keyboard.press('p');
@@ -99,7 +104,7 @@ test('build a board: add, switch, move, drag and remove pedals', async ({ page }
 });
 
 test('keep a sound of your own', async ({ page }) => {
-  await openWithSim(page, '/tone');
+  await openTone(page);
   await page.keyboard.press('n');
   await page.getByRole('slider', { name: 'Volume' }).first().press('End');
   await page.keyboard.press('s');
@@ -119,7 +124,7 @@ test('keep a sound of your own', async ({ page }) => {
 });
 
 test('the old amp setting becomes a preset', async ({ page }) => {
-  await openWithSim(page, '/tone', { settings: { input: { kind: 'sim', deviceId: 'sim', label: 'Simulated Guitar', channel: 0 }, simAudible: false, amp: 'crunch' } });
+  await openTone(page, { settings: { input: { kind: 'sim', deviceId: 'sim', label: 'Simulated Guitar', channel: 0 }, simAudible: false, amp: 'crunch' } });
   await expect(page.getByRole('switch', { name: 'Amp Sound' })).toHaveAttribute('aria-checked', 'true');
   await expect(page.getByRole('button', { name: 'Choose a Sound' })).toContainText('Classic Rock');
 });
@@ -134,6 +139,7 @@ test('through a real input: you hear the rig, the delay is named, and detection 
   await page.getByRole('button', { name: /Fake Default Audio Input|Use My Audio Interface/ }).first().click();
   await expect(page.getByText('Raw signal: echo cancellation, noise suppression and automatic gain are all off.')).toBeVisible();
   await page.evaluate(() => (location.hash = '/tone'));
+  await expect(page.getByRole('heading', { name: 'Tone', exact: true })).toBeVisible();
   await expect(sound(page)).toHaveText('Silent');
   await page.keyboard.press('s');
   await page.getByRole('dialog').getByRole('button', { name: 'Modern Metal' }).click();

@@ -42,6 +42,7 @@ test('the amp sound changes what you hear, not what is detected', async ({ page 
   await expect(page.getByTestId('amp-warning')).toContainText('howl');
   // The dirtiest sound there is: detection must not notice.
   await page.getByRole('button', { name: 'Amps and Pedals' }).click();
+  await expect(page.getByRole('heading', { name: 'Tone', exact: true })).toBeVisible();
   await page.keyboard.press('s');
   await page.getByRole('dialog').getByRole('button', { name: 'Modern Metal' }).click();
   await page.evaluate(() => (location.hash = '/play/f3-first-frets'));
