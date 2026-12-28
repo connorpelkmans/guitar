@@ -230,18 +230,23 @@ export class Rig {
     return this.tip(side, finger, tip).distanceTo(target);
   }
 
-  /** Writes the pose to real bones. */
-  apply(bones: readonly Bone[]): void {
+  /** Writes the pose to real bones. `keep` (0 to 1) holds on to the pose they had, for soft changes. */
+  apply(bones: readonly Bone[], keep = 0): void {
     this.bones.forEach((b, i) => {
       const mine = qa.copy(this.delta[i]).multiply(this.rest[i].q);
-      if (b.parent < 0) {
-        bones[i].quaternion.copy(mine);
-        bones[i].position.copy(this.pos[i]);
-        return;
+      const to = va.copy(this.pos[i]);
+      if (b.parent >= 0) {
+        const over = qb.copy(this.delta[b.parent]).multiply(this.rest[b.parent].q).invert();
+        mine.premultiply(over);
+        to.sub(this.pos[b.parent]).applyQuaternion(over);
       }
-      const over = qb.copy(this.delta[b.parent]).multiply(this.rest[b.parent].q).invert();
-      bones[i].quaternion.copy(over).multiply(mine);
-      bones[i].position.copy(this.pos[i]).sub(this.pos[b.parent]).applyQuaternion(over);
+      if (keep > 0) {
+        bones[i].quaternion.slerp(mine, 1 - keep);
+        bones[i].position.lerp(to, 1 - keep);
+      } else {
+        bones[i].quaternion.copy(mine);
+        bones[i].position.copy(to);
+      }
     });
   }
 
