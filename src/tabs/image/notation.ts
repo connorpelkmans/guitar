@@ -11,6 +11,8 @@ import { isClef, isHead, isRest, isSign, type Reading, type Sym } from './symbol
 export interface Head {
   /** Half line distances down from the top line. */
   row: number;
+  /** Share of the short lines it needs that are there. */
+  lines: number;
   /** -1, 0, 1 as printed right before it. */
   sign?: number;
   x: number;
@@ -128,7 +130,7 @@ function headOf(staff: Staff, strip: Strip, shift: number, symbols: Sym[]): Staf
     // Right below or above the clef. Further up it is the number of the staff above.
     const eights = symbols.filter((s) => (s.kind === 'o8' || s.kind === 'o15') && Math.abs(s.x - at.x) < GAP * 1.6 && s.row > at.row - 13 && s.row < at.row + 9);
     const eight = eights.sort((a, b) => b.row - a.row)[0];
-    clef = { kind: at.kind as ClefKind, row: at.row, octave: !eight ? 0 : eight.row < at.row - 5 ? (at.kind === 'G' && eight.p > 0.95 ? 1 : 0) : eight.kind === 'o15' ? -2 : -1 };
+    clef = { kind: at.kind as ClefKind, row: at.row, octave: !eight ? 0 : eight.row < at.row ? (at.kind === 'G' && eight.p > 0.95 ? 1 : 0) : eight.kind === 'o15' ? -2 : -1 };
     from = at.x + GAP * 1.2;
   }
   // Signs one after another right behind the clef are the key. A sign right before a note belongs to that note.
@@ -275,7 +277,9 @@ function eventsIn(s: StaffNotes, lines: readonly BarLine[], pageNumber: number):
       if ((up ? Math.min(...chord, y) - r.from : r.to - Math.max(...chord, y)) < GAP * 1.4) continue;
       // Beams make it look longer on one side only, so length alone doesn't decide.
       const off = Math.abs(d - 9.5);
-      if (!best || r.to - r.from > best.to - best.from + 3 || (r.to - r.from > best.to - best.from - 3 && off < best.off)) best = { x, ...r, off };
+      const far = best ? (up ? y - best.from : best.to - y) : 0;
+      // Only this way counts: on the other side hang the flags of a second stem.
+      if (!best || reach > far + 3 || (reach > far - 3 && off < best.off)) best = { x, ...r, off };
     }
     return best && { x: best.x, from: best.from, to: best.to };
   };
@@ -378,9 +382,17 @@ function eventsIn(s: StaffNotes, lines: readonly BarLine[], pageNumber: number):
       if (!hollow && strokes === 0 && beamOnLine(strip, g.stem.x, tip, y0, least - 1)) strokes = 1;
     }
     const plain = kinds[0] === 'w' ? 4 : hollow ? 2 : g.stem ? 1 / 2 ** strokes : 1;
-    const heads = g.heads.sort((a, b) => a.row - b.row).filter((q, i, all) => i === 0 || q.row !== all[i - 1].row).map((q): Head => ({ row: q.row, x: q.x, p: q.p, box: boxOf(q) }));
+    const heads = g.heads.sort((a, b) => a.row - b.row).filter((q, i, all) => i === 0 || q.row !== all[i - 1].row).map((q): Head => ({ row: q.row, lines: shortLines(strip, y0, q.x, q.row), x: q.x, p: q.p, box: boxOf(q) }));
     const x = g.stem ? g.stem.x + (g.stem.up ? -1 : 1) * GAP * 0.6 : heads[0].x;
-    out.push({ x, heads, options: optionsFor(plain, count, !!g.stem || plain === 4, one?.p), stem: g.stem ? { ...g.stem, strokes, flags } : undefined, dots: count });
+    const options = optionsFor(plain, count, !!g.stem || plain === 4, one?.p);
+    // Of a voice printed in grey, a dot on a line of the staff is hardly there.
+    const grey = g.heads.every((q) => {
+      let most = 0;
+      for (let d = -6; d <= 6; d += 2) most = Math.max(most, strip.data[Math.max(0, Math.min(h - 1, Math.round(yOf(q.row)) - 3)) * w + Math.max(0, Math.min(w - 1, Math.round(q.x) + d))]);
+      return most < 175;
+    });
+    if (grey && count === 0) for (const o of options) if (o[0] === plain * 1.5) o[1] = Math.min(o[1], 0.45);
+    out.push({ x, heads, options, stem: g.stem ? { ...g.stem, strokes, flags } : undefined, dots: count });
   }
   for (const r of symbols.filter((q) => isRest(q.kind) && q.x > s.from)) {
     // A rest for the whole bar says nothing when there are notes in it.
@@ -441,7 +453,13 @@ function eventsIn(s: StaffNotes, lines: readonly BarLine[], pageNumber: number):
   });
   // Two notes under one beam are equally long, unless one has a dot. A line of the staff can look like a second beam.
   for (const [a, b] of joined) {
-    if (joined.has(b) || [...joined.values()].includes(a) || a.dots || b.dots || a.stem!.strokes === b.stem!.strokes) continue;
+    if (joined.has(b) || [...joined.values()].includes(a)) continue;
+    // A dotted eighth and a sixteenth: the little second beam comes close to the longer note.
+    if (a.dots !== b.dots && a.stem!.strokes === 2 && b.stem!.strokes === 2) {
+      const dotted = a.dots ? a : b;
+      if (dotted.dots === 1) dotted.options = [...dotted.options.filter(([l]) => l !== 0.75), [0.75, 0.2]];
+    }
+    if (a.dots || b.dots || a.stem!.strokes === b.stem!.strokes) continue;
     const [short, long] = a.stem!.strokes > b.stem!.strokes ? [a, b] : [b, a];
     const len = 1 / 2 ** long.stem!.strokes;
     short.options = [...short.options.filter(([l]) => l !== len), [len, 0.2]];
@@ -461,6 +479,41 @@ function optionsFor(plain: number, dots: number, sure: boolean, dot = 1): [numbe
   if (plain < 4) out.push([plain * 2 * (dots ? 1.5 : 1), sure ? 1.3 : 0.7]);
   if (plain <= 1) out.push([(plain / 2) * (dots ? 1.5 : 1), sure ? 1.2 : 0.6]);
   return out;
+}
+
+/**
+ * Notes outside the staff stand on short lines that reach back to it. How many of those are there, from 0 to 1?
+ * 1 also for notes that need none. The note in "♩ = 92" and those of the next staff don't have them.
+ */
+export function shortLines(strip: Strip, y0: number, x: number, row: number): number {
+  const { w, h, data } = strip;
+  const rows: number[] = [];
+  for (let r = -2; r >= row; r -= 2) rows.push(r);
+  for (let r = 10; r <= row; r += 2) rows.push(r);
+  if (rows.length === 0) return 1;
+  /** The darkest pixel within a pixel of this height. */
+  const at = (px: number, y: number): number => {
+    let most = 0;
+    const c = Math.round(px);
+    if (c < 0 || c >= w) return 0;
+    for (let d = -2; d <= 2; d++) {
+      const r = Math.round(y) + d;
+      if (r >= 0 && r < h) most = Math.max(most, data[r * w + c]);
+    }
+    return most;
+  };
+  const least = Math.max(28, Math.min(80, lineDark(strip, y0 - strip.top) * 0.45));
+  let seen = 0;
+  for (const r of rows) {
+    const y = y0 + (r * GAP) / 2;
+    // Next to the head, where only the line itself is.
+    const on = (d: number): boolean => {
+      const ink = at(x + d, y);
+      return ink > least && Math.min(at(x + d, y - 6), at(x + d, y + 6)) < ink * 0.6;
+    };
+    if ([-13, -14.5].some(on) || [13, 14.5].some(on)) seen++;
+  }
+  return seen / rows.length;
 }
 
 /** From one height to another. */
@@ -490,9 +543,9 @@ function markTies(events: readonly Event[], strip: Strip, y0: number, from: numb
     return pale[d < 0 ? ((d % GAP) + GAP) % GAP : d < 5 * GAP ? d : 4 * GAP + (d % GAP)];
   };
   /** How well a bow from x0 to x1 is drawn there: ink all along it, paper on both sides. */
-  const bow = (x0: number, x1: number, y: number, far: boolean, covered: (x: number) => readonly Reach[]): number => {
-    // The short lines of notes outside the staff nearly touch when they stand close.
-    const out = y < y0 - GAP * 0.9 || y > y0 + GAP * 4.9;
+  const bow = (x0: number, x1: number, y: number, far: boolean, rows: readonly number[], covered: (x: number) => readonly Reach[]): number => {
+    // The short lines of notes outside the staff nearly touch when they stand close. They also run past the inner notes of a chord.
+    const out = y < y0 - GAP * 0.9 || y > y0 + GAP * 4.9 || (y > y0 + GAP * 2.9 && rows.some((r) => r >= 10)) || (y < y0 + GAP * 1.1 && rows.some((r) => r <= -2));
     const len = x1 - x0;
     if (len < 5) return 0;
     let best = 0;
@@ -532,7 +585,7 @@ function markTies(events: readonly Event[], strip: Strip, y0: number, from: numb
     const out: Reach[] = [];
     if (stem && Math.abs(x - stem.x) <= 2.5) out.push([stem.from - 1, stem.to + 1]);
     if (stem?.flags && x > stem.x && x < stem.x + GAP * 1.2) {
-      const long = GAP * (1.4 + stem.flags * 0.75);
+      const long = GAP * ((stem.up ? 1.4 : 1.95) + stem.flags * 0.75);
       out.push(stem.up ? [-Infinity, stem.from + long] : [stem.to - long, Infinity]);
     }
     for (const q of heads) if (Math.abs(x - q.x) < 11.5) out.push([y0 + (q.row * GAP) / 2 - 9, y0 + (q.row * GAP) / 2 + 9]);
@@ -552,25 +605,37 @@ function markTies(events: readonly Event[], strip: Strip, y0: number, from: numb
     const scores = new Map<Head, number>();
     const ink = [e, ...next];
     const hidden = (x: number): Reach[] => covers(ink, x);
-    for (const head of e.heads) for (const [k, o] of next.entries()) {
-      if (k > 0 && !two(e.x, o.x)) break;
-      const to = o.heads.find((q) => q.row === head.row && (q.sign === undefined || q.sign === head.sign));
-      const same = !o.stem || !e.stem || o.stem.up === e.stem.up;
-      if (to) {
-        const y = y0 + (head.row * GAP) / 2;
-        const wide = to.x - head.x;
-        let score = 0;
-        for (const a of [0.15, 0.45, 0.65, 0.85, 1.2]) for (const b of [0.15, 0.45, 0.65, 0.85]) if (wide > (a + b + 0.35) * GAP) score = Math.max(score, bow(head.x + a * GAP, to.x - b * GAP, y, wide < GAP * 3.2 && e.heads.length < 3, hidden));
-        // A voice printed in grey has grey bows.
-        score /= Math.max(0.4, Math.min(1, darkOf(head) / 215));
-        scores.set(to, score);
-        if (score > 55) {
-          to.tied = true;
-          break;
+    for (const head of e.heads) {
+      /** The same note in the other voice. A longer bow can go on to the next one of its own voice. */
+      let other: Head | null = null;
+      for (const [k, o] of next.entries()) {
+        if (k > 0 && !two(e.x, o.x)) break;
+        const to = o.heads.find((q) => q.row === head.row && (q.sign === undefined || q.sign === head.sign));
+        const same = !o.stem || !e.stem || o.stem.up === e.stem.up;
+        // Bows need room, and printers make it. What seems to be one between notes closer than this is something else.
+        if (to && to.x - head.x > GAP * 1.78) {
+          const y = y0 + (head.row * GAP) / 2;
+          const wide = to.x - head.x;
+          const rows = [...e.heads, ...o.heads].map((q) => q.row);
+          let score = 0;
+          for (const a of [0.15, 0.45, 0.65, 0.85, 1.2]) for (const b of [0.15, 0.45, 0.65, 0.85]) if (wide > (a + b + 0.35) * GAP) score = Math.max(score, bow(head.x + a * GAP, to.x - b * GAP, y, wide < GAP * 3.2 && e.heads.length < 3, rows, hidden));
+          // Behind a flag there is little room: the bow starts late and ends over the next head.
+          if (score <= 52 && e.stem?.up && e.stem.flags && wide < GAP * 3.2) for (const a of [1.4, 1.6]) for (const b of [-0.6, -0.35, -0.1]) score = Math.max(score, bow(head.x + a * GAP, to.x - b * GAP, y, true, rows, hidden));
+          // A voice printed in grey has grey bows.
+          score /= Math.max(0.4, Math.min(1, darkOf(head) / 215));
+          scores.set(to, score);
+          if (score > 54.5) {
+            if (!same) other ??= to;
+            else {
+              to.tied = true;
+              other = null;
+            }
+          }
         }
+        // Only the very next chord, unless that is another voice.
+        if (same) break;
       }
-      // Only the very next chord, unless that is another voice.
-      if (same) break;
+      if (other) other.tied = true;
     }
     // When a whole chord comes back and one of its notes is held, the others are too, even if their bows are hidden.
     for (const o of next) {
@@ -590,7 +655,7 @@ function markTies(events: readonly Event[], strip: Strip, y0: number, from: numb
   for (const e of chords.filter((c) => c.x < at0 + GAP)) for (const head of e.heads) {
     const near = chords.filter((c) => Math.abs(c.x - e.x) < GAP * 2);
     let score = 0;
-    for (const a of [1.6, 2, 2.6, 3.4, 4.4]) for (const b of [0.15, 0.45, 0.7, 1]) if (head.x - a * GAP > from - GAP * 0.6) score = Math.max(score, bow(head.x - a * GAP, head.x - b * GAP, y0 + (head.row * GAP) / 2, false, (x) => covers(near, x)));
+    for (const a of [1.6, 2, 2.6, 3.4, 4.4]) for (const b of [0.15, 0.45, 0.7, 1]) if (head.x - a * GAP > from - GAP * 0.6) score = Math.max(score, bow(head.x - a * GAP, head.x - b * GAP, y0 + (head.row * GAP) / 2, false, e.heads.map((q) => q.row), (x) => covers(near, x)));
     head.comes = score;
   }
   chords.forEach((e, i) => {
@@ -599,7 +664,7 @@ function markTies(events: readonly Event[], strip: Strip, y0: number, from: numb
     const near = chords.slice(i);
     for (const head of e.heads) {
       let score = 0;
-      for (const a of [0.15, 0.45, 0.65, 0.85, 1.2]) for (const x of [end - GAP * 0.7, end - GAP * 0.3, end, end + GAP * 0.4, end + GAP * 0.8]) if (x > head.x + (a + 0.6) * GAP) score = Math.max(score, bow(head.x + a * GAP, x, y0 + (head.row * GAP) / 2, false, (px) => (Math.abs(px - end) < 5 ? [[-Infinity, Infinity]] : covers(near, px))));
+      for (const a of [0.15, 0.45, 0.65, 0.85, 1.2]) for (const x of [end - GAP * 0.7, end - GAP * 0.3, end, end + GAP * 0.4, end + GAP * 0.8]) if (x > head.x + (a + 0.6) * GAP) score = Math.max(score, bow(head.x + a * GAP, x, y0 + (head.row * GAP) / 2, false, e.heads.map((q) => q.row), (px) => (Math.abs(px - end) < 5 ? [[-Infinity, Infinity]] : covers(near, px))));
       head.goes = score;
     }
   });

@@ -11,7 +11,7 @@ import { lineAt, toItsEnds, type Staff } from './staves';
 import { GAP } from './strip';
 import type { Net } from './net';
 import { isHead, type Reading } from './symbols';
-import { findThrees, markThirds } from './threes';
+import { findThrees, markThirds, notThrees } from './threes';
 
 export interface BarNotes {
   events: Event[];
@@ -114,7 +114,10 @@ export function* readNotes(page: Ink, staves: readonly Staff[], pageNumber: numb
       if (r.drums) return;
       const y0 = r.strip.top + r.shift;
       const threes = findThrees(r.strip, y0, r.from, spansOf[i].flatMap((s) => s.events), print);
-      if (threes.length > 0) for (const s of spansOf[i]) markThirds(s.events, threes, y0);
+      if (threes.length > 0) for (const s of spansOf[i]) {
+        s.events = notThrees(s.events, threes, y0);
+        markThirds(s.events, threes, y0);
+      }
     });
     const parts = read.map((r, i): PartStaff => {
       const spans = spansOf[i];
@@ -150,7 +153,7 @@ function sortHeads(events: readonly Event[][], staves: readonly Staff[]): void {
   };
   // What stands between the lines of another staff is that staff's.
   events.forEach((own, i) => {
-    for (const e of own) if (e.heads.length > 0) e.heads = e.heads.filter((h) => !staves.some((s, k) => k !== i && away(s, middle(h.box)) < 0.3));
+    for (const e of own) if (e.heads.length > 0) e.heads = e.heads.filter((h) => h.lines > 0.25 && !staves.some((s, k) => k !== i && away(s, middle(h.box)) < 0.3));
   });
   for (let i = 0; i + 1 < staves.length; i++) {
     for (const a of events[i]) for (const b of events[i + 1]) {
@@ -171,7 +174,13 @@ function sortHeads(events: readonly Event[][], staves: readonly Staff[]): void {
       // Halfway in between, the stem tells: it points towards the staff.
       const up = (a.stem ?? b.stem)?.up;
       const half = Math.abs(a0 - b0) <= 0.6 && up !== undefined && Math.abs(a1 - b1) <= 0.6;
-      const lose = half ? (up ? b : a) : a0 - b0 > 0.3 || (Math.abs(a0 - b0) <= 0.3 && a1 > b1) ? a : b;
+      // Best of all are the short lines that lead back to the staff.
+      const linesOf = (e: Event, o: Event): number => {
+        const own = e.heads.filter((h) => o.heads.some((q) => Math.hypot(middle(h.box).x - middle(q.box).x, middle(h.box).y - middle(q.box).y) < near * 1.4));
+        return own.reduce((p, q) => p + q.lines, 0) / Math.max(1, own.length);
+      };
+      const more = linesOf(a, b) - linesOf(b, a);
+      const lose = Math.abs(more) > 0.25 ? (more > 0 ? b : a) : half ? (up ? b : a) : a0 - b0 > 0.3 || (Math.abs(a0 - b0) <= 0.3 && a1 > b1) ? a : b;
       const spots = twice.map((h) => middle(h.box));
       lose.heads = lose.heads.filter((h) => {
         const p = middle(h.box);
@@ -207,7 +216,8 @@ function commonLines(read: readonly StaffNotes[]): BarLine[] {
     else groups.push([l]);
   }
   return groups.filter((g) => {
-    const staves = new Set(g.map((l) => l.staff)).size;
+    // Notes at the same time in several parts have their stems right above each other. No head is next to a bar line.
+    const staves = new Set(g.filter((l) => !l.stem).map((l) => l.staff)).size;
     return read.length === 1 ? !g[0].stem : staves >= Math.max(2, read.length * 0.45);
   }).map((g) => {
     const xs = g.map((l) => l.x).sort((a, b) => a - b);

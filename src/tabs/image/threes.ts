@@ -21,13 +21,19 @@ export function findThrees(strip: Strip, y0: number, from: number, events: reado
     const x = (b.x0 + b.x1) / 2;
     const y = (b.y0 + b.y1) / 2;
     if (x < from) continue;
-    // Not a head or an accidental: those stand where notes are.
-    if (events.some((e) => e.heads.some((q) => Math.abs(q.x - x) < GAP && Math.abs(y0 + (q.row * GAP) / 2 - y) < GAP * 0.8))) continue;
+    // Not a head or an accidental: those stand where notes are. A 3 can look like a hollow head, but has no stem.
+    if (events.some((e) => !bare(e) && e.heads.some((q) => isAt(q, x, y, y0)))) continue;
     const p = digitIs(clean, x, y, high, net, '3');
     if (p > 0.5) out.push({ x, y, p });
   }
   return out;
 }
+
+const bare = (e: Event): boolean => !e.stem && !e.whole && e.heads.length === 1 && e.heads[0].p < 0.8;
+const isAt = (q: Event['heads'][number], x: number, y: number, y0: number): boolean => Math.abs(q.x - x) < GAP && Math.abs(y0 + (q.row * GAP) / 2 - y) < GAP * 0.8;
+
+/** Without the "notes" that are a 3. */
+export const notThrees = (events: readonly Event[], threes: readonly Three[], y0: number): Event[] => events.filter((e) => !bare(e) || !threes.some((t) => isAt(e.heads[0], t.x, t.y, y0)));
 
 /** Takes away the lines of the staff where nothing crosses them. */
 function withoutLines(strip: Strip, y0: number): Uint8Array {

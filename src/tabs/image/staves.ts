@@ -181,11 +181,17 @@ export function findStaves(g: Ink): Staff[] {
     seeds = [...seeds, ...look(signs.map((d) => d * steep))];
     collect([]);
   }
-  // Every second line of two staves can look like one big staff. The other staves on the page tell.
-  const big = staves.filter((s) => staves.filter((t) => near(t.gap[0] * 2, s.gap[0], 0.04)).length > 1);
-  if (big.length > 0) {
+  // Every second line of two staves can look like one big staff, and so can one line from each of five staves that are
+  // evenly spaced. The other staves on the page tell: a real one has no smaller one inside.
+  const holds = (s: Staff, t: Staff): boolean => t.gap[0] < s.gap[0] * 0.55 && t.top[0] > s.top[0] - t.gap[0] && t.top[0] + (t.lines - 1) * t.gap[0] < s.top[0] + (s.lines - 1) * s.gap[0] + t.gap[0]
+    && Math.min(s.x1, t.x1) - Math.max(s.x0, t.x0) > 0.5 * (t.x1 - t.x0) && staves.filter((o) => near(o.gap[0], t.gap[0], 0.06)).length > 1;
+  const skip: number[] = [];
+  for (let round = 0; round < 4; round++) {
+    const big = staves.filter((s) => staves.filter((t) => near(t.gap[0] * 2, s.gap[0], 0.04)).length > 1 || staves.some((t) => holds(s, t)));
+    if (big.length === 0) break;
     staves = staves.filter((s) => !big.includes(s));
-    collect(big.map((s) => s.gap[0]));
+    skip.push(...big.map((s) => s.gap[0]));
+    collect(skip);
   }
   const all = dropDoubles(mergeSideways(dropDoubles(staves))).sort((a, b) => a.top[0] - b.top[0] || a.x0 - b.x0);
   return all.map((s) => asOthers(g, s, all));
@@ -198,21 +204,27 @@ const near = (a: number, b: number, off: number): boolean => Math.abs(a / b - 1)
  * numbers, one with a line more has a row of dashes next to it.
  */
 function asOthers(g: Ink, staff: Staff, all: readonly Staff[]): Staff {
-  const alike = all.filter((s) => near(s.gap[0], staff.gap[0], 0.03));
+  const alike = all.filter((s) => near(s.gap[0], staff.gap[0], 0.05));
   const count = (n: number): number => alike.filter((s) => s.lines === n).length;
   const usual = [6, 4, 7, 5, 8].reduce((a, b) => (count(b) > count(a) ? b : a));
   if (staff.lines === usual || count(usual) < 2 || count(usual) < count(staff.lines) * 1.5 || usual - staff.lines > 2 || staff.lines - usual > 1) return staff;
-  /** Share of the way that has ink, thick or thin, where line `k` would run. */
-  const along = (k: number): number => {
-    let on = 0;
-    let n = 0;
+  /** The ink along the way where line `k` would run, thick or thin. */
+  const inkOn = (k: number): number[] => {
+    const out: number[] = [];
     for (let x = staff.x0 + 2; x < staff.x1 - 2; x += 2) {
       const l = lineAt(staff, x);
       const y = Math.round(l.top + k * l.gap);
-      n++;
-      if ([-1, 0, 1].some((d) => (g.data[(y + d) * g.w + x] ?? 0) > 90)) on++;
+      out.push(Math.max(...[-1, 0, 1].map((d) => g.data[(y + d) * g.w + x] ?? 0)));
     }
-    return on / Math.max(1, n);
+    return out;
+  };
+  // Lines can be printed in a pale grey.
+  const own = Array.from({ length: staff.lines }, (_, k) => inkOn(k)).flat().sort((a, b) => a - b);
+  const dark = Math.max(30, Math.min(90, (own[own.length >> 1] ?? 255) * 0.65));
+  /** Share of it that is there. */
+  const along = (k: number): number => {
+    const all = inkOn(k);
+    return all.filter((v) => v > dark).length / Math.max(1, all.length);
   };
   if (usual > staff.lines) {
     let up = 0;
@@ -415,7 +427,7 @@ export function lineAt(staff: Staff, x: number): { top: number; gap: number } {
 
 /** How much of its length each line is really there, 0 to 1. Thin grey lines count as much as black ones. */
 export function lineCover(g: Ink, staff: Staff): number[] {
-  return Array.from({ length: staff.lines }, (_, k) => {
+  const lines = Array.from({ length: staff.lines }, (_, k) => {
     const ink: number[] = [];
     for (let x = Math.max(0, staff.x0); x < Math.min(g.w, staff.x1); x += 2) {
       const l = lineAt(staff, x);
@@ -424,8 +436,12 @@ export function lineCover(g: Ink, staff: Staff): number[] {
       for (let d = -2; d <= 2; d++) if (y + d >= 0 && y + d < g.h) v = Math.max(v, g.data[(y + d) * g.w + x]);
       ink.push(v);
     }
-    const usual = [...ink].sort((a, b) => a - b)[Math.floor(ink.length * 0.6)] ?? 0;
-    const enough = Math.min(70, Math.max(22, usual * 0.5));
+    return { ink, usual: [...ink].sort((a, b) => a - b)[Math.floor(ink.length * 0.6)] ?? 0 };
+  });
+  // Black beams along one line don't make the grey of the others count less.
+  const common = lines.map((l) => l.usual).sort((a, b) => a - b)[staff.lines >> 1] ?? 0;
+  return lines.map(({ ink, usual }) => {
+    const enough = Math.min(70, Math.max(22, Math.min(usual, common) * 0.5));
     return ink.filter((v) => v > enough).length / Math.max(1, ink.length);
   });
 }
@@ -445,6 +461,19 @@ export function dropLedgers(g: Ink, staff: Staff): Staff {
     while (last + 1 < more.length && more[last + 1] > inner * 0.85) last++;
   }
   return { ...staff, lines: last - first + 1, top: staff.top.map((t, i) => t + first * staff.gap[i]) };
+}
+
+/**
+ * A row of low or high notes one after the other has nearly a whole line of short ones, and five lines look like six.
+ * The staff without that line, if there is one that has gaps.
+ */
+export function withoutRow(g: Ink, staff: Staff): Staff | null {
+  const cover = lineCover(g, staff);
+  const usual = [...cover].sort((a, b) => b - a)[Math.min(3, cover.length - 1)];
+  const last = staff.lines - 1;
+  const [from, k] = cover[0] < cover[last] ? [1, 0] : [0, last];
+  if (cover[k] > usual * 0.93) return null;
+  return { ...staff, lines: last, top: staff.top.map((t, i) => t + from * staff.gap[i]) };
 }
 
 /** The staff with its exact ends. It was found in steps, and starts late where a wrong line next to it was first seen. */

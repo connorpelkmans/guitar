@@ -50,6 +50,12 @@ describe('pictures of ordinary notes', () => {
       expect(want[likely(parts)].name).toBe('Guitar 1');
     });
 
+    test('one short bar in the last line, where the notes of all parts stand right above each other', () => {
+      const parts = partsOf([read(load('f3-first-frets.band-gp')).notes!]);
+      parts.forEach((p, i) => expect(heard(p)).toEqual(printed('f3-first-frets.band', 0)[i].truth.map(line)));
+      expect(parts).toHaveLength(4);
+    });
+
     test('in small print, with six pixels between the lines', () => {
       const parts = partsOf([read(shrink(load(name), 0.83)).notes!]);
       expect(parts).toHaveLength(want.length);

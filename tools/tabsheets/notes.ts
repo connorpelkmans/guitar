@@ -49,7 +49,9 @@ async function make(folder: string, args: string[]): Promise<void> {
       if (!existsSync(join(folder, from))) return;
       const file = `${base}-${kind}.png`;
       renameSync(join(folder, from), join(folder, file));
-      made.push({ file, piece: p.id, kind: `${whole ? 'band' : 'solo'}-${kind}`, parts: truthOf(band) });
+      // MuseScore leaves out the 15 under a clef and prints what sounds. On paper that is a plain guitar clef, an octave lower.
+      const parts = truthOf(band).map((t) => (kind === 'muse' && t.clef === 'G15' ? { ...t, clef: 'G' as const, truth: t.truth.map((bar) => bar.map((n) => ({ ...n, midi: n.midi - 12 }))) } : t));
+      made.push({ file, piece: p.id, kind: `${whole ? 'band' : 'solo'}-${kind}`, parts });
     };
     const xml = bandXml(band);
     writeFileSync(join(folder, `${base}.musicxml`), xml);
