@@ -1,20 +1,25 @@
+import { withoutCursor } from './cursor';
+
 /** Grey pictures and the little arithmetic the tab reader needs on them. Ink is bright here: 0 = paper, 255 = black ink. */
 export interface Ink {
   w: number;
   h: number;
   data: Uint8Array;
+  /** A playback line was taken out. */
+  player?: boolean;
 }
 
 const clamp = (x: number): number => (x < 0 ? 0 : x > 255 ? 255 : x);
 
 /** RGBA pixels, as a canvas gives them, to ink on paper. Dark screens are turned round, shadows on photos evened out. */
-export function inkOf(rgba: Uint8ClampedArray | Uint8Array, w: number, h: number): Ink {
+export function inkOf(pixels: Uint8ClampedArray | Uint8Array, w: number, h: number): Ink {
+  const rgba = withoutCursor(pixels, w, h);
   const light = new Uint8Array(w * h);
   for (let i = 0, p = 0; i < light.length; i++, p += 4) {
     const a = rgba[p + 3] / 255;
     light[i] = clamp((0.299 * rgba[p] + 0.587 * rgba[p + 1] + 0.114 * rgba[p + 2]) * a + 255 * (1 - a));
   }
-  return inkFromLight(light, w, h);
+  return { ...inkFromLight(light, w, h), ...(rgba !== pixels ? { player: true } : {}) };
 }
 
 export function inkFromLight(light: Uint8Array, w: number, h: number): Ink {

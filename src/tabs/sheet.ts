@@ -73,6 +73,8 @@ export interface SheetBar {
   meter?: [number, number];
   rhythm?: RhythmHint[];
   above?: NotesAbove;
+  /** The picture begins or ends in the middle of this bar, as screenshots of a scrolling tab do. */
+  cut?: { start?: boolean; end?: boolean };
   /** First bar of a printed line: the clef pushes its notes to the right. */
   head?: boolean;
   /** Printed under the melody of a singer, which decides where the notes stand: the spacing says little about their rhythm. */

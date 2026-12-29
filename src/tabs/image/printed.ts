@@ -46,6 +46,8 @@ export interface PrintedStaff {
   /** Share of numbers read with confidence, to tell a tab from something else. */
   quality: number;
   numbers: number;
+  /** The playback line of a player ran across it. */
+  player: boolean;
 }
 
 /**
@@ -71,18 +73,28 @@ export function readPrinted(page: Ink, staff: Staff, notes: Staff | null, net: N
   const lastX = strip.fromPageX(staff.x1);
   // Bar lines keep clear of numbers; stems hang on them.
   // Beyond the ends of the lines there is only the edge of the paper.
-  const lines = findBarLines(strip, shift).filter((l) => l.x > firstX - GAP * 0.8 && l.x < lastX + GAP * 0.8 && !numbers.some((n) => n.sure > 0.9 && Math.abs(n.x + n.w / 2 - l.x) < GAP * 0.4));
+  const upright = findBarLines(strip, shift).filter((l) => l.x > firstX - GAP * 0.8 && l.x < lastX + GAP * 0.8 && !numbers.some((n) => n.sure > 0.9 && Math.abs(n.x + n.w / 2 - l.x) < GAP * 0.4));
+  // A bar line ends with the staff. One that sticks out, where the others don't, is the playback line of a player.
+  const out = notes ? [] : upright.filter((l) => sticksOut(strip, shift, l.x));
+  const player = out.length > 0 && out.length <= 2 && upright.length - out.length >= out.length;
+  const lines = player ? upright.filter((l) => !out.includes(l)) : upright;
 
   // Left edge, clef and time signature come before the music.
-  const startLine = lines[0] && lines[0].x < firstX + GAP * 3 ? lines[0].x : firstX;
+  // Numbers before the first bar line belong to a bar the picture cuts off.
+  const early = lines[0] && staff.x0 < strip.scale * GAP * 0.8 && lines[0].x > firstX + GAP * 0.8 && numbers.some((n) => n.sure > 0.9 && n.x + n.w < lines[0].x - 2);
+  const startLine = lines[0] && lines[0].x < firstX + GAP * 3 && !early ? lines[0].x : firstX;
   const { from, meter } = readHead(strip, shift, startLine, net, numbers);
   const all = numbers;
-  numbers = numbers.filter((n) => n.x + n.w / 2 > from && n.x < lastX + GAP * 0.5 && !lines.some((l) => Math.abs(l.x - n.x - n.w / 2) < 3 && n.sure < 0.9));
+  // Screenshots of a scrolling tab start and stop anywhere: the lines run into the edge, with no bar line there.
+  const cutStart = staff.x0 < strip.scale * GAP * 0.8 && from < startLine + GAP * 0.3 && !(lines[0] && lines[0].x < firstX + GAP * 0.8);
+  const cutEnd = staff.x1 > page.w - 1 - strip.scale * GAP;
+  const halved = (n: FretNumber): boolean => (cutStart && strip.toPage(n.x, strip.top).x < 1.5) || (cutEnd && strip.toPage(n.x + n.w, strip.top).x > page.w - 2.5);
+  numbers = numbers.filter((n) => !halved(n)).filter((n) => n.x + n.w / 2 > from && n.x < lastX + GAP * 0.5 && !lines.some((l) => Math.abs(l.x - n.x - n.w / 2) < 3 && n.sure < 0.9));
 
   const bars: SheetBar[] = [];
   const edges = lines.filter((l) => l.x > startLine + GAP * 0.8);
   const music = numbers.map((n) => toNote(n, strip, shift, pageNumber));
-  markTechniques(strip, shift, music, numbers);
+  markTechniques(strip, shift, music);
   const own = notes ? [] : ownStems(strip, shift, numbers);
   const rhythm = notes ? stemsFrom(page, notes, strip, numbers) : own.length >= Math.max(2, columnsOf(numbers) * 0.4) ? own : [];
   // Where there is a staff of notes, the time signature stands there, and rarely on the tab as well.
@@ -100,6 +112,8 @@ export function readPrinted(page: Ink, staff: Staff, notes: Staff | null, net: N
       if (changed && holds(changed, inside)) bar.meter = changed;
       changed = undefined;
       if (bars.length === 0) bar.head = true;
+      const cut = { ...(cutStart && x0 === from ? { start: true } : {}), ...(cutEnd && !line ? { end: true } : {}) };
+      if (cut.start || cut.end) bar.cut = cut;
       if (notes && rhythm.length === 0) bar.loose = true;
       if (open) bar.repeatStart = true;
       if (line?.end) bar.repeatEnd = 2;
@@ -123,7 +137,7 @@ export function readPrinted(page: Ink, staff: Staff, notes: Staff | null, net: N
   markEndings(bars, endingsAbove(page, notes ?? staff, lean, net));
   if (notes && notesNet) addNotesAbove(page, notes, strip, bars, notesNet, pageNumber);
   const good = numbers.filter((n) => n.sure > 0.8).length;
-  return { bars, quality: numbers.length ? good / numbers.length : 0, numbers: numbers.length };
+  return { bars, quality: numbers.length ? good / numbers.length : 0, numbers: numbers.length, player };
 }
 
 /** Reads the staff of notes above a tab with the tab's own bar lines, and gives every bar what stands over it. */
@@ -147,6 +161,21 @@ function addNotesAbove(page: Ink, notes: Staff, strip: Strip, bars: SheetBar[], 
       })),
     };
   });
+}
+
+/** Does this stroke go on well above the top line? */
+function sticksOut(strip: Strip, shift: number, x: number): boolean {
+  const { w, data } = strip;
+  const y0 = strip.top + shift;
+  let ink = 0;
+  let n = 0;
+  for (let y = y0 - 4; y > y0 - GAP * 1.6 && y >= 0; y--) {
+    n++;
+    let v = 0;
+    for (let d = -2; d <= 2; d++) v = Math.max(v, data[y * w + Math.min(w - 1, Math.max(0, Math.round(x + d)))]);
+    if (v > 45) ink++;
+  }
+  return n > GAP && ink > n * 0.95;
 }
 
 function markEndings(bars: SheetBar[], endings: readonly Ending[]): void {

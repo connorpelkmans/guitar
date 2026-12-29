@@ -40,6 +40,24 @@ After fixing what this showed, the same sheets again:
 Some answer sheets for MuseScore had mistakes of their own (muted notes that aren't printed). The numbers for clean pop songs use corrected
 ones, the others don't.
 
+## Screenshots of a scrolling tab
+
+A player shows one line that starts and ends anywhere, marks the bar being played, and draws a playback line on top. That line was once taken for a
+bar line: one bar became two, and everything after it came at the wrong time. `tools/tabsheets/scrolling.ts` makes such screenshots from the sheets
+above, light and dark, with playback lines in six colours. **Synthetic**, and most of these sheets show no rhythm at all, so the time comes from the spacing.
+
+51 screenshots of the 17 pop songs, cut at places not used while fixing this (the songs themselves were):
+
+| | Right |
+| --- | --- |
+| Screenshots with the right number of bars | 50 of 51 |
+| Whole bars with all notes | 98.0 % of 296 |
+| Whole bars with all notes and the rhythm | 94.3 % |
+| Bars cut off at the edge, steps between the visible notes | 94.0 % of 84 |
+
+The app says when it left out a playback line and when a bar is cut off. Two things stay hard here: a line can hide the number under it, and without
+stems a swung rhythm looks like a straight one.
+
 ## Ordinary notes with a known answer
 
 48 pieces nobody had looked at, printed by the same three programs, for one guitar and as full band scores with three to five parts.

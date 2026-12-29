@@ -100,6 +100,8 @@ interface DetailJob {
   note: ExpectedNote;
   onset: number;
   dueAt: number;
+  /** Ringing notes were struck along with it. */
+  mixed?: boolean;
 }
 
 const SIMULTANEOUS = 0.012;
@@ -293,7 +295,7 @@ export class PerformanceJudge {
         this.ringing.push({ midi: fretMidi(n.string, n.fret), at: onset });
         if (this.ringing.length > 24) this.ringing.shift();
         const seconds = Math.min(Math.max(n.duration, 0.12), n.bend || n.vibrato ? 2.2 : 1.6);
-        this.details.push({ note: n, onset, dueAt: onset + Math.round((seconds + 0.02) * sr) });
+        this.details.push({ note: n, onset, dueAt: onset + Math.round((seconds + 0.02) * sr), mixed: pitched.length > 0 });
       }
     };
     for (const n of g.plucked) if (n.dead) push(n, present, e.kind === 'note' ? e.midi : null, null);
@@ -400,7 +402,7 @@ export class PerformanceJudge {
       this.out.push({ type: 'judged', run: this.run, note: { id: n.id, verdict, offset: null, midi: there ? r.midi : null, gainDb: there ? r.gainDb : null } });
       if (there) {
         this.lastPluckOn[n.string] = at;
-        this.details.push({ note: n, onset: at, dueAt: at + Math.round((Math.min(Math.max(n.duration, 0.12), 1.6) + 0.02) * this.sampleRate) });
+        this.details.push({ note: n, onset: at, dueAt: at + Math.round((Math.min(Math.max(n.duration, 0.12), 1.6) + 0.02) * this.sampleRate), mixed: pitched.length > 0 });
       }
     }
   }
@@ -456,9 +458,12 @@ export class PerformanceJudge {
     const own = Math.min(end, nextOnset) - start;
     const techniques: TechniqueReading[] = [];
     if (n.dead) {
-      const drop = level(x, on, on + 0.05 * sr) - level(x, on + 0.1 * sr, on + 0.15 * sr);
+      const after = level(x, on + 0.1 * sr, on + 0.15 * sr);
+      const drop = level(x, on, on + 0.05 * sr) - after;
       const enough = own - on > 0.14 * sr;
-      techniques.push({ name: 'dead-note', verdict: !enough ? 'uncertain' : drop > 11 ? 'ok' : drop < 6 ? 'off' : 'uncertain', value: enough ? drop : null });
+      // Other strings ring on, struck with it or before it. Then the sound that stays says nothing about this one.
+      const others = d.mixed || after < level(x, 0, on - 0.004 * sr) + 3;
+      techniques.push({ name: 'dead-note', verdict: !enough ? 'uncertain' : drop > 11 ? 'ok' : drop < 6 && !others ? 'off' : 'uncertain', value: enough ? drop : null });
     } else if (n.bend) {
       const r = measureBend(x, sr, on + 0.012 * sr, own, midi, n.bend);
       techniques.push({ name: 'bend', verdict: r.verdict, value: r.errorCents });

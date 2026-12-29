@@ -2,7 +2,7 @@
 import { NO_ROOM, repair, unfold, type Remark } from '../app/importer/convert';
 import { placeAll, planStrings } from '../app/importer/strings';
 import { CHART_FORMAT, CHART_VERSION, MAX_FRET, barBeats, validateChart, type Chart, type ChartBar, type ChartNote } from '../engine/chart';
-import { momentsOf, timeBar, writtenLength, type RhythmOptions, type TimedBar } from './rhythm';
+import { momentsOf, timeBar, timeCut, writtenLength, type RhythmOptions, type TimedBar } from './rhythm';
 import { type ChartOptions, type Sheet, type SheetBar } from './sheet';
 
 export interface TabConversion {
@@ -122,6 +122,42 @@ function pickupFromSpacing(sheet: Sheet, timed: TimedBar[], beats: number): numb
   return sum < beats * 0.7 && part < beats ? part : null;
 }
 
+/** Times the bars the picture cuts off, by the room notes get in the whole bars. Returns how much of each there is. */
+function timeCutBars(sheet: Sheet, timed: TimedBar[], beatsOfBar: readonly number[], unit: number, lead: number): Map<number, number> {
+  const out = new Map<number, number>();
+  if (!sheet.bars.some((b) => b.cut)) return out;
+  const whole = timed.flatMap((t, i) => (!sheet.bars[i].cut && !sheet.bars[i].fixed && t.moments.length > 0 ? [{ t, x1: sheet.bars[i].x1 }] : []));
+  const known: { len: number; gap: number; n: number }[] = [];
+  const learn = (all: { len: number; gap: number }[]): void => {
+    for (const len of new Set(all.map((g) => g.len))) if (!known.some((k) => k.len === len)) {
+      const own = all.filter((g) => g.len === len).map((g) => g.gap);
+      known.push({ len, gap: median(own), n: own.length });
+    }
+  };
+  const room = (len: number): number => {
+    // What the sheet shows for this length, or for the one closest to it.
+    const near = known.reduce((a, k) => (Math.abs(Math.log(k.len / len)) + 0.5 / k.n < Math.abs(Math.log(a.len / len)) + 0.5 / a.n ? k : a));
+    return near.gap * Math.pow(len / near.len, 0.6);
+  };
+  const inner = (t: TimedBar): { len: number; gap: number }[] => t.moments.slice(1).map((m, i) => ({ len: t.moments[i].len, gap: m.x - t.moments[i].x }));
+  learn(whole.flatMap(({ t }) => inner(t)));
+  const ends = whole.map(({ t, x1 }) => ({ len: t.moments[t.moments.length - 1].len, gap: x1 - t.moments[t.moments.length - 1].x }));
+  const spares = known.length ? ends.filter((e) => known.some((k) => k.len === e.len)).map((e) => e.gap - room(e.len)) : [];
+  const spare = spares.length ? Math.max(0, median(spares)) : 0;
+  // Long notes often stand alone in their bars, so only the bar line behind them shows how much room they get.
+  learn(ends.map((e) => ({ len: e.len, gap: Math.max(1, e.gap - spare) })));
+  // With nothing to go by, the usual distance is an eighth note.
+  if (known.length === 0) learn(timed.flatMap(inner).map((g) => ({ ...g, len: 0.5 })));
+  if (known.length === 0) return out;
+  sheet.bars.forEach((bar, i) => {
+    if (!bar.cut || bar.fixed || bar.notes.length === 0) return;
+    const { beats, ...t } = timeCut(bar, { beats: beatsOfBar[i], unit, cut: bar.cut, room, spare, lead });
+    timed[i] = t;
+    out.set(i, beats);
+  });
+  return out;
+}
+
 /**
  * Songs repeat themselves. Where the spacing of a bar says little, because words or a melody pull it about, a bar with the
  * same notes in the same order that did fit tells how it goes.
@@ -154,28 +190,31 @@ function fromTwins(sheet: Sheet, timed: TimedBar[], beats: readonly number[]): v
 /** Times every bar, choosing how this sheet was typed and, if it doesn't say, its time signature. */
 function timeSheet(sheet: Sheet, meters: [number, number][]): { timed: TimedBar[]; meter: [number, number]; meters: ([number, number] | undefined)[] } {
   const even = sheet.spacing === 'even';
-  const leads = sheet.bars.filter((b) => b.notes.length).map((b) => Math.min(...b.notes.map((n) => n.x)) - b.x0);
+  const leads = sheet.bars.filter((b) => b.notes.length && !b.cut?.start).map((b) => Math.min(...b.notes.map((n) => n.x)) - b.x0);
   // Many bars may start with a rest. The smallest distance that isn't a one-off is where beat one stands.
   const lead = even ? Math.min(...leads.filter((x) => leads.filter((y) => y === x).length >= leads.length * 0.1)) : median(leads);
   // Right behind a clef the first note stands further away than behind a bar line, by about the same in every line.
-  const headLeads = even ? [] : sheet.bars.filter((b) => b.head && b.notes.length).map((b) => Math.min(...b.notes.map((n) => n.x)) - b.x0);
+  const headLeads = even ? [] : sheet.bars.filter((b) => b.head && b.notes.length && !b.cut?.start).map((b) => Math.min(...b.notes.map((n) => n.x)) - b.x0);
   const leadOf = (b: SheetBar): number => (!b.head || b.notes.length === 0 ? lead : headLeads.length > 2 ? Math.max(lead, median(headLeads)) : Math.max(lead, Math.min(Math.min(...b.notes.map((n) => n.x)) - b.x0, lead * 2.2)));
   let best: { timed: TimedBar[]; meter: [number, number]; cost: number } | null = null;
   const short = even ? shortBars(sheet, lead) : new Map<number, number>();
   for (const [k, meter] of meters.entries()) for (const narrow of even ? [false, true] : [false]) {
     const timed = sheet.bars.map((bar, i) => {
       const part = bar.meter ? undefined : short.get(i);
-      const full = barBeats({ meter }, { meter: bar.meter });
-      const options: RhythmOptions = { beats: part === undefined ? full : beatsOf(partMeter(part * full)), spacing: sheet.spacing, lead: leadOf(bar), narrow };
+      const whole = barBeats({ meter }, { meter: bar.meter });
+      const options: RhythmOptions = { beats: part === undefined ? whole : beatsOf(partMeter(part * whole)), spacing: sheet.spacing, lead: leadOf(bar), narrow };
       return timeBar(bar, options);
     });
-    const played = timed.filter((t) => t.moments.length);
-    const cost = played.reduce((a, t) => a + Math.min(3, t.misfit), 0) / Math.max(1, played.length) + (k > 0 ? (even ? 0.12 : 0.02) : 0) + (narrow ? 0.01 : 0);
+    // Bars the picture cuts off don't fill any time.
+    const full = timed.filter((t, i) => t.moments.length > 0 && !sheet.bars[i].cut);
+    const played = full.length > 0 ? full : timed.filter((t) => t.moments.length);
+    const cost = played.reduce((a, t) => a + Math.min(3, t.misfit), 0) / Math.max(1, played.length) + (k > 0 ? (even ? 0.12 : 0.01) : 0) + (narrow ? 0.01 : 0);
     if (!best || cost < best.cost - 1e-9) best = { timed, meter, cost };
   }
   const { timed, meter } = best!;
   const beats = beatsOf(meter);
-  if (!even && !sheet.bars[0].meter && !sheet.bars[0].fixed) {
+  if (!even) for (const [i, part] of timeCutBars(sheet, timed, sheet.bars.map((b) => barBeats({ meter }, { meter: b.meter })), meter[1] === 8 ? 0.5 : 1, lead)) short.set(i, part / beats);
+  if (!even && !sheet.bars[0].meter && !sheet.bars[0].fixed && !sheet.bars[0].cut) {
     const part = pickupFromSpacing(sheet, timed, beats);
     if (part) {
       short.set(0, part / beats);
@@ -220,7 +259,7 @@ export function sheetToChart(source: Sheet, options: ChartOptions): TabConversio
     const bar: ChartBar = { notes: [] };
     const own = meters[i];
     if (own && (own[0] !== meter[0] || own[1] !== meter[1])) bar.meter = [...own];
-    if (own && !from.meter) say(`Shorter than the other bars, so I counted fewer beats.`, i);
+    if (own && !from.meter) say(from.cut ? 'The picture cuts this bar off, so I only counted the part I can see.' : 'Shorter than the other bars, so I counted fewer beats.', i);
     if (from.section) bar.section = from.section;
     if (from.chords[0]) bar.chord = from.chords[0].name;
     if (from.lyric) bar.lyric = from.lyric;

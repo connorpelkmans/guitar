@@ -9,7 +9,7 @@ import { readStaves } from './notation';
 import { holds, readPrinted, type PrintedStaff } from './printed';
 import { likely, partsOf, readNotes, type PageNotes, type ScorePart } from './score';
 import { atOnce, type Reading } from './symbols';
-import { dropLedgers, findStaves, leanOf, straightLines, withoutRow, type Staff } from './staves';
+import { dropLedgers, findStaves, leanOf, straightLines, toTheEdge, withoutRow, type Staff } from './staves';
 import { findTempo } from './tempo';
 import { readTyped, typedOnes, type TypedPage } from './typed';
 
@@ -34,6 +34,7 @@ const LARGEST = 2600;
 /** A long screenshot of a phone may be taller, as long as it isn't more work than a page. */
 const PIXELS = 4.8e6;
 const ONLY_NOTES = 'From a picture I read notes, rhythm, slides, hammer-ons and pull-offs. Bends, vibrato and palm mutes are up to you: click a note and choose how it’s played.';
+const PLAYER = 'There’s a playback line across this picture. I left it out. Check the numbers right under it.';
 
 export const readPicture = (source: Ink, nets: Nets, page = 0, pieces: readonly TextPiece[] = []): PictureResult => atOnce(reading(source, nets, page, pieces), nets.notes);
 
@@ -74,6 +75,7 @@ export function* reading(source: Ink, nets: Nets, page = 0, pieces: readonly Tex
     }
     headOf(placed, best.top, best.sheet);
   }
+  if (best && source.player && !best.sheet.remarks.includes(PLAYER)) best.sheet.remarks.push(PLAYER);
   if (!best) throw failure ?? new SheetError('I can’t find a tab in this picture.');
   return best;
 }
@@ -134,12 +136,12 @@ function readTabs(ink: Ink, tabs: Staff[], all: readonly Staff[], nets: Nets, pa
   const typed = some.length > 0 && some.length >= tabs.length * 0.5 ? readTyped(ink, tabs, nets.mono) : null;
   if (typed) return readTypedPage(typed, tabs, page);
 
-  const read = tabs.map((s): PrintedStaff & { staff: Staff } => ({ ...readPrinted(ink, s, notesAbove(s, all), nets.print, page, nets.notes), staff: s }));
+  const read = tabs.map((t) => toTheEdge(ink, t)).map((s): PrintedStaff & { staff: Staff } => ({ ...readPrinted(ink, s, notesAbove(s, all), nets.print, page, nets.notes), staff: s }));
   // Notes on six ledger-heavy lines, tables and forms can look like a tab. Real ones are full of clear numbers.
   const good = read.filter((r) => r.numbers === 0 || r.quality > (lines === 5 ? 0.75 : 0.45));
   const numbers = good.reduce((a, r) => a + r.numbers, 0);
   if (numbers < (lines === 6 ? 1 : 4)) throw new SheetError('I found the lines of a tab, but no fret numbers I can read. A sharper picture may help.');
-  const sheet: Sheet = { spacing: 'engraved', bars: good.flatMap((r) => r.bars), remarks: [ONLY_NOTES] };
+  const sheet: Sheet = { spacing: 'engraved', bars: good.flatMap((r) => r.bars), remarks: [ONLY_NOTES, ...(good.some((r) => r.player) ? [PLAYER] : [])] };
   if (lines !== 6) sheet.tuning = [...USUAL[lines]];
   carryMeters(sheet);
   const first = good.map((r) => notesAbove(r.staff, all) ?? r.staff).sort((a, b) => a.top[0] - b.top[0])[0];

@@ -476,6 +476,27 @@ export function withoutRow(g: Ink, staff: Staff): Staff | null {
   return { ...staff, lines: last, top: staff.top.map((t, i) => t + from * staff.gap[i]) };
 }
 
+/** Lines that run out of the picture, up to its very edge: a chord right before it hides them, but at the edge they are there again. */
+export function toTheEdge(g: Ink, staff: Staff): Staff {
+  const most = staff.gap[0] * 4;
+  const lined = (x: number): boolean => {
+    const l = lineAt(staff, x);
+    let n = 0;
+    for (let k = 0; k < staff.lines; k++) {
+      const y = Math.round(l.top + k * l.gap);
+      const at = (d: number): number => g.data[Math.min(g.h - 1, Math.max(0, y + Math.round(d))) * g.w + x];
+      if (Math.max(at(-1), at(0), at(1)) > Math.max(40, Math.max(at(-l.gap * 0.4), at(l.gap * 0.4)) + 30)) n++;
+    }
+    return n >= staff.lines - 1;
+  };
+  const runsOut = (edge: number, dir: number): boolean => [1, 2, 3].filter((d) => lined(edge + dir * d)).length >= 2;
+  return {
+    ...staff,
+    x0: staff.x0 > 0 && staff.x0 < most && runsOut(0, 1) ? 0 : staff.x0,
+    x1: staff.x1 < g.w - 1 && g.w - staff.x1 < most && runsOut(g.w - 1, -1) ? g.w - 1 : staff.x1,
+  };
+}
+
 /** The staff with its exact ends. It was found in steps, and starts late where a wrong line next to it was first seen. */
 export function toItsEnds(g: Ink, staff: Staff): Staff {
   /** The second palest of the lines at this point. */

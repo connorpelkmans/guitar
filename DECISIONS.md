@@ -59,6 +59,7 @@ Newest at the bottom of each section. Each entry: what was chosen, and why.
 - **alphaTab reads Guitar Pro and MusicXML**; its library is MPL-2.0, used as it is and loaded only when needed.
 - **pdf.js without its bundled fonts**, whose licences differ from its own. Text in the PDF fills in and corrects numbers read from the picture.
 - **Own reader for pictures**: lines and bars by geometry, numbers by two small networks (printed and typed) trained on drawings of tabs in free fonts (`tools/glyphs`). General text recognition handles stacked fret numbers badly, and nothing leaves the computer this way.
+- **Playback lines go before anything is read**, by their colour (grey ink takes the same from red, green and blue) or because they stick out of the staff. A bar the picture cuts off lasts as long as its visible notes, measured by the spacing of the whole bars next to it.
 - **Ordinary notes**: a third network finds the symbols, geometry does the rest (stems, beams, flags, ties, bar lines, which staves belong
   together). Bars are then filled voice by voice so that all lengths add up, with the least change to what was printed.
 - **One note head can belong to two voices.** Each stem gets its own length: the beam counts for one, a dot or a hollow head for the other.
@@ -78,6 +79,7 @@ Newest at the bottom of each section. Each entry: what was chosen, and why.
 - **The stage never costs a note**: 30 pictures per second at most, lower quality when slow, hidden when that isn't enough or there is no graphics card.
 - **Amps and pedals follow published schematics** (component values, tone stacks solved as circuits, four times oversampling). Names are our own; the app says what inspired each one. Not measured against real units.
 - **Detection always hears the dry guitar.** The rig sits between the input and the speakers, off by default, with a warning about delay and feedback.
+- **Muted strings inside a ringing chord are "uncertain", never wrong.** Muting is heard by how fast the sound dies, and the other strings keep the sound up. Only a muted string played on its own can be called wrong.
 
 ## Test Lab, Echo
 

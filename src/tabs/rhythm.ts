@@ -88,11 +88,12 @@ function hintFor(bar: SheetBar, m: Moment, spacing: 'even' | 'engraved'): Rhythm
 }
 
 /** Time by the staff of notes above the tab. Null when that doesn't say it clearly. */
-function byNotesAbove(bar: SheetBar, moments: readonly Moment[], beats: number): TimedBar | null {
+function byNotesAbove(bar: SheetBar, moments: readonly Moment[], full: number | null): TimedBar | null {
   if (!bar.above) return null;
   const { events, apart } = bar.above;
-  const fit = fitBar(events, beats, apart);
+  const fit = fitBar(events, full, apart);
   if (fit.cost > 1.4) return null;
+  const beats = full ?? fit.end;
   const at: number[] = [];
   for (const m of moments) {
     const x = m.x + (unitWidth(m.notes[0]) * (1 + m.extra)) / 2;
@@ -194,15 +195,7 @@ export function timeBar(bar: SheetBar, o: RhythmOptions): TimedBar {
         let cost = c + odd * 0.35 + (lastOne ? 0 : offBeat(p, steps, total));
         const hint = hints[i];
         if (hint?.len) cost += lastOne ? Math.max(0, Math.log2(hint.len / (steps / PER_BEAT))) * 3 : Math.abs(Math.log2(steps / PER_BEAT / hint.len)) * 5;
-        if (hint?.options) {
-          // The next note can come later than the stem says (a rest in between), hardly ever sooner.
-          let least = Infinity;
-          for (const [len, extra] of hint.options) {
-            const off = Math.log2(steps / PER_BEAT / len);
-            least = Math.min(least, extra + (off > 0.01 ? (lastOne ? 0.45 : 0.9 + off * 0.8) : -off * 6));
-          }
-          cost += least * 1.6;
-        }
+        cost += againstStem(hint, steps, lastOne);
         if (o.spacing === 'engraved' && !(lastOne && gaps[i] <= 0)) {
           const want = Math.log(scale * Math.pow(steps / PER_BEAT, 0.6));
           cost += ((Math.log(gaps[i]) - want) / 0.28) ** 2 * (lastOne ? 0.25 : 0.5);
@@ -263,6 +256,82 @@ export function timeBar(bar: SheetBar, o: RhythmOptions): TimedBar {
     m.len = round(((win.at[i + 1] ?? total) - win.at[i]) / PER_BEAT);
   });
   return { moments, misfit: win.cost / n };
+}
+
+/** What it costs to give a note this length when its stem says something else. */
+function againstStem(hint: RhythmHint | undefined, steps: number, lastOne: boolean): number {
+  if (!hint?.options) return 0;
+  // The next note can come later than the stem says (a rest in between), hardly ever sooner.
+  let least = Infinity;
+  for (const [len, extra] of hint.options) {
+    const off = Math.log2(steps / PER_BEAT / len);
+    least = Math.min(least, extra + (off > 0.01 ? (lastOne ? 0.45 : 0.9 + off * 0.8) : -off * 6));
+  }
+  return least * 1.6;
+}
+
+export interface CutOptions {
+  /** Length of a whole bar in quarter notes, and of what is counted. */
+  beats: number;
+  unit: number;
+  cut: { start?: boolean; end?: boolean };
+  /** How far apart notes of this length stand in the whole bars next to it, and how much more there is before a bar line. */
+  room: (beats: number) => number;
+  spare: number;
+  /** Where the first beat usually stands, measured from the bar line. */
+  lead: number;
+}
+
+/**
+ * A bar the picture cuts off. Nothing says how much of it there is, so the bars next to it have to: notes that stand as far
+ * apart take as long. Where its beginning is missing, it is counted back from the bar line at its end.
+ */
+export function timeCut(bar: SheetBar, o: CutOptions): TimedBar & { beats: number } {
+  const moments = momentsOf(bar);
+  const n = moments.length;
+  const total = Math.round(o.beats * PER_BEAT);
+  const unit = Math.round(o.unit * PER_BEAT);
+  const done = (at: readonly number[], end: number, misfit: number): TimedBar & { beats: number } => {
+    const from = o.cut.start ? Math.floor(at[0] / unit) * unit : 0;
+    const to = o.cut.end ? Math.max(from + unit, Math.min(total, Math.ceil((at[n - 1] + unit / 2) / unit) * unit)) : end;
+    const spots = at.map((p) => (p - from) / PER_BEAT);
+    return { moments: moments.map((m, i) => ({ ...m, at: round(spots[i]), len: round((spots[i + 1] ?? (to - from) / PER_BEAT) - spots[i]) })), misfit, beats: (to - from) / PER_BEAT };
+  };
+  if (n === 0) return { moments, misfit: 0, beats: o.beats };
+  const read = byNotesAbove(bar, moments, null);
+  if (read) {
+    const last = read.moments[n - 1];
+    const back = o.cut.start && !o.cut.end ? Math.max(0, total - Math.round((last.at + last.len) * PER_BEAT)) : 0;
+    return done(read.moments.map((m) => Math.round(m.at * PER_BEAT) + back), total, read.misfit);
+  }
+  const hints = moments.map((m) => hintFor(bar, m, 'engraved'));
+  const best = Array.from({ length: n + 1 }, () => new Float64Array(total + 1).fill(Infinity));
+  const from = Array.from({ length: n + 1 }, () => new Int32Array(total + 1).fill(-1));
+  const late = (moments[0].x - bar.x0 - o.lead) / o.room(0.5);
+  for (let p = 0; p < total; p++) {
+    if (p % 6 !== 0 && p % 8 !== 0) continue;
+    best[0][p] = o.cut.start ? (p % 12 === 0 ? 0 : 0.2) + (o.cut.end ? p / total : 0) : p === 0 ? Math.min(3, Math.max(0, late) ** 2 * 0.5) : 0.7 + Math.min(4, Math.abs(p / 12 - late) ** 2 * 0.5);
+  }
+  const apart = (gap: number, steps: number): number => ((Math.log(Math.max(1e-6, gap)) - Math.log(o.room(steps / PER_BEAT))) / 0.2) ** 2 * 0.5;
+  for (let i = 0; i < n - 1; i++) for (let p = 0; p < total; p++) if (best[i][p] < Infinity) for (const [steps, odd] of LENGTHS) {
+    const q = p + steps;
+    if (q >= total || !fits(p, steps)) continue;
+    const cost = best[i][p] + odd * 0.35 + offBeat(p, steps, total) + againstStem(hints[i], steps, false) + apart(moments[i + 1].x - moments[i].x, steps);
+    if (cost < best[i + 1][q]) {
+      best[i + 1][q] = cost;
+      from[i + 1][q] = p;
+    }
+  }
+  let win = { p: -1, cost: Infinity };
+  for (let p = 0; p < total; p++) {
+    const steps = total - p;
+    const cost = best[n - 1][p] + (o.cut.end ? 0 : againstStem(hints[n - 1], steps, true) + apart(bar.x1 - moments[n - 1].x - o.spare, steps) * 0.6);
+    if (cost < win.cost - 1e-9) win = { p, cost };
+  }
+  if (win.p < 0) return { ...timeBar(bar, { beats: o.beats, spacing: 'engraved', lead: o.lead, narrow: false }), beats: o.beats };
+  const at = [win.p];
+  for (let i = n - 1, p = win.p; i > 0; i--) at.unshift((p = from[i][p]));
+  return done(at, total, win.cost / n);
 }
 
 const round = (x: number): number => Math.round(x * 1e4) / 1e4;
